@@ -59,6 +59,7 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveMaintenanceSpread = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.MaintenanceSpread", true);
     coaLiveTrainerDedup = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.TrainerDedup", false);
     coaLiveTalentsPerUpdate = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.TalentsPerUpdate", 2);
+    coaLiveFarMapsAllow = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.FarMaps.Allow", false);
     // Hidden test key (not in the .conf.dist nor in the launcher): the channels speak as if a real player stood
     // in every capital, so a bench without a human can prove the Trade channel.
     coaLiveDebugIgnoreRealPlayer = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.Debug.IgnoreRealPlayer", false, false);
@@ -131,6 +132,8 @@ void PlayerbotAIConfig::LoadCoaLiveConfig()
     coaLiveCityPostMaxMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.City.PostMaxMinutes", 60);
     coaMute = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMute.Enable", true);
     coaLfgRolePriority = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLfgRolePriority", true, false);
+    coaLiveStrandedMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.StrandedMinutes", 10, false);
+    coaLiveLootNeedRecipe = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.LootNeedRecipe", true, false);
     coaLivePvpStatsKeepDays = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaLive.PvpStatsKeepDays", 30, false);
     coaLiveCitySquares = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaLive.City.Squares", true, false);
     coaLiveCitySquareMaxBots =

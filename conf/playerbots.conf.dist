@@ -683,6 +683,11 @@ AiPlayerbot.CoaSelfFound.RollLog = 0
 # (action, path type and points, target). The fixed NPCs of a capital far from home and the oversized creatures of a
 # capital are written too. 3.2: "pingpong", a bot that walked 150 yards or more in 3 minutes out of combat without
 # getting 50 yards from where it was (going back and forth). One line per bot and per kind every ThrottleSeconds.
+# 3.3.1: no wall between two samples 1.5 yards or more apart in height (stairs, a ramp); no "air" over the surface of
+# a liquid (a bot swimming); "stuck", a bot that asked for a move and stayed within a yard for 10 seconds out of
+# combat (each line also gives wallStreak, its wall samples in a row); and "server_teleport", each teleport of a bot
+# by the server with its cause (revive, timer, no xp 10 min, level up, fresh start, randomize, other), its level and
+# the nearest real player at the departure and at the arrival (nearFrom, nearTo, -1: none, -2: not read).
 # Nothing in the game changes.
 # Default: 0 (off)
 AiPlayerbot.CoaMoveAudit = 0
@@ -1786,13 +1791,18 @@ AiPlayerbot.CoaRaidPlayerCooldown = 30
 # Random bots left in the group of a player who logged out (the core keeps him in a raid, and in a
 # party too with LeaveGroupOnLogout.Enabled = 0) stood there with no master until he came back.
 # Once none of the group's players has been connected for this many seconds, its random bots leave
-# it and go back to their own life; the core disbands the group when the last ones are gone. A
+# it and go back to their own life; the core disbands the group when the last ones are gone. A group
+# a real player was seen in and that holds none any more (he left it, then logged out) is released
+# too, and its bots get no bot for master meanwhile; a group of random bots that never held a player
+# (their own leveling parties) is never touched. A
 # player who comes back in time keeps his bots, and one in a battleground, an arena or on a loading
 # screen still counts as connected. While they wait, the bots are neither moved to another level
 # bracket nor randomized or teleported, and a second player still in the group becomes their master.
 # Groups of bots only (test benches, random parties), battleground, arena and dungeon finder groups,
 # and the players' own bots (alts, addclass bots, selfbots) are never touched. Checked every 10
 # seconds, one group released at a time. Read again by ".reload config".
+# A group whose player left it (/leave) while its random bots stay together, still following him, is
+# released the same way after this delay or 30 seconds, whichever is shorter.
 # Default: 300 (0 = the bots stay until their player comes back, as before)
 AiPlayerbot.CoaOrphanGroupReleaseDelay = 300
 
@@ -2978,10 +2988,11 @@ AiPlayerbot.CoaWorld.DungeonSim.Announce = 1
 
 #    AiPlayerbot.CoaWorld.ItemOrigin.Enable
 #        Description: Where each worn piece came from, for the dashboard's armory (table coa_item_origin of the
-#                     characters database, players and bots alike): loot (the creature), quest, vendor (the NPC),
-#                     auction, start (auto-gear, a bot's equipment), dungeonsim (a simulated dungeon's loot). One row
-#                     per piece, written when it is worn; a piece made by its wearer shows its creator instead, a
-#                     piece traded or mailed stays unknown. Rows are written in groups every minute, and one
+#                     characters database, players and bots alike): loot (the creature), dungeon and raid (looted in a
+#                     dungeon or a raid, 3.3.1), mail, trade, guildbank, invasion (3.3.1), quest, vendor (the NPC),
+#                     auction, start (auto-gear, a bot's equipment), dungeonsim (a simulated dungeon's loot), craft
+#                     and selfcraft (a piece made by another, or by its wearer; 3.3.1). One row per piece, written
+#                     when it is worn; a piece worn before the update stays unknown. Rows are written in groups every minute, and one
 #                     CoaBots.log line an hour counts them by level band ("gear (last hour)").
 #        Default:     1 - on (3.2.3)
 #                     0 - off: nothing is written (the table stays, the armory shows what it has)
@@ -3000,6 +3011,26 @@ AiPlayerbot.CoaWorld.ItemOrigin.MinQuality = 2
 #        Default:     90
 
 AiPlayerbot.CoaWorld.ItemOrigin.PurgeDays = 90
+
+#    AiPlayerbot.CoaWorld.ItemEvent.Enable
+#        Description: The last 20 gear events of each character, for the dashboard's character sheet (table
+#                     coa_item_event of the characters database, players and bots alike): "equip" each time a
+#                     piece is worn (with its source, as in ItemOrigin; a piece its wearer wore within the hour
+#                     counts once), "enchant" for an enchantment put on (by a spell or scroll, a bot enchanter) and
+#                     one "regear" for a pass of a bot's auto-gear (the number of pieces it changed, not each piece).
+#                     Same pieces as ItemOrigin (MinQuality). Written every minute; older events
+#                     go once an hour. The CoA mystic enchantments are not recorded.
+#        Default:     1 - on (3.3.1)
+#                     0 - off: nothing is written
+
+AiPlayerbot.CoaWorld.ItemEvent.Enable = 1
+
+#    AiPlayerbot.CoaWorld.ItemEvent.Keep
+#        Description: Events kept per character (the dashboard shows the last 10); older ones go once an hour, and
+#                     any event older than ItemOrigin.PurgeDays goes once a day. 10 to 200.
+#        Default:     20
+
+AiPlayerbot.CoaWorld.ItemEvent.Keep = 20
 
 #    AiPlayerbot.CoaWorld.WorldPvp.Enable
 #        Description: World PvP of the bots, with two parts below.
@@ -3172,7 +3203,8 @@ AiPlayerbot.CoaWorld.ServerFirst.Enable = 1
 #                     the day now and then (Motd), bots telling their guild about a round level or a rare
 #                     drop and guildmates congratulating them (Chat), calls for members in General
 #                     (RecruitMinutes, 0 never), and a real player in a guild with bots greeted at login
-#                     and, at most every GiftHours, mailed potions and bandages of their level (Help).
+#                     and, at most every GiftHours (default 168, a week) per account, all its characters and
+#                     guilds together and across restarts, mailed potions and bandages of their level (Help).
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
@@ -3182,7 +3214,7 @@ AiPlayerbot.CoaWorld.Guilds.Motd = 1
 AiPlayerbot.CoaWorld.Guilds.Chat = 1
 AiPlayerbot.CoaWorld.Guilds.RecruitMinutes = 45
 AiPlayerbot.CoaWorld.Guilds.Help = 1
-AiPlayerbot.CoaWorld.Guilds.GiftHours = 24
+AiPlayerbot.CoaWorld.Guilds.GiftHours = 168
 
 #    AiPlayerbot.CoaWorld.Guilds.Orders
 #        Description: Guild orders. A real player asks the guild for an item in guild chat ("anyone have
@@ -3487,10 +3519,10 @@ AiPlayerbot.CoaWorld.Guilds.GearAsk = 1
 
 #    AiPlayerbot.CoaWorld.Guilds.LoginGraceSeconds
 #        Description: Seconds after a real player logs in before the guild's gifts and gear offers, and before a
-#                     guild charter is offered to them: nobody is met with an offer in the first second.
-#        Default:     40
+#                     guild charter is offered to them: nobody is met with an offer in the first minutes.
+#        Default:     120 (3.3.1; was 40)
 
-AiPlayerbot.CoaWorld.Guilds.LoginGraceSeconds = 40
+AiPlayerbot.CoaWorld.Guilds.LoginGraceSeconds = 120
 
 #    AiPlayerbot.CoaWorld.Guilds.Catalog
 #        Description: With Guilds.Orders and Guilds.Addon: the SquidBots Lite addon can search what the guild's online
@@ -3908,13 +3940,36 @@ AiPlayerbot.CoaLive.NpcStopAside = 1
 
 #    AiPlayerbot.CoaLive.LevelupTeleportGuard
 #        Description: 3.3: a random bot under level 6 is no longer teleported at its level up (its teleport
-#                     hubs are the races' starting points, where it already is), and from level 6 the teleport
-#                     of a level up never arrives within 150 yards of a real player: that location is left for
-#                     the next one (none left: the bot stays where it is). The other random teleports (refresh,
-#                     bankers) are unchanged. Read again by ".reload config".
+#                     hubs are the races' starting points, where it already is). 3.3.1: nor when the server
+#                     revives it after it stayed dead too long: it rises where it lay. Every teleport of a
+#                     random bot for its level or for grinding (level up, the periodic teleport, 10 minutes
+#                     without experience, a revive, a refresh, bankers) never arrives within 150 yards of a
+#                     real player: that location is left for the next one (none left: the bot stays where it
+#                     is and tries again at its next turn). As before, none leaves from within 150 yards of a
+#                     real player. A bot sent to a starting area as a new character (LevelBrackets.FreshStart)
+#                     is unchanged. Read again by ".reload config".
 #        Default:     1 - on
 
 AiPlayerbot.CoaLive.LevelupTeleportGuard = 1
+
+#    AiPlayerbot.CoaLive.FarMaps.Allow
+#        Description: 3.3.1: since 3.2.2 the random bots are kept off map 530 (Outland, the Blood Elves' and
+#                     the Draenei's isles) and map 571 (Northrend): a teleport there is refused, a bot found
+#                     there goes home, a hearth there is moved to the race's start, and the bots left offline
+#                     there are moved at startup. 1 turns all of it off: the random bots may go there again by
+#                     portal, boat, flight, hearthstone or quest, and stay. It does not send them there: with a
+#                     level cap of 60 the levelling teleports still never pick an Outland or Northrend zone, and
+#                     no bot is sent to the Exodar or Silvermoon (bankers, city trips); the Blood Elf and
+#                     Draenei starting zones (Eversong Woods, Ghostlands, Azuremyst and Bloodmyst Isles) come
+#                     back as levelling destinations. With AiPlayerbot.RandomBotMaxLevel above 60 (at most
+#                     MaxPlayerLevel of worldserver.conf), the bots over 60 are sent to Outland and Northrend as
+#                     on a WotLK server (their zones, Shattrath's and Dalaran's bankers); the Exodar and
+#                     Silvermoon stay out of the city trips. The maps must be in AiPlayerbot.RandomBotMaps (they
+#                     are by default). The bots of a player are never
+#                     concerned. Read again by ".reload config" (the offline move runs at startup only).
+#        Default:     0 - the random bots stay off maps 530 and 571
+
+AiPlayerbot.CoaLive.FarMaps.Allow = 0
 
 #    AiPlayerbot.CoaLive.PvpStatsKeepDays
 #        Description: 3.2.2: with Battleground.StoreStatistics.Enable (worldserver.conf), the core keeps every
@@ -4468,6 +4523,30 @@ AiPlayerbot.CoaTrust.Ranks = 0,100,500,1500,4000,10000
 #                     roll (one chance in 20 a check), so the missing role comes first.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLfgRolePriority = 1
+
+#    AiPlayerbot.CoaLive.StrandedMinutes
+#        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved
+#                     for this many minutes, alive and out of combat, with nothing to wait for: in a group with no
+#                     real player in it (a group of bots its player left), it leaves the group, drops its master,
+#                     takes its default strategies again and gets off its mount; out of a group, its own life idle or
+#                     resting, only its next goal is chosen again (nothing else changes). A stillness it means is
+#                     never broken: sitting, resting at an inn or in a city, away, fishing or crafting, in a capital
+#                     (AiPlayerbot.CoaLive.CityUnstick watches those). Never in a battleground, a dungeon finder
+#                     group in progress, a queue, a flight, a test or a mission, nor a bot grouped with a real
+#                     player. One line an hour in the log counts the bots of each case.
+#        Default:     10 (0: off)
+AiPlayerbot.CoaLive.StrandedMinutes = 10
+
+#    AiPlayerbot.CoaLive.LootNeedRecipe
+#        Description: In a group roll (dungeon, raid, any group), a bot rolls Need on a recipe of any profession
+#                     (formula, pattern, plans, schematic...) it can learn and does not know yet: its profession,
+#                     skill rank, level and the reputation asked are enough. It learns it at its next study in town.
+#                     The manners stay: never against a real player's Need, and the real players vote first.
+#                     Any other recipe is rolled as AiPlayerbot.LootRollRecipe says. A learnable recipe is a Need for
+#                     every bot, whatever AiPlayerbot.LootNeedRollLevel says.
+#                     With AiPlayerbot.CoaCombat.LootNeedEpicOnly = 1, a recipe below epic stays a Greed.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.LootNeedRecipe = 1
 
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
@@ -6153,6 +6232,66 @@ AiPlayerbot.CoaEconomy.SelfStudy.MaxGoldPercent = 10
 AiPlayerbot.CoaEconomy.SelfStudy.MaxCopperPerLevel = 2500
 AiPlayerbot.CoaEconomy.SelfStudy.MinGainPercent = 5
 AiPlayerbot.CoaEconomy.SelfStudy.Log = 0
+
+# Enchantment orders (3.3.1): a random bot without Enchanting, resting in a city or an inn (alone or back from a group
+# with a player), now and then has an enchanter bot put an enchantment on one piece it wears: its best piece with no
+# permanent enchantment, an epic one first, then a rare one (below HighLevel, a green one close to its level too; never
+# a ring, which only its enchanter may enchant), and the best enchantment for it that an enchanter bot online of its
+# faction knows (one in the same zone first). It pays in real gold: the reagents at their price (a vendor's, else the
+# market's) plus the enchanter's fee (FeePercent of the reagents, at least MinFeePerLevel copper per level), given to
+# that enchanter; never more than MaxGoldPercent of its gold nor MaxCopperPerLevel times its level. One piece per order,
+# at most one order per IntervalHours (half that from HighLevel on). A piece that already carries an enchantment (the
+# bot factory's) is never touched. The armory notes it ("enchant", source "artisan"). With
+# EnchantForSelf.HourlyCount = 1, one line an hour in the playerbots.coa log counts the orders; Log: each order there.
+# Default: 1 (enabled), level 20, 8 hours, high level 60, 25 %, 10000 copper per level, 20 %, 80 copper per level;
+# Log: 0 (disabled)
+AiPlayerbot.CoaEconomy.EnchantOrders.Enable = 1
+AiPlayerbot.CoaEconomy.EnchantOrders.MinLevel = 20
+AiPlayerbot.CoaEconomy.EnchantOrders.IntervalHours = 8
+AiPlayerbot.CoaEconomy.EnchantOrders.HighLevel = 60
+AiPlayerbot.CoaEconomy.EnchantOrders.MaxGoldPercent = 25
+AiPlayerbot.CoaEconomy.EnchantOrders.MaxCopperPerLevel = 10000
+AiPlayerbot.CoaEconomy.EnchantOrders.FeePercent = 20
+AiPlayerbot.CoaEconomy.EnchantOrders.MinFeePerLevel = 80
+AiPlayerbot.CoaEconomy.EnchantOrders.Log = 0
+
+# Recipes the world gives (3.3.1, "super enchanters"): bots learn more than what profession trainers teach.
+#    LearnHeld = 1: at each self study (above), a bot learns every recipe in its bags it may learn (a formula, a
+#                   pattern, plans: one it does not know, of a profession it has, at its rank, level and reputation) and
+#                   the recipe item is used up, as for a player. Looted, won, bought or given alike.
+#    RareDraw.Enable = 1: once a day, at a study, an enchanter bot of RareDraw.MinSkill or more in Enchanting has
+#                   RareDraw.Percent chances to learn one enchanting formula, drawn only among those the world really
+#                   gives (a formula dropped by a creature or a chest, or sold by a vendor) that it could learn from the
+#                   item itself (its rank, level and reputation) and does not know yet: the "super enchanters".
+#    Buy.Enable = 1: an enchanter bot buys an enchanting formula it may learn and does not know, then learns it at
+#                   once: at a vendor it stops at (only with the reputation rank the formula asks, at the vendor's
+#                   price), or at the auction house on a visit (the cheapest; a formula a player listed only once the
+#                   bots have seen it for Buy.PlayerDelayHours, so players get it first). One per stop, for at most
+#                   Buy.MaxGoldPercent of its gold and Buy.MaxCopperPerLevel times its level.
+# With EnchantForSelf.HourlyCount = 1, one line an hour in the playerbots.coa log counts the formulas learned, drawn
+# and bought.
+# Default: LearnHeld 1 (enabled); RareDraw.Enable 1 (enabled), RareDraw.Percent 25, RareDraw.MinSkill 225;
+# Buy.Enable 1 (enabled), Buy.MaxGoldPercent 25, Buy.MaxCopperPerLevel 10000, Buy.PlayerDelayHours 24
+AiPlayerbot.CoaEconomy.Formulas.LearnHeld = 1
+AiPlayerbot.CoaEconomy.Formulas.RareDraw.Enable = 1
+AiPlayerbot.CoaEconomy.Formulas.RareDraw.Percent = 25
+AiPlayerbot.CoaEconomy.Formulas.RareDraw.MinSkill = 225
+AiPlayerbot.CoaEconomy.Formulas.Buy.Enable = 1
+AiPlayerbot.CoaEconomy.Formulas.Buy.MaxGoldPercent = 25
+AiPlayerbot.CoaEconomy.Formulas.Buy.MaxCopperPerLevel = 10000
+AiPlayerbot.CoaEconomy.Formulas.Buy.PlayerDelayHours = 24
+
+# The economy's facts for the dashboard (3.3.1): the server writes, in the characters database, the formulas a
+# character learned beyond the trainers (table coa_formula_event: from its bags, drawn, bought at the auction house or
+# a vendor, with the price) and the enchantment orders an enchanter bot served (table coa_enchant_order: enchanter,
+# customer, item, enchantment, price, fee), with each enchanter's totals (table coa_enchanter_stats: orders served,
+# fees earned; the ranking, never purged by age). The tables are made at start-up; rows are written once a minute, off
+# the world thread. Rows of characters deleted go; orders older than PurgeDays go (0 = kept; about 150 bytes a row);
+# each character keeps its last FormulasPerCharacter formula rows. Read at start-up (Enable) and on reload (the rest).
+# Default: 1 (enabled), PurgeDays 30, FormulasPerCharacter 300
+AiPlayerbot.CoaEconomy.Events.Enable = 1
+AiPlayerbot.CoaEconomy.Events.PurgeDays = 30
+AiPlayerbot.CoaEconomy.Events.FormulasPerCharacter = 300
 
 # Craft on order and artisans in Trade, with CoA Live's lines (bank 3_0_05 of CoA IA MIND) and COD mail. Needs
 # Artisans, and AiPlayerbot.CoaLive.Enable = 1 (without it nothing is said and no order is taken).

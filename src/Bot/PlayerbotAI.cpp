@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotAI.h"
+#include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
 
@@ -15,9 +16,11 @@
 #include "CoaHearthWithMaster.h"
 #include "CoaBotMute.h"
 #include "CoaAltGive.h"
+#include "CoaClassicBags.h"
 #include "CoaFishingGear.h"
 #include "CoaSafeMoveRules.h"
 #include "CoaBotWhy.h"
+#include "CoaStranded.h"
 #include "CoaMoveAudit.h"
 #include "CurrentTargetValue.h"
 
@@ -586,10 +589,14 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     CoaPet::Tick(this);
     // A fishing pole left in hand gives way to a weapon in a fight or a group (CoaFishingGear).
     CoaFishingGear::Tick(this);
+    // The empty Portable Holes of a Classic realm's random bot give way to a Classic bag (CoaClassicBags).
+    CoaClassicBags::Tick(this);
     // The night bench of the odd moves (AiPlayerbot.CoaMoveAudit, off by default): a sample of the bot.
     CoaMoveAudit::Tick(this);
     // ".squidbots why" (AiPlayerbot.CoaWhy.Enable): where the bot stands still since when.
     CoaBotWhy::Tick(this);
+    // A random bot still for AiPlayerbot.CoaLive.StrandedMinutes with nothing to wait for: back to its own life.
+    CoaStranded::Tick(this);
     // The CoA talents left by a capped rebuild (AiPlayerbot.CoaLive.TalentsPerUpdate).
     CoaTalentsTick(bot);
     // The level-up maintenance spread over the next updates (AiPlayerbot.CoaLive.MaintenanceSpread).
@@ -635,7 +642,11 @@ void PlayerbotAI::UpdateAIGroupMaster()
     if (master)
         masterBotAI = GET_PLAYERBOT_AI(master);
 
-    if (!master || (masterBotAI && !IsSelfBot(master)))
+    // 3.3.1: a random bot of a group its player left gets no bot for master (it followed it and never left the
+    // group); the group goes at the orphan release (AiPlayerbot.CoaOrphanGroupReleaseDelay).
+    bool const orphanKept = !master && sRandomPlayerbotMgr.IsRandomBot(bot) &&
+                            sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && sRandomPlayerbotMgr.CoaIsOrphanGroup(group);
+    if (!orphanKept && (!master || (masterBotAI && !IsSelfBot(master))))
     {
         Player* newMaster = FindNewMaster();
         if (newMaster)
@@ -2050,6 +2061,20 @@ void PlayerbotAI::DoNextAction(bool min)
             (!bot->GetMap()->Instanceable() || !bot->isMoving()))
             bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
 
+        // CoA 3.3.1: the end of a flight, for the landing below (LandsAfterTaxi) and the RPG's flight status.
+        if (bot->IsInFlight())
+            coaTaxiFlightMs = std::max<uint32>(1, getMSTime());
+        uint32 const sinceFlight = coaTaxiFlightMs ? getMSTimeDiff(coaTaxiFlightMs, getMSTime()) : UINT32_MAX;
+        if (coaTaxiFlightMs && !bot->IsInFlight() && !bot->IsBeingTeleported() &&
+            bot->GetMotionMaster()->GetCurrentMovementGeneratorType() != FLIGHT_MOTION_TYPE)
+        {
+            // Landed, the RPG still "in flight" (its status update may come minutes later): idle now, a new plan.
+            if (rpgInfo.GetStatus() == RPG_TRAVEL_FLIGHT)
+                if (auto const* flight = std::get_if<NewRpgInfo::TravelFlight>(&rpgInfo.data); flight && flight->inFlight)
+                    rpgInfo.ChangeToIdle();
+            if (sinceFlight > CoaSafeMove::TAXI_LANDING_MS)
+                coaTaxiFlightMs = 0;
+        }
         // A bot out of a taxi kept its flying or gravity flag and floated over the flight master: it sends no landing
         // packet (Orgrimmar, jealous-sound/azerothcore-wotlk-coa#6261).
         if (!bot->IsInFlight() && !bot->GetTransport() && !bot->IsInWater() && !bot->HasAuraType(SPELL_AURA_FLY) &&
@@ -2081,7 +2106,8 @@ void PlayerbotAI::DoNextAction(bool min)
                 float const floorZ = bot->GetFloorZ();
                 LiquidData const& liquid = bot->GetLiquidData();
                 bool const waterBelow = liquid.Level > INVALID_HEIGHT && liquid.Level >= floorZ;
-                if (CoaSafeMove::DropsToFloor(bot->GetPositionZ(), floorZ, bot->IsOutdoors(), waterBelow))
+                if (CoaSafeMove::DropsToFloor(bot->GetPositionZ(), floorZ, bot->IsOutdoors(), waterBelow) ||
+                    CoaSafeMove::LandsAfterTaxi(bot->GetPositionZ(), floorZ, waterBelow, sinceFlight))
                     bot->GetMotionMaster()->MoveFall();
             }
         }
@@ -7015,9 +7041,7 @@ void PlayerbotAI::EnchantItemT(uint32 spellid, uint8 slot)
         return;
     }
 
-    bot->ApplyEnchantment(pItem, PERM_ENCHANTMENT_SLOT, false);
-    pItem->SetEnchantment(PERM_ENCHANTMENT_SLOT, enchantid, 0, 0);
-    bot->ApplyEnchantment(pItem, PERM_ENCHANTMENT_SLOT, true);
+    CoaWorld::SetEnchant(bot, pItem, PERM_ENCHANTMENT_SLOT, enchantid, ObjectGuid::Empty, "bot");
 
     LOG_INFO("playerbots", "{}: items was enchanted successfully!", bot->GetName().c_str());
 }

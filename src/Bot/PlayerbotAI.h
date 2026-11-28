@@ -649,6 +649,14 @@ public:
     NewRpgStatistic rpgStatistic;
     // CoA 3.2: what ".squidbots why" tells of the bot (its last move, where it stands still since when).
     CoaBotWhy::Trace coaWhy;
+    // CoaStranded (AiPlayerbot.CoaLive.StrandedMinutes): where the bot stands still since when (getMSTime, 0: unset).
+    struct CoaStrandedTrace
+    {
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        uint32 mapId = 0;
+        uint32 sinceMs = 0;
+        uint32 checkMs = 0;
+    } coaStranded;
     std::unordered_set<uint32> lowPriorityQuest;
     time_t bgReleaseAttemptTime = 0;
     ForceRebuffState forceRebuff;
@@ -719,6 +727,7 @@ protected:
     uint32 coaCursedFormCheckedAt = 0;
     uint32 coaGearCheckedAt = 0;
     uint32 coaTeamTimer = 0;
+    uint32 coaTaxiFlightMs = 0;  // CoA 3.3.1: when the bot was last seen in a taxi flight (getMSTime), for its landing
 public:
     // CoA World (BotOnlyBgPace, Playerbots.cpp OnPlayerAfterUpdate): a bot-only battleground or arena, last checked
     // coaBgCheckMs ago, and the time its AI has waited.
