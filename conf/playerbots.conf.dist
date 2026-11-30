@@ -180,13 +180,13 @@ AiPlayerbot.KeepAltsInGroup = 0
 AiPlayerbot.BotAutologin = 0
 
 # 允许/拒绝邀请玩家账号下的小号机器人
-AiPlayerbot.AllowAccountBots = 1
+AiPlayerbot.AllowAccountBots = 0
 
 # 允许/拒绝邀请玩家公会中的小号机器人
-AiPlayerbot.AllowGuildBots = 1
+AiPlayerbot.AllowGuildBots = 0
 
 # 允许关联账号以共享小号机器人控制
-AiPlayerbot.AllowTrustedAccountBots = 1
+AiPlayerbot.AllowTrustedAccountBots = 0
 
 # 随机机器人会与附近的随机机器人创建公会
 # 注意：目前，随机机器人在公会创建后不会再邀请更多机器人，
