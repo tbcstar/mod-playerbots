@@ -701,7 +701,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     if (ForgetAsked(Lowered(msg)))
     {
         Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
-        CoaLive::MindSay(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "ok, forgotten", TEXT_EMOTE_NOD, ch);
+        CoaLive::MindSay(to, from, fr ? "ok, c'est oubli\xc3\xa9" : "好，忘了", TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
         return true;
     }
@@ -1307,9 +1307,9 @@ bool HandleStatus(ChatHandler* handler)
         c = conf;
         up = reachable;
     }
-    handler->PSendSysMessage("[CoaMind] {} | {} | model {} | {}", c.enable ? "on" : "off", c.url,
-                             c.model.empty() ? "(none)" : c.model, up ? "reachable" : "not reachable");
-    handler->PSendSysMessage("[CoaMind] {}", json.substr(0, 900));
+    handler->PSendSysMessage("[CoaMind 心智] 开关={}｜地址={}｜模型={}｜状态={}", c.enable ? "开" : "关", c.url,
+                             c.model.empty() ? "（未设置）" : c.model, up ? "可连接" : "连接不上");
+    handler->PSendSysMessage("[CoaMind 心智] {}", json.substr(0, 900));
     return true;
 }
 
@@ -1317,11 +1317,11 @@ bool HandleReload(ChatHandler* handler)
 {
     if (!sConfigMgr->Reload())
     {
-        handler->PSendSysMessage("[CoaMind] the config files could not be read again: nothing changed.");
+        handler->PSendSysMessage("[CoaMind 心智] 配置文件无法重新读取，未做任何改动。");
         return true;
     }
     Apply(ReadConf());
-    handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
+    handler->PSendSysMessage("[CoaMind 心智] 设置已重新读取（AiPlayerbot.CoaMind.*）。");
     return true;
 }
 
@@ -1331,11 +1331,11 @@ bool HandleForget(ChatHandler* handler, std::string player, Optional<std::string
     uint32 const b = bot ? GuidOfName(*bot) : 0;
     if (!p || (bot && !b))
     {
-        handler->PSendSysMessage("[CoaMind] no character named {}.", !p ? player : *bot);
+        handler->PSendSysMessage("[CoaMind 心智] 找不到角色 {}。", !p ? player : *bot);
         return true;
     }
     size_t const n = Forget(p, b);
-    handler->PSendSysMessage("[CoaMind] {} memories of {} erased{}.", n, player, bot ? " (" + *bot + ")" : std::string());
+    handler->PSendSysMessage("[CoaMind 心智] 已清除 {} 条记忆（玩家 {}，机器人 {}）。", n, player, bot ? "(" + *bot + ")" : std::string());
     return true;
 }
 
@@ -1347,7 +1347,7 @@ bool HandleMindForget(ChatHandler* handler)
     size_t const n = Forget(player->GetGUID().GetCounter(), 0);
     LOG_INFO("playerbots.coa", "CoaMind: {} erased what the bots knew of them ({} memories)", player->GetName(), n);
     handler->PSendSysMessage(French(player) ? "Les bots ont oubli\xc3\xa9 vos conversations ({})."
-                                            : "The bots forgot your conversations ({}).",
+                                            : "机器人已经忘了和你说过的话（{}）。",
                              n);
     return true;
 }

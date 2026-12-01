@@ -188,8 +188,8 @@ namespace
             killer->ModifyMoney(int32(copper));
         bool const stored = item && killer->StoreNewItemInBestSlots(item, 1);
         ChatHandler(killer->GetSession())
-            .SendSysMessage(Acore::StringFormat("High-Risk: you take {}{} from {} ({} of {} rewarded kills today).",
-                                                CoinText(copper), stored ? " and an item" : "", victim->GetName(),
+            .SendSysMessage(Acore::StringFormat("高风险目标：你取得{}{}（来源：{}；今日奖励击杀 {} / {}）。",
+                                                CoinText(copper), stored ? " 和一件装备" : "", victim->GetName(),
                                                 paid.kills, maxKills));
         LOG_INFO("playerbots.coa", "CoaEconomy: High-Risk reward: {} (account {}) killed bot {} (level {}): {}c{}, "
                  "{} of {} today", killer->GetName(), account, victim->GetName(), kill.victimLevel, copper,

@@ -43,25 +43,25 @@ inline Invited ForInvite(bool blocks, bool randomBot, bool keepsLevel)
 
 inline std::string Why(uint32_t playerLevel, uint32_t maxLevel)
 {
-    return playerLevel >= maxLevel && playerLevel >= FINDER_MIN_LEVEL ? "the Dungeon Finder takes no one below your level"
-                                                                        : "the Dungeon Finder takes no one under level 15";
+    return playerLevel >= maxLevel && playerLevel >= FINDER_MIN_LEVEL ? "随机副本不接收低于你等级的玩家"
+                                                                        : "随机副本不接收 15 级以下的玩家";
 }
 
-// keptMode: "in self-found mode", "on this live server".
+// keptMode: "自给自足模式", "本服"。
 inline std::string Text(Invited what, std::string const& bot, uint32_t botLevel, uint32_t playerLevel, uint32_t maxLevel,
                         std::string const& keptMode)
 {
-    std::string const level = bot + " is level " + std::to_string(botLevel);
+    std::string const level = bot + " 当前是 " + std::to_string(botLevel) + " 级";
     switch (what)
     {
         case Invited::Rebuild:
-            return bot + " was level " + std::to_string(botLevel) + ": brought to your level, as " +
-                   Why(playerLevel, maxLevel) + ".";
+            return bot + " 原本是 " + std::to_string(botLevel) + " 级：因为" + Why(playerLevel, maxLevel) +
+                   "，已把它提升到你的等级。";
         case Invited::Refuse:
-            return level + " and bots keep their level " + keptMode + ": it declines, as " + Why(playerLevel, maxLevel) +
-                   ".";
+            return level + "，而且机器人保持自身等级（" + keptMode + "）：它谢绝了，因为" + Why(playerLevel, maxLevel) +
+                   "。";
         case Invited::Warn:
-            return level + ": " + Why(playerLevel, maxLevel) + " in your group.";
+            return level + "：因为" + Why(playerLevel, maxLevel) + "，带着它排不进随机副本。";
         default:
             return "";
     }

@@ -112,9 +112,9 @@ char const* RoleName(CoaRole role)
 {
     switch (role)
     {
-        case CoaRole::Tank: return "tank";
-        case CoaRole::Heal: return "heal";
-        default:            return "dps";
+        case CoaRole::Tank: return "坦克";
+        case CoaRole::Heal: return "治疗";
+        default:            return "输出";
     }
 }
 
@@ -509,7 +509,6 @@ std::string RefusalFor(Player* bot, AscensionCompatData::CoATalentEntry const& e
     return "";
 }
 
-
 namespace
 {
 // The free-choice group of an entry, or 0: entries of one group exclude each other, the core removes the others
@@ -858,8 +857,8 @@ std::string SpecName(Player* bot)
 
 std::string JoinsAsText(Player* bot, CoaRole role)
 {
-    return bot->GetName() + " joins as " + RoleName(role) + " (specialization " + SpecName(bot) + ", level " +
-           std::to_string(bot->GetLevel()) + ").";
+    return bot->GetName() + " 以" + RoleName(role) + "身份入队（专精 " + SpecName(bot) + "，等级 " +
+           std::to_string(bot->GetLevel()) + "）。";
 }
 
 // Moves the bot to a tree of the role and takes that tree's build at its level.
@@ -919,7 +918,7 @@ static bool CoaRecruitKeepsLevel(Player* master, Player* bot)
     return CoaRecruitKeepsLevels(master) || PlayerbotFactory::IsSelfFoundBot(bot);
 }
 
-static char const* CoaKeptLevelMode() { return sPlayerbotAIConfig.coaFreshStartEnable ? "on this live server" : "in self-found mode"; }
+static char const* CoaKeptLevelMode() { return sPlayerbotAIConfig.coaFreshStartEnable ? "本服" : "自给自足模式"; }
 
 // A recruit this far from the master's level is rebuilt at it by PrepareCoaRecruit.
 static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTolerance)
@@ -1068,7 +1067,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
     {
         if (!SwitchStockSpec(chosen, role))
         {
-            message = "Could not give " + chosen->GetName() + " talents to play " + RoleName(role) + ".";
+            message = "无法给 " + chosen->GetName() + " 分配当" + RoleName(role) + "所需的天赋。";
             return false;
         }
         chosenFits = true;
@@ -1080,7 +1079,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
         std::string error;
         if (!SetWildcardRole(chosen, role, false, error))
         {
-            message = "Could not draft " + chosen->GetName() + " a build to play " + RoleName(role) + ": " + error + ".";
+            message = "无法为 " + chosen->GetName() + " 抽一套能当" + RoleName(role) + "的构筑：" + error + "。";
             return false;
         }
         chosenFits = true;
@@ -1091,7 +1090,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
     {
         if (CoaRecruitKeepsLevel(master, chosen))
         {
-            message = std::string("No bot of your level is available ") + CoaKeptLevelMode() + ".";
+            message = std::string("没有与你同等级的机器人可用（") + CoaKeptLevelMode() + "）。";
             return false;
         }
         uint32 const level = master->GetLevel();
@@ -1109,7 +1108,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
     if (!chosenFits && IsWildcardHeroBot(chosen))
     {
         // Rebuilt at the master's level, the Hero rolled a build of another role.
-        message = chosen->GetName() + " rolled a build for another role.";
+        message = chosen->GetName() + " 抽到的是别的角色的构筑。";
         return false;
     }
     if (redrafted && !rebuilt)
@@ -1119,7 +1118,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
     {
         if (!chosenFits)
         {
-            message = "Could not give " + chosen->GetName() + " talents to play " + RoleName(role) + ".";
+            message = "无法给 " + chosen->GetName() + " 分配当" + RoleName(role) + "所需的天赋。";
             return false;
         }
         if (switchedTree)
@@ -1138,7 +1137,7 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
         uint32 const specialization = candidates.empty() ? 0 : candidates[urand(0, candidates.size() - 1)];
         if (!specialization || !SwitchAscensionSpecialization(chosen, specialization))
         {
-            message = "Could not give " + chosen->GetName() + " a specialization.";
+            message = "无法给 " + chosen->GetName() + " 指定专精。";
             return false;
         }
 
@@ -1267,12 +1266,12 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
 
     if (classId && !ClassCanPlay(classId, role))
     {
-        message = "A " + ClassName(classId) + " cannot play " + RoleName(role) + ".";
+        message = "「" + ClassName(classId) + "」当不了" + RoleName(role) + "。";
         return false;
     }
     if (classId && role == CoaRole::Tank && CoaHardContent(master) && !ClassCanPlay(classId, role, true))
     {
-        message = "A " + ClassName(classId) + " tanks in normal dungeons only.";
+        message = "「" + ClassName(classId) + "」只能在普通副本里当坦克。";
         return false;
     }
 
@@ -1282,11 +1281,11 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
     {
         if (CoaRecruitKeepsLevels(master))
         {
-            message = std::string("No free bot of your level is available ") + CoaKeptLevelMode() + ".";
+            message = std::string("没有与你同等级的空闲机器人可用（") + CoaKeptLevelMode() + "）。";
             return false;
         }
-        message = classId ? "No free " + ClassName(classId) + " bot of your faction to play " + RoleName(role) + "."
-                          : std::string("No free bot able to play ") + RoleName(role) + ".";
+        message = classId ? "你的阵营没有空闲的「" + ClassName(classId) + "」机器人能当" + RoleName(role) + "。"
+                          : std::string("没有空闲机器人能当") + RoleName(role) + "。";
         return false;
     }
 
@@ -1299,7 +1298,7 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
         if (!group->Create(master))
         {
             delete group;
-            message = "Could not create a group.";
+            message = "无法创建队伍。";
             return false;
         }
         sGroupMgr->AddGroup(group);
@@ -1307,7 +1306,7 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
 
     if (!group->AddMember(chosen))
     {
-        message = "Could not add " + chosen->GetName() + " to the group.";
+        message = "无法把 " + chosen->GetName() + " 加入队伍。";
         return false;
     }
     CoaLeaveBattlegroundQueues(chosen);
@@ -1349,8 +1348,8 @@ bool CoaPrepareInvitedBot(Player* master, Player* bot, std::string& message)
     std::string error;
     if (!PrepareCoaRecruit(master, bot, GetCoaRole(bot), true, 255, error) || bot->GetLevel() == wasLevel)
     {
-        message = bot->GetName() + " is level " + std::to_string(wasLevel) + ": it declines, as " +
-                  CoaFinderLevelRules::Why(master->GetLevel(), maxLevel) + (error.empty() ? "." : " (" + error + ").");
+        message = bot->GetName() + " 是 " + std::to_string(wasLevel) + " 级：它谢绝了，因为" +
+                  CoaFinderLevelRules::Why(master->GetLevel(), maxLevel) + (error.empty() ? "。" : "（" + error + "）。");
         return false;
     }
     return true;
@@ -1719,19 +1718,19 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
 
     if (master->InBattleground() || master->InArena())
     {
-        message = "Not in a battleground.";
+        message = "不在战场里。";
         return false;
     }
 
     Group* group = master->GetGroup();
     if (group && (group->isLFGGroup() || group->isBGGroup() || group->isBFGroup()))
     {
-        message = "Leave the Dungeon Finder or battleground group first.";
+        message = "请先退出随机副本队伍或战场队伍。";
         return false;
     }
     if (group && !group->IsLeader(master->GetGUID()))
     {
-        message = "Only the group leader can build a raid.";
+        message = "只有队长才能组建团队。";
         return false;
     }
     if (!group)
@@ -1740,7 +1739,7 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
         if (!group->Create(master))
         {
             delete group;
-            message = "Could not create a group.";
+            message = "无法创建队伍。";
             return false;
         }
         sGroupMgr->AddGroup(group);
@@ -1776,7 +1775,7 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
     uint32 const members = group->GetMembersCount();
     if (members >= size)
     {
-        message = "Your raid already has " + std::to_string(members) + " members.";
+        message = "你的团队已经有 " + std::to_string(members) + " 名成员。";
         return false;
     }
     uint32 const free = size - members;
@@ -1822,7 +1821,7 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
                     }
             if (!recruited)
             {
-                stopped += " No free bot left to play " + std::string(RoleName(role)) + ".";
+                stopped += " 没有空闲机器人能当" + std::string(RoleName(role)) + "了。";
                 break;
             }
             ++got[uint8(role)];
@@ -1841,9 +1840,9 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
     LOG_INFO("playerbots", "coa: {} built a raid of {}: {} tanks, {} healers, {} damage dealers recruited",
              master->GetName(), size, got[uint8(CoaRole::Tank)], got[uint8(CoaRole::Heal)], got[uint8(CoaRole::Dps)]);
 
-    message = "Raid: " + std::to_string(got[uint8(CoaRole::Tank)]) + " tanks, " +
-              std::to_string(got[uint8(CoaRole::Heal)]) + " healers and " + std::to_string(got[uint8(CoaRole::Dps)]) +
-              " damage dealers joined (" + std::to_string(group->GetMembersCount()) + "/" + std::to_string(size) + ").";
+    message = "团队：已加入 " + std::to_string(got[uint8(CoaRole::Tank)]) + " 名坦克、" +
+              std::to_string(got[uint8(CoaRole::Heal)]) + " 名治疗和 " + std::to_string(got[uint8(CoaRole::Dps)]) +
+              " 名输出（" + std::to_string(group->GetMembersCount()) + "/" + std::to_string(size) + "）。";
     message += stopped;
     return got[0] + got[1] + got[2] > 0;
 }
@@ -1966,26 +1965,26 @@ std::string OfferText(Player* bot, CoaRole role)
     {
         case CoaRole::Heal:
             lines = {
-                "Healer here! Level " + level + " " + className + " (" + specName + "), ready to go. Invite me if you need heals!",
-                className + " healer, Level " + level + ". Mana full, bandages packed. Invite me!",
-                "Level " + level + " " + specName + " " + className + " looking for a group. I heal, I'll keep your tank alive.",
-                "Need heals? Level " + level + " " + className + " (" + specName + ") at your service. Just invite me.",
+                "治疗在此！" + level + " 级" + className + "（" + specName + "），随时能打。缺治疗就邀请我！",
+                className + "治疗，" + level + " 级。蓝是满的，绷带也备好了，邀请我！",
+                level + " 级" + specName + " " + className + "找队伍。我负责治疗，保证你们的坦克不倒。",
+                "缺治疗？" + level + " 级" + className + "（" + specName + "）听你差遣，直接邀请我。",
             };
             break;
         case CoaRole::Tank:
             lines = {
-                "Tank " + className + " Level " + level + " (" + specName + ") available if you need one!",
-                "Level " + level + " " + className + " tank here, I'll hold the aggro. Invite me.",
-                specName + " " + className + ", Level " + level + ". Point me at the boss and invite me!",
-                "Need a tank? Level " + level + " " + className + " ready to pull. Send me an invite.",
+                "坦克" + className + "，" + level + " 级（" + specName + "），缺坦克就找我！",
+                level + " 级" + className + "坦克在此，仇恨我来拉，邀请我。",
+                specName + " " + className + "，" + level + " 级。把 BOSS 指给我，邀请我！",
+                "缺坦克？" + level + " 级" + className + "随时开拉，发个邀请给我。",
             };
             break;
         default:
             lines = {
-                "DPS " + className + " Level " + level + " (" + specName + ") ready to go!",
-                "Level " + level + " " + className + " here, I hit things hard. Invite me.",
-                specName + " " + className + ", Level " + level + ", looking for a group. Invite me!",
-                "Need damage? Level " + level + " " + className + " at your service, invite me.",
+                "输出" + className + "，" + level + " 级（" + specName + "），随时出发！",
+                level + " 级" + className + "在此，我打得很疼，邀请我。",
+                specName + " " + className + "，" + level + " 级，在找队伍，邀请我！",
+                "缺输出？" + level + " 级" + className + "听你差遣，邀请我。",
             };
             break;
     }

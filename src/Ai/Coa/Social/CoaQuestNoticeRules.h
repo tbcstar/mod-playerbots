@@ -35,28 +35,28 @@ inline std::string Cause(std::string const& state, std::string const& detail, st
         std::string const maxLevel = dash == std::string::npos ? "" : detail.substr(dash + 1);
         uint32_t const min = minLevel.empty() ? 0 : uint32_t(std::stoul(minLevel));
         if (botLevel < min || maxLevel.empty() || maxLevel == "0")
-            return "needs level " + minLevel;
-        return "too high level (max " + maxLevel + ")";
+            return "需要 " + minLevel + " 级";
+        return "等级过高（上限 " + maxLevel + "）";
     }
     if (state == "missing_prev")
-        return name.empty() ? "needs an earlier quest first" : "needs [" + name + "] first";
+        return name.empty() ? "需要先做前置任务" : "需要先完成【" + name + "】";
     if (state == "done")
-        return "already done";
+        return "已经做过";
     if (state == "class_race")
-        return "wrong class or race";
+        return "职业或种族不符";
     if (state == "skill")
-        return name.empty() ? "needs a profession" : "needs " + name;
+        return name.empty() ? "需要专业技能" : "需要 " + name;
     if (state == "reputation")
-        return name.empty() ? "needs more reputation" : "needs reputation with " + name;
+        return name.empty() ? "声望不够" : "需要 " + name + " 声望";
     if (state == "exclusive")
-        return name.empty() ? "took another quest instead" : "took [" + name + "] instead";
+        return name.empty() ? "改接了别的任务" : "改接了【" + name + "】";
     if (state == "log_full")
-        return "quest log full";
+        return "任务日志已满";
     if (state == "bags_full")
-        return "bags full";
+        return "背包已满";
     if (state == "can_take")
-        return "did not take it";
-    return "can't take it";
+        return "没有去接";
+    return "接不了";
 }
 
 // The first quest id of a missing_prev or exclusive detail ("792,794": the one to do first).
@@ -70,9 +70,9 @@ using Bots = std::vector<std::pair<std::string, std::string>>;  // name, cause
 
 inline std::string Line(std::string const& title, bool turnIn, Bots const& bots)
 {
-    std::string line = std::string(turnIn ? "Not handing in [" : "Not taking [") + title + "]: ";
+    std::string line = std::string(turnIn ? "不交任务【" : "不接任务【") + title + "】：";
     for (size_t i = 0; i < bots.size(); ++i)
-        line += (i ? ", " : "") + bots[i].first + " (" + (turnIn ? "never had it: " : "") + bots[i].second + ")";
+        line += (i ? "、" : "") + bots[i].first + "（" + (turnIn ? "从没接过：" : "") + bots[i].second + "）";
     return line;
 }
 
@@ -81,8 +81,8 @@ inline std::string Notice(std::string const& title, bool turnIn, Bots const& bot
     std::string const line = Line(title, turnIn, bots);
     if (line.size() <= NOTICE_MAX_CHARS)
         return line;
-    return std::string(turnIn ? "Not handing in [" : "Not taking [") + title + "]: " + std::to_string(bots.size()) +
-           (bots.size() == 1 ? " bot" : " bots") + ", see the chat";
+    return std::string(turnIn ? "不交任务【" : "不接任务【") + title + "】：" + std::to_string(bots.size()) +
+           " 个机器人，详见聊天频道";
 }
 
 struct Batch

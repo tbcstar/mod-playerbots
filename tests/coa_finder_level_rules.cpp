@@ -25,12 +25,11 @@ int main()
     assert(ForInvite(true, false, true) == Invited::Warn);
 
     assert(Text(Invited::Rebuild, "Roleon", 1, 18, 60, "") ==
-           "Roleon was level 1: brought to your level, as the Dungeon Finder takes no one under level 15.");
-    assert(Text(Invited::Refuse, "Roleon", 1, 18, 60, "in self-found mode") ==
-           "Roleon is level 1 and bots keep their level in self-found mode: it declines, as the Dungeon Finder takes "
-           "no one under level 15.");
+           "Roleon 原本是 1 级：因为随机副本不接收 15 级以下的玩家，已把它提升到你的等级。");
+    assert(Text(Invited::Refuse, "Roleon", 1, 18, 60, "自给自足模式") ==
+           "Roleon 当前是 1 级，而且机器人保持自身等级（自给自足模式）：它谢绝了，因为随机副本不接收 15 级以下的玩家。");
     assert(Text(Invited::Warn, "Alisha", 58, 60, 60, "") ==
-           "Alisha is level 58: the Dungeon Finder takes no one below your level in your group.");
+           "Alisha 当前是 58 级：因为随机副本不接收低于你等级的玩家，带着它排不进随机副本。");
     assert(Text(Invited::Accept, "Roleon", 18, 18, 60, "").empty());
     return 0;
 }

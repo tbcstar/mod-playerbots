@@ -258,8 +258,8 @@ namespace
             return;
         bg->SetStartDelayTime(work.startIn);
         bg->AddStartingEventFlag(BG_STARTING_EVENT_1 | BG_STARTING_EVENT_2 | BG_STARTING_EVENT_3);
-        Announce(bg, "Prepare for Battle! Arena will start in " + std::to_string(work.startIn / IN_MILLISECONDS) +
-                         " Seconds!");
+        Announce(bg, "准备战斗！竞技场将在 " + std::to_string(work.startIn / IN_MILLISECONDS) +
+                         " 秒后开始！");
         LOG_INFO("playerbots.coa", "coa arena ready: arena {} all {} ready, start in {} s", bg->GetInstanceID(),
                  work.expected, work.startIn / IN_MILLISECONDS);
     }
