@@ -114,6 +114,63 @@ bool SayOffer(Player* bot, std::string const& situation, ObjectGuid item, uint32
 using WhisperHandler =
     std::function<bool(Player* from, Player* to, std::string const& lowered, std::string const& intent)>;
 void RegisterWhisperHandler(std::string const& intent, WhisperHandler handler);
+// ---- IA MIND+ (3.4): the interface between CoA Live (this file, CoA SquidBot) and CoaMind (IA MIND).
+// Every call below is for the WORLD THREAD only: CoaMind calls them from its update (the drain of its workers'
+// answers), never from a worker. Each returns false (or does nothing) when called from another thread.
+// CoA Live calls CoaMind's handler and sink with no lock of its own held.
+enum class MindChannel : uint8
+{
+    Whisper,  // a whisper to the bot
+    Party,    // a party or raid line: the one bot that has the floor answers
+    Say,      // a /say line of a player who targets the bot
+    Channel   // a line in a public channel (AiPlayerbot.CoaMind.Channels): the answer goes back in that channel
+};
+// CoaMind's answer to a conversation line (CoaMind::MindIntent) of a real player `from` to the random bot `to`. CoA
+// Live has already chosen the bot (one per line), the floor and the party pace. True takes the line: CoaMind answers
+// later with MindSay, or with AnswerFromBank when its model failed. False: the bank and the whisper talk's escape
+// answer as with CoaMind off.
+using MindHandler = std::function<bool(Player* from, Player* to, std::string const& msg, std::string const& intent,
+                                       MindChannel ch)>;
+void RegisterMindHandler(MindHandler handler);
+// A free text of `bot` to `to` on `ch`, after a human typing delay, with a text emote at `to` first when near. It
+// gives the bot the floor with `to` and holds it by them (AiPlayerbot.CoaMind.FloorSeconds, .HoldSeconds). False
+// when CoA Live is off, its queue is full, or off the world thread.
+bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote, MindChannel ch);
+// World thread: the MindSay lines of `bot` to `to` still being typed are dropped (the player said more meanwhile:
+// never an answer after the player moved on). True when a text was dropped.
+bool DropMindLine(Player* bot, Player* to);
+// The model's proposed action ("invite", "follow", "wait"; anything else does nothing), checked here before it is
+// done, with the rights the player has when typing the command (AiPlayerbot.CoaMind.Actions). True when done.
+bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch);
+// The bank's answer of an intent ("wh_<intent>"), forced (no chance roll), on the line's channel.
+bool AnswerFromBank(Player* bot, Player* to, std::string const& intent, MindChannel ch = MindChannel::Whisper);
+// Moments a bot and a real player lived together, noted by the code with no model call: "dungeon" (detail: the
+// dungeon's name), "rez" (the zone), "duel_won" and "duel_lost" (the zone; won or lost by the bot), "order" (the
+// item's name). CoaMind keeps them in its memory of the pair.
+using MindEventSink =
+    std::function<void(uint32 botGuid, uint32 playerGuid, std::string const& key, std::string const& detail)>;
+void RegisterMindEventSink(MindEventSink sink);
+// Notes a moment (AiPlayerbot.CoaMind.Events): any thread; CoA Live gives it to the sink at its next world update.
+void NoteEvent(Player* bot, Player* player, std::string const& key, std::string const& detail);
+// IA MIND+ L4 (Approach): a bot passing a real player it knows may greet them first. The bot's own update (its map
+// thread) only notes the passing; CoA Live asks the greeter at its next update, on the WORLD THREAD, with no CoA
+// Live lock held, when the greet pace still allows a greeting (one bot greets a player at a time, a bot greets the
+// same player once an hour), the two still near each other. Taken: the greeter has queued its model call and
+// answers later with MindSay.
+enum class MindGreet : uint8
+{
+    None,   // not known: the bank's "greet_pass", as with CoaMind off
+    Bank,   // known: the bank's "greet_known" (with %player), else "greet_pass"
+    Taken   // known: CoaMind greets with MindSay(..., MindChannel::Say) once its model answers
+};
+using MindGreeter = std::function<MindGreet(Player* bot, Player* player)>;
+void RegisterMindGreeter(MindGreeter greeter);
+// IA MIND+ in the channels: true while CoaMind's model is on, reachable and warm. A channel question its paces refuse
+// then gets no bank answer (CoaMindChannel::BankAfter); any thread, CoaMind's own lock.
+using MindReadyCheck = std::function<bool()>;
+void RegisterMindReady(MindReadyCheck ready);
+// True on the world thread (CoA Live's update thread).
+bool OnWorldThread();
 
 // World thread: the item of the bot's bags by mail to "to", cash on delivery (the delivery delay of a player's
 // mail to another account). False when the bot no longer has a tradable item under that guid.

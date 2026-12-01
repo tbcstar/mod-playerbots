@@ -776,6 +776,20 @@ public:
     bool coaLfgRolePriority = true;  // AiPlayerbot.CoaLfgRolePriority: a bot of the missing role queues first (3.2.1)
     uint32 coaLiveStrandedMinutes = 10;  // AiPlayerbot.CoaLive.StrandedMinutes: a stranded random bot freed (3.3.1)
     bool coaLiveLootNeedRecipe = true;  // AiPlayerbot.CoaLive.LootNeedRecipe: Need on a recipe it can learn (3.3.1)
+    bool coaLiveInviteFinderLevel = true;  // AiPlayerbot.CoaLive.InviteFinderLevel: an invited bot fits the Dungeon Finder (3.3.2)
+    // CoA Mind, the game side (IA MIND+ L2, 3.4, CoA SquidBot): under AiPlayerbot.CoaMind.Enable (0 by default)
+    bool coaMindGroup = true;           // AiPlayerbot.CoaMind.Group: party lines and a targeted /say, not only whispers
+    bool coaMindHold = true;            // AiPlayerbot.CoaMind.Hold: the bot stands and faces its player while they talk
+    bool coaMindActions = true;         // AiPlayerbot.CoaMind.Actions: invite, follow, wait, checked by the code
+    bool coaMindEvents = true;          // AiPlayerbot.CoaMind.Events: moments lived together, noted by the code
+    uint32 coaMindFloorSeconds = 60;    // AiPlayerbot.CoaMind.FloorSeconds: the bot that answered keeps the floor
+    uint32 coaMindHoldSeconds = 60;     // AiPlayerbot.CoaMind.HoldSeconds: after the last line
+    uint32 coaMindPartyPaceSeconds = 3;   // AiPlayerbot.CoaMind.PartyPaceSeconds: one model answer per player
+    bool coaMindChannels = true;            // AiPlayerbot.CoaMind.Channels: one bot answers in Zone, General, LFG
+    uint32 coaMindChannelPerMinute = 6;     // AiPlayerbot.CoaMind.ChannelPerMinute: channel answers to Ollama
+    uint32 coaMindChannelPlayerSeconds = 20;  // AiPlayerbot.CoaMind.ChannelPlayerSeconds: per player
+    uint32 coaMindChannelBotSeconds = 60;   // AiPlayerbot.CoaMind.ChannelBotSeconds: per bot
+    bool coaLiveQuestFollowNotice = true;  // AiPlayerbot.CoaLive.QuestFollowNotice: a group bot says why it skips a quest (3.3.2)
     // ---- end of CoA Live ----
 
     // ---- CoA World (LoadCoaWorldConfig, CoaWorldConfig.cpp) ----

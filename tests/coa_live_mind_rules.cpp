@@ -1,0 +1,268 @@
+// CoA 3.4, IA MIND+ L2: the game side kept by CoA Live (CoaLiveMindRules.h).
+#include "CoaAckHush.h"
+#include "CoaLiveMindRules.h"
+
+#include <cassert>
+
+using namespace CoaLiveMindRules;
+
+int main()
+{
+    // A playerbots command stays a command.
+    std::set<std::string> const commands = {"follow", "stay", "attack", "q", "summon"};
+    assert(IsCommand("follow", commands) && IsCommand("  stay here please", commands) && IsCommand("q 123", commands));
+    assert(!IsCommand("how are you?", commands) && !IsCommand("", commands) && !IsCommand("following you!", commands));
+
+    // A whisper to a bot of the player's own group: talk only when it can be no command.
+    assert(TalkToOwnBot("salut !", commands) && TalkToOwnBot("what is your class ?", commands));
+    assert(!TalkToOwnBot("follow", commands) && !TalkToOwnBot("q 123", commands) && !TalkToOwnBot("@tank attack", commands));
+    assert(!TalkToOwnBot("#a stay", commands) && !TalkToOwnBot("+dps", commands) && !TalkToOwnBot("-loot", commands));
+    assert(!TalkToOwnBot("u |cffffffff|hitem:2590|h[wool]|h|r", commands) && !TalkToOwnBot("  ", commands));
+    assert(!TalkToOwnBot("follow\\\\stay", commands));
+
+    // Named, as a word.
+    assert(Names("lyra, ça va ?", "lyra") && Names("hey lyra!", "lyra") && Names("lyra", "lyra"));
+    assert(!Names("lyrandor ?", "lyra") && !Names("malyra", "lyra") && !Names("anything", ""));
+    assert(Names("salut éloïse", "éloïse"));
+    // Accents and case aside (29/11: "Ardir tu es là ?" went to another bot of the group).
+    assert(Names("ardir tu es la ?", "Ardír") && Names("ARDIR tu es bien spé tank ?", "Ardir") && Names("salut eloise", "Éloïse"));
+    assert(!Names("ardirion ?", "Ardir") && FoldName("ÀÉÎÕÜÇ àéîõüç Z") == "aeiouc aeiouc z");
+    {
+        std::vector<Member> const party = {{1, "iresera bot", true}, {2, "ardir bot", true}, {3, "treca bot", true}};
+        assert(PartyTarget("ardir tu es bien spé tank pourtant ?", "fallback", party, 1, 0) == 2);  // named beats the floor
+        assert(PartyTarget("ardir tu es la ?", "fallback", party, 1, 0) == 2);
+        assert(PartyTarget("Ardir Bot, tu tank ?", "fallback", party, 1, 0) == 2);
+        assert(PartyTarget("treca, ça va ?", "fallback", party, 1, 0) == 3);
+        assert(PartyTarget("on y va", "fallback", party, 1, 0) == 1);  // no name: the floor
+        assert(PartyTarget("le bot tank ?", "fallback", party, 1, 0) == 1);  // "bot" alone names nobody
+        std::vector<Member> const family = {{4, "lyra stormwind", true}, {5, "bôrin ironhand", true}};
+        assert(PartyTarget("borin tu viens ?", "fallback", family, 4, 0) == 5);
+        assert(PartyTarget("lyra stormwind ?", "fallback", family, 5, 0) == 4);
+        assert(PartyTarget("stormwind c est loin ?", "fallback", family, 5, 0) == 5);  // a family name alone names nobody
+        assert(Names("salut Ardir", "Ardir Bot") && !Names("ardirion", "Ardir Bot") && !Names("bot ?", "Ardir Bot"));
+    }
+
+    // A line asking a role: the bot holding it answers, before the floor (the user's rule, 29/11).
+    {
+        auto nw = [](char const* line) {
+            std::string out = " ";
+            for (char const* c = line; *c; ++c)
+            {
+                unsigned char const u = (unsigned char)*c;
+                if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || u >= 0x80)
+                    out += *c;
+                else if (out.back() != ' ')
+                    out += ' ';
+            }
+            if (out.back() != ' ')
+                out += ' ';
+            return out;
+        };
+        auto role = [&](char const* line) { return AsksRole(nw(line), std::string(line).find('?') != std::string::npos); };
+        assert(role("quelqu'un joue tank ?") == ROLE_TANK && role("one of you is tank ?") == ROLE_TANK);
+        assert(role("who tanks") == ROLE_TANK && role("anyone can tank") == ROLE_TANK);
+        assert(role("qui heal ?") == ROLE_HEAL && role("on a un soigneur ?") == ROLE_HEAL && role("who heals") == ROLE_HEAL);
+        assert(role("y a un healer") == ROLE_HEAL && role("is there a healer?") == ROLE_HEAL);
+        assert(role("passe en tank stp") == ROLE_NONE && role("on y va") == ROLE_NONE && role("qui vient ?") == ROLE_NONE);
+        std::vector<Member> party = {{1, "iresera bot", true, ROLE_NONE}, {2, "ardir bot", true, ROLE_TANK},
+                                     {3, "treca bot", true, ROLE_NONE}};
+        assert(PartyTarget("quelqu'un joue tank ?", "fallback", party, 1, 0, role("quelqu'un joue tank ?")) == 2);
+        assert(PartyTarget("one of you is tank ?", "fallback", party, 1, 0, role("one of you is tank ?")) == 2);
+        assert(PartyTarget("treca, qui tank ?", "fallback", party, 1, 0, role("treca, qui tank ?")) == 3);  // named first
+        assert(PartyTarget("qui heal ?", "fallback", party, 1, 0, role("qui heal ?")) == 1);  // no healer: the floor
+        party[1].eligible = false;  // the tank cannot answer (in a fight): as before
+        assert(PartyTarget("who tanks?", "fallback", party, 3, 0, role("who tanks?")) == 3);
+        party.push_back({4, "lyra bot", true, ROLE_HEAL});
+        assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
+    }
+
+    // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").
+    {
+        LineOrder o;
+        o.last = 5, o.lastMs = 1000, o.ask = 5;
+        assert(!Outdated(o, 5, 2000));                       // the model answers the last line
+        o.last = 6, o.lastMs = 3000;                         // the bank took a later line
+        assert(Outdated(o, 5, 3500) && !Outdated(o, 6, 3500));
+        assert(!Outdated(o, 5, 3000 + OUTDATED_WINDOW_MS));  // a minute later: no longer an answer race
+        assert(!Outdated(o, 0, 3500));                       // not numbered: said
+    }
+
+    // The one bot that answers a party line.
+    std::vector<Member> const group = {{1, "lyra", true}, {2, "borin", true}, {3, "kael", false}};
+    assert(PartyTarget("borin, tu viens ?", "fallback", group, 1, 0) == 2);  // named beats the floor
+    assert(PartyTarget("kael tu es là ?", "fallback", group, 1, 0) == 0);    // named, unable: nobody
+    assert(PartyTarget("on y va", "fallback", group, 1, 0) == 1);            // the floor
+    assert(PartyTarget("on y va", "fallback", group, 3, 0) == 0);            // the floor's bot unable, not to the group
+    assert(PartyTarget("on y va", "fallback", group, 0, 0) == 0);            // not to the group: the bank only
+    assert(PartyTarget("ça va tout le monde ?", "howru", group, 0, 1) == 2);  // to the group: one drawn
+    assert(PartyTarget("hello", "hello", group, 0, 2) == 1);
+    assert(PartyTarget("hello", "hello", {{3, "kael", false}}, 0, 0) == 0);
+
+    // The floor.
+    Floor floor;
+    floor.Give(100, 1, 1000, 60);
+    assert(floor.Holder(100, 1000) == 1 && floor.Holder(100, 60999) == 1 && floor.Holder(100, 61000) == 0);
+    assert(floor.Blocks(100, 2, 5000) && !floor.Blocks(100, 1, 5000) && !floor.Blocks(200, 2, 5000));
+    floor.Give(100, 2, 70000, 60);
+    assert(floor.Holder(100, 70000) == 2);
+
+    // The party pace.
+    Pace pace;
+    assert(pace.Take(100, 1000, 10) && !pace.Take(100, 10999, 10) && pace.Take(100, 11000, 10));
+    assert(pace.Take(200, 1000, 10) && pace.Take(300, 1, 0) && pace.Take(300, 2, 0));
+
+    // The bot that stays.
+    HoldState s;
+    assert(Check(s, 1000, 2000) == Hold::Keep && Check(s, 2000, 2000) == Hold::Expired);
+    HoldState g = s;
+    g.inPlayersGroup = true;
+    assert(Check(g, 1000, 2000) == Hold::Off);
+    HoldState c = s;
+    c.inCombat = true;
+    assert(Check(c, 1000, 2000) == Hold::Combat);
+    HoldState far = s;
+    far.distance = 31.0f;
+    assert(Check(far, 1000, 2000) == Hold::Away);
+    HoldState t = s;
+    t.travelling = true;
+    assert(Check(t, 1000, 2000) == Hold::Travel);
+    HoldState o = s;
+    o.ordered = true;
+    assert(Check(o, 1000, 2000) == Hold::Order);
+    assert(MayHold(true, true, false, false) && !MayHold(true, true, false, true) && !MayHold(true, false, false, false) &&
+           !MayHold(true, true, true, false) && !MayHold(false, true, false, false));
+
+    // The actions: the model proposes, the code checks.
+    assert(ActOf("invite") == Act::Invite && ActOf("follow") == Act::Follow && ActOf("wait") == Act::Wait);
+    assert(ActOf("forget") == Act::None && ActOf("attack") == Act::None && ActOf("") == Act::None);
+    assert(FreeToGroup(false, false, false, false, 20, 25) && !FreeToGroup(false, false, false, false, 20, 26));
+    assert(!FreeToGroup(true, false, false, false, 20, 20) && !FreeToGroup(false, false, true, false, 20, 20));
+    assert(ActAllowed(Act::Invite, true, true, false) && !ActAllowed(Act::Invite, true, false, false));
+    assert(ActAllowed(Act::Follow, true, false, true) && !ActAllowed(Act::Follow, true, true, false));
+    assert(ActAllowed(Act::Wait, true, false, true) && !ActAllowed(Act::Wait, false, false, true));
+    assert(!ActAllowed(Act::None, true, true, true));
+    assert(std::string(CommandOf(Act::Follow)) == "follow" && std::string(CommandOf(Act::Wait)) == "stay");
+
+    // Follow and wait only when the player's line asks it (29/11: "what's your class?" made the bot stay).
+    auto n = [](char const* s) {
+        std::string out = " ";
+        for (char const* c = s; *c; ++c)
+        {
+            unsigned char const u = (unsigned char)*c;
+            if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || u >= 0x80)
+                out += *c;
+            else if (out.back() != ' ')
+                out += ' ';
+        }
+        if (out.back() != ' ')
+            out += ' ';
+        return out;
+    };
+    assert(!ActAsked(Act::Wait, n("yaesha bot , what's your class?"), false) &&
+           !ActAsked(Act::Follow, n("yaesha bot , what's your class?"), false));
+    assert(ActAsked(Act::Wait, n("attends-moi 2 min"), false) && ActAsked(Act::Wait, n("wait here"), false) &&
+           ActAsked(Act::Wait, n("bouge pas"), false));
+    assert(ActAsked(Act::Follow, n("suis-moi"), false) && ActAsked(Act::Follow, n("follow me"), false) &&
+           ActAsked(Act::Follow, n("on y va ?"), false));
+    assert(!ActAsked(Act::Follow, n("je suis mage"), false) && !ActAsked(Act::Follow, n("tu viens d'où ?"), false) &&
+           !ActAsked(Act::Follow, n("where do you come from?"), false) && !ActAsked(Act::Wait, n(""), false));
+    assert(ActAsked(Act::Invite, n("anything"), true) && !ActAsked(Act::Invite, n("on groupe ?"), false) &&
+           !ActAsked(Act::None, n("wait"), true));
+
+    // A clear order to a bot of the group is the code's (29/11, EXE final 5: "Wadron Bot suis-moi" got "je suis déjà
+    // avec toi" and no Following, after "attends-moi ici").
+    assert(OrderOf(n("bram bot suis-moi"), false) == Act::Follow && OrderOf(n("bram bot attends-moi ici"), false) == Act::Wait);
+    assert(OrderOf(n("follow me"), false) == Act::Follow && OrderOf(n("stay here"), false) == Act::Wait &&
+           OrderOf(n("reste là"), false) == Act::Wait && OrderOf(n("bouge pas"), false) == Act::Wait);
+    assert(OrderOf(n("tu me suis ?"), true) == Act::None && OrderOf(n("bram bot suis-moi"), true) == Act::None);
+    assert(OrderOf(n("je suis mage"), false) == Act::None && OrderOf(n("bram tu va bien"), false) == Act::None &&
+           OrderOf(n("d'accord et vous voulez faire une donjon"), false) == Act::None &&
+           OrderOf(n("suis-moi puis attends ici"), false) == Act::None);
+
+    // Who does a party order (29/11, EXE final 7: "all of you stay here" and "brb" made only the bot that answered
+    // stay): the bot named only; "all", "everyone", "tous"... or no name: every bot of the group.
+    {
+        std::vector<Member> const party = {{1, "aldo", true, ROLE_NONE}, {2, "bram", true, ROLE_TANK},
+                                           {3, "cora", true, ROLE_NONE}};
+        auto who = [&](char const* line) { return OrderedBots(line, n(line), party); };
+        std::vector<uint64_t> const all = {1, 2, 3}, aldo = {1};
+        assert(who("ok all stay here") == all && who("all of you stay here") == all && who("brb i go smoke") == all);
+        assert(who("everyone follow me") == all && who("tout le monde me suit") == all && who("restez ici tous") == all);
+        assert(who("stay here") == all && who("attendez ici les gars") == all);
+        assert(who("follow me aldo") == aldo && who("aldo come") == aldo && who("Aldo Bot reste ici") == aldo);
+        assert(who("aldo and all of you stay") == all);
+        assert(OrderedBots("stay", n("stay"), {}).empty());
+    }
+
+    // The user's party of 29/11 (EXE final 5): Wadron Bot and Nobumos Bot dps, Relari Bot heal.
+    {
+        std::vector<Member> const p5 = {{10, "bram bot", true, ROLE_NONE}, {11, "cora bot", true, ROLE_NONE},
+                                        {12, "relari bot", true, ROLE_HEAL}};
+        assert(PartyTarget("cora tu est quel race ?", "fallback", p5, 10, 0) == 11);
+        assert(PartyTarget("bram tu as faim ?", "fallback", p5, 12, 0) == 10);
+        assert(PartyTarget("wardon tu va bien ?", "howru", p5, 12, 0) == 12);  // a typo names nobody: the floor
+        assert(PartyTarget("un", "fallback", p5, 10, 0) == 10 && PartyTarget("deux", "fallback", p5, 10, 0) == 10);
+        // A: "Wadron tu va bien ?" answered, then "Nobumos tu est quel race ?" names its bot: answered in the pace.
+        Pace a;
+        assert(a.Take(1, 1000, 10, 10, true) && a.Take(1, 4000, 10, 11, true));
+        assert(!a.Take(1, 5000, 10, 12, false));  // a line to the group drawn to another bot: the pace
+        // C: "un", "deux", "Wadron tu as faim ?" to the floor's bot: all passed, CoaMind answers the last one.
+        Pace c5;
+        assert(c5.Take(2, 1000, 10, 10, false) && c5.Take(2, 1800, 10, 10, false) && c5.Take(2, 2600, 10, 10, true));
+        assert(!c5.Take(2, 3000, 10, 11, false) && c5.Take(2, 12600, 10, 11, false));
+    }
+
+    // A model answer the player asked is typed in about 2 s (29/11, the user: "on part sur 2 secondes").
+    {
+        assert(AnswerTypingMs(40, 60, 0) == 2000 && AnswerTypingMs(40, 90, 300) == 2500);
+        assert(AnswerTypingMs(12, 60, 0) == 1440 && AnswerTypingMs(12, 90, 300) == 1860);
+        assert(AnswerTypingMs(400, 90, 300) == ANSWER_WAIT_MAX_MS + ANSWER_TYPING_MAX_MS);  // a long line: 2.5 s at most
+        assert(AnswerTypingMs(0, 60, 0) == ANSWER_WAIT_MIN_MS && AnswerTypingMs(40, 75, 999) <= 2500);
+        LineOrder said;
+        assert(!Asked(said, 5000));  // no line of the player (CoaMind's greeting): the bank's pace
+        said.last = 1, said.lastMs = 5000;
+        assert(Asked(said, 5450) && !Asked(said, 5000 + ASKED_WINDOW_MS));
+        // The party pace's default (AiPlayerbot.CoaMind.PartyPaceSeconds = 3): a line to the group 3 s later is answered.
+        Pace d;
+        assert(d.Take(3, 1000, 3, 10, false) && !d.Take(3, 3999, 3, 11, false) && d.Take(3, 4000, 3, 11, false));
+    }
+
+    // A playerbots order in party chat goes to the bots it names (29/11, final 8: "follow me <name>" made the three
+    // bots follow); every bot for "all", no name, or a command out of the order list.
+    {
+        std::vector<std::string> const names = {"Lyra Bot", "Borin Bot", "Kael Bot"};
+        using Takers = std::vector<bool>;
+        Takers const all = {true, true, true};
+        assert(NativeTakers("follow me lyra", names) == (Takers{true, false, false}));        // one named
+        assert(NativeTakers("Follow me Lyra", names) == (Takers{true, false, false}));        // case aside
+        assert(NativeTakers("stay borin kael", names) == (Takers{false, true, true}));        // two named
+        assert(NativeTakers("attack lyra bot", names) == (Takers{true, false, false}));       // the whole name
+        assert(NativeTakers("tank attack kael", names) == (Takers{false, false, true}));
+        assert(NativeTakers("follow me all", names) == all && NativeTakers("stay here everyone", names) == all);
+        assert(NativeTakers("follow tous lyra", names) == all);                               // to everyone
+        assert(NativeTakers("follow", names) == all && NativeTakers("stay", names) == all);  // no name: as before
+        assert(NativeTakers("follow me", names) == all);
+        assert(NativeTakers("q lyra's lost necklace", names) == all);  // out of the list: a free argument
+        assert(NativeTakers("u borin's brew", names) == all && NativeTakers("cast kael", names) == all);
+        assert(NativeTakers("attackers lyra", names) == all);  // "attackers" is not "attack"
+        assert(NativeTakers("lyra follow", names) == all);     // not a command first: the commands see it as before
+        assert(NativeTakers("@heal follow lyra", names) == all && NativeTakers("", names).empty() == false);
+        assert(NativeTakers("follow me lyra", {}) .empty());
+        assert(OrderCommand("  stay") && OrderCommand("pull back") && !OrderCommand("stayed") && !OrderCommand(""));
+    }
+
+    // The order's acknowledgment hushed once (29/11, final 8: "Staying" whispered on top of the model's party line).
+    {
+        CoaAckHush::Token typed;
+        assert(!typed.Take(1000));  // a command the player typed, or no IA MIND+: "Following" as before
+        CoaAckHush::Token armed;
+        armed.Arm(1000);
+        assert(armed.Take(1200) && !armed.Take(1300));  // once: the next follow or stay is whispered again
+        CoaAckHush::Token stale;
+        stale.Arm(1000);
+        assert(!stale.Take(1000 + CoaAckHush::WINDOW_MS));  // never used in time: no lasting silence
+    }
+
+    assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));
+    return 0;
+}

@@ -4548,6 +4548,96 @@ AiPlayerbot.CoaLive.StrandedMinutes = 10
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLive.LootNeedRecipe = 1
 
+#    AiPlayerbot.CoaLive.QuestFollowNotice
+#        Description: A bot of your group that cannot take the quest you take or share, or cannot hand in the one you
+#                     hand in because it never had it, says why: one line in the middle of the screen and in the chat
+#                     for all the group's bots, once per quest and bot (needs level N, needs [quest] first, already
+#                     done, wrong class or race, needs a profession or a reputation, quest log full, bags full).
+#                     Nothing changes in what the bots take or hand in.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.QuestFollowNotice = 1
+
+#    AiPlayerbot.CoaLive.InviteFinderLevel
+#        Description: A random bot you invite by hand that would keep your group out of the Dungeon Finder (under
+#                     level 15 when you are 15 or more, or below your level at the level cap) is brought to your level
+#                     first, as the bots of the SquidBots bar are. On a realm where bots keep their level (self-found,
+#                     AiPlayerbot.CoaFreshStart.Enable) it declines and says why. Your own characters are never
+#                     changed: you are only told.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.InviteFinderLevel = 1
+
+# CoA Mind, the game side (IA MIND+, 3.4). These keys act only with AiPlayerbot.CoaMind.Enable = 1 (the CoA Mind
+# block, with your own Ollama): turning CoaMind on gives the whole system, each part can be turned off here.
+
+#    AiPlayerbot.CoaMind.Group
+#        Description: Besides whispers, a bot answers your party or raid line and your /say when you target it. In a
+#                     party, one bot answers: the one you name, or the one you were talking to, or, for a line to the
+#                     whole group (a question, a hello), one bot of the group.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Group = 1
+
+#    AiPlayerbot.CoaMind.FloorSeconds
+#        Description: The bot that answered you keeps the floor this long after its last line: no other bot answers
+#                     you with the model meanwhile.
+#        Default:     60 (10 to 600)
+AiPlayerbot.CoaMind.FloorSeconds = 60
+
+#    AiPlayerbot.CoaMind.PartyPaceSeconds
+#        Description: At most one model answer to your party lines in this time; the others only enter the bot's
+#                     talk. A line that names a bot or asks a role, and a line to the bot you are talking to, are
+#                     always answered.
+#        Default:     3 (0 to 120; 0: no limit)
+AiPlayerbot.CoaMind.PartyPaceSeconds = 3
+
+#    AiPlayerbot.CoaMind.Channels
+#        Description: A real player's line in Zone, the realm channel, Newcomers or LookingForGroup that names a bot
+#                     of their faction, or asks a question, gets ONE bot's answer from the model. Trade and group
+#                     ads stay with the usual lines. Whispers and party lines go first: with two lines waiting for
+#                     the model, or no answer within 8 seconds, the usual line answers. Only with CoaMind.Enable.
+#        Default:     1
+AiPlayerbot.CoaMind.Channels = 1
+
+#    AiPlayerbot.CoaMind.ChannelPerMinute
+#        Description: At most this many channel answers from the model per minute, the whole realm.
+#        Default:     6 (0 to 60; 0: no limit)
+AiPlayerbot.CoaMind.ChannelPerMinute = 6
+
+#    AiPlayerbot.CoaMind.ChannelPlayerSeconds
+#        Description: At most one channel answer from the model to the same player in this time (one per channel
+#                     and faction every 10 seconds too).
+#        Default:     20 (5 to 600)
+AiPlayerbot.CoaMind.ChannelPlayerSeconds = 20
+
+#    AiPlayerbot.CoaMind.ChannelBotSeconds
+#        Description: A bot answers in a channel with the model at most once in this time.
+#        Default:     60 (10 to 3600)
+AiPlayerbot.CoaMind.ChannelBotSeconds = 60
+
+#    AiPlayerbot.CoaMind.Hold
+#        Description: A random bot you talk with (not one of your group) stops, faces you and waits while you talk,
+#                     until AiPlayerbot.CoaMind.HoldSeconds after its last line. Never in combat; it leaves when you
+#                     walk away or when its own plans call it.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Hold = 1
+
+#    AiPlayerbot.CoaMind.HoldSeconds
+#        Description: How long the bot waits by you after its last line.
+#        Default:     60 (0 to 300)
+AiPlayerbot.CoaMind.HoldSeconds = 60
+
+#    AiPlayerbot.CoaMind.Actions
+#        Description: The bot does what it says, through the usual paths only: it invites you (the same test as its
+#                     "sure, invite me"), and a bot of your group follows or waits (as if you typed the command, with
+#                     the same rights). The model only proposes; the code checks.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Actions = 1
+
+#    AiPlayerbot.CoaMind.Events
+#        Description: The bot remembers moments you lived together, noted by the game with no model call: a dungeon
+#                     done together, a resurrection, a duel, an order delivered.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Events = 1
+
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
 #
@@ -6419,6 +6509,38 @@ AiPlayerbot.CoaEconomy.AuctionClock.MaxPauseDays = 30
 #    Enable  1 = on (default), 0 = off. Read at start-up (restart to change it).
 AiPlayerbot.CoaEconomy.DataFile.Enable = 1
 
+# High-Risk reward (3.3.2): a player who kills an enemy bot that is in High-Risk, in the open world and honorably (the
+# bot not grey to the killer, level 15 or more), gets the gold of one creature of the bot's level and a grey junk item
+# of its level. Never the bot's own gear, nothing from its bags. The core's High-Risk chest stays for players only.
+# Not for a bot of the killer's own account, its group or one it commands. Capped per account and day, the counts kept
+# in the characters database (a relog or a restart does not start them again).
+#    Enable                1 = on (default), 0 = off. Read again on reload.
+#    Item                  1 = the grey item too (default), 0 = the gold only.
+#    KillsPerDay           Rewarded kills per account and day (default 10; 1 to 100).
+#    CopperPerLevelPerDay  The day's gold per account: at most this x the killed bot's level (default 100: 60 silver
+#                          at 60; 1 to 1000).
+#    RekillMinutes         The same bot pays the same account once in this time (default 30; 5 to 1440).
+#    A value out of its bounds is brought back within them (logged); Enable = 0 is the only way to turn it off.
+AiPlayerbot.CoaEconomy.HighRiskReward.Enable = 1
+AiPlayerbot.CoaEconomy.HighRiskReward.Item = 1
+AiPlayerbot.CoaEconomy.HighRiskReward.KillsPerDay = 10
+AiPlayerbot.CoaEconomy.HighRiskReward.CopperPerLevelPerDay = 100
+AiPlayerbot.CoaEconomy.HighRiskReward.RekillMinutes = 30
+
+# Professions on a realm capped above 60 (3.4): since 3.3.1 the bots have neither Inscription nor Jewelcrafting.
+#    KeepOnHigherCap  0 = no bot has them, on every realm (default). 1 = on a realm whose MaxPlayerLevel is above 60
+#                     (Outland and Northrend open), the bots keep both: the draw gives them, gems, glyphs and jewelry
+#                     are made, learned and listed. A realm capped at 60 or less never changes. Read again on reload.
+AiPlayerbot.CoaEconomy.Professions.KeepOnHigherCap = 0
+
+# Item trail (3.4): what becomes of a random bot's bind-on-equip rares and epics, one events.jsonl line (kind "item") per step:
+# looted, first worn, listed at the house (buyout), sold there (price, buyer: player, bot or ahbot), expired, sold to a
+# vendor (price), disenchanted, destroyed. The dashboard shows it next to each find. Needs CoaWorld.Events.Enable.
+#    Enable      1 = on (default), 0 = off. Read again on reload.
+#    MinQuality  The lowest quality followed: 3 = rares and epics (default), 4 = epics only, 5 = legendaries only (3-5).
+AiPlayerbot.CoaEconomy.ItemTrail.Enable = 1
+AiPlayerbot.CoaEconomy.ItemTrail.MinQuality = 3
+
 ###################################################################################################
 #  CoA Combat — owned by the CoA Combat session
 # CoA Combat
@@ -6664,3 +6786,66 @@ AiPlayerbot.CoaCombat.LustBossOnly = 1
 #     Default:     30
 
 AiPlayerbot.CoaCombat.LustBossHealthPct = 30
+
+###################################################################################################
+# CoA Mind (IA MIND+, 3.4)
+#
+# A random bot whispered by a real player answers in character through YOUR OWN Ollama (install and run it
+# yourself: https://ollama.com, then "ollama pull <model>"). The server only connects to it. The bot's sheet is
+# what the game says of it (name, race, class, level, zone, what it does, its soul) and it remembers each player
+# MemoryDays days (table playerbots_coa_mind_memory, data/sql/playerbots/custom/zz_coa_mind_3_4.sql).
+# The model runs off the game: a worker thread calls it, the answer is whispered at a later update. A deadline,
+# a full queue or a line the filter refuses: the bot answers from the bank, as with CoaMind off.
+# Only talk is sent to the model (hello, how are you, what are you doing...). Commands, craft, trade, group,
+# guild and "where is" keep their usual answers.
+# A player erases what the bots know of them with ".mind forget", or by whispering "forget me" to one bot.
+# A game master: ".coamind status", ".coamind reload", ".coamind forget <player> [bot]" (also on the console).
+# The dashboard's "Minds" page reads squidbot/mind.json, written every 10 s while the page is open.
+###################################################################################################
+
+# 1 = on. Off (default), or with no Model, nothing is called and nothing changes.
+# Default: 0
+AiPlayerbot.CoaMind.Enable = 0
+
+# Your Ollama, http only (a local or LAN address). Model: one of "ollama list" ("name" finds "name:latest"; empty:
+# nothing is called). Pick it by the video memory of the PC that runs Ollama (the game shares it):
+# 8 and 12 GB: gemma3n:e4b, the default (measured: 3.7 GB of video memory with a 4096 context, and Ollama also takes
+# about 6 GB of RAM with it, whatever the context); 16 GB or more: gemma3:12b; light, for 6 GB cards or a weaker PC:
+# gemma3:4b. mistral-small only on a GPU of its own.
+# Default: "http://127.0.0.1:11434", "gemma3n:e4b"
+AiPlayerbot.CoaMind.Url = "http://127.0.0.1:11434"
+AiPlayerbot.CoaMind.Model = "gemma3n:e4b"
+
+# The deadline of one answer (ms, 1000 to 30000), the worker threads (1 to 4: one per model loaded at once on your
+# machine) and the calls waiting at most (1 to 64). Past that, the bank answers at once.
+# Default: 6000, 1, 8
+AiPlayerbot.CoaMind.TimeoutMs = 6000
+AiPlayerbot.CoaMind.Workers = 1
+AiPlayerbot.CoaMind.QueueMax = 8
+
+# Answers of the model in one conversation (1 to 100) before the bank takes the end of it, and the minutes without
+# a line (1 to 60) after which the conversation ends and is condensed into the memory (one call).
+# Default: 12, 10
+AiPlayerbot.CoaMind.MaxTurns = 12
+AiPlayerbot.CoaMind.EndMinutes = 10
+
+# How long a bot remembers a player (days, 1 to 90). Older memories are erased at startup and every hour.
+# A bot greets first a player it knows (talked to, or a moment lived together) at most once an hour per
+# bot and player (the pace of CoA Live's greet_pass): the model's line with the "+", else the bank's greet_known.
+# Default: 30
+AiPlayerbot.CoaMind.MemoryDays = 30
+
+# The model's options: temperature (0 to 2), the most tokens of an answer (16 to 512), the context (1024 to 32768).
+# Default: 0.8, 80, 4096
+AiPlayerbot.CoaMind.Temperature = 0.8
+AiPlayerbot.CoaMind.NumPredict = 80
+AiPlayerbot.CoaMind.NumCtx = 4096
+
+# Minutes the model stays in video memory after the last line (1 to 60). After that Ollama frees the GPU
+# for the game; the next whisper loads it again and the usual lines answer that first one.
+# Default: 10
+AiPlayerbot.CoaMind.KeepAliveMinutes = 10
+
+# 1: the last 50 lines and answers are written in squidbot/mind.json for the dashboard. Players' words: off by default.
+# Default: 0
+AiPlayerbot.CoaMind.LogConversations = 0
