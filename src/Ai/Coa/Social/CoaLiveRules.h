@@ -35,6 +35,20 @@ enum Channel : uint8_t
     CH_PARTY = 10,
 };
 
+// The channel a line is said on: the situation's, unless the caller asks another (whisper first, then party, then
+// /say). 3.4.1: React set the situation's channel AFTER these options, so the bank's answer to a party or /say line
+// (a "wh_" situation) went out as a whisper since 13/11.
+inline uint8_t SaidOn(uint8_t situation, bool sayNear, bool sayParty, bool sayWhisper)
+{
+    if (sayWhisper)
+        return CH_WHISPER;
+    if (sayParty)
+        return CH_PARTY;
+    if (sayNear)
+        return CH_NEAR;
+    return situation;
+}
+
 // The soul of a bot (contract ACCROCHES-LLM-3.0); none: every weight is 10.
 enum Archetype : uint8_t
 {
@@ -402,6 +416,26 @@ inline std::string Classify(std::string const& normalized, std::vector<Intent> c
     return "fallback";
 }
 
+// A bot's " Bot" surname is not the question "are you a bot?" (3.4.1: "hi Rowan Bot, how are you?" got the bank's
+// "bot" lines). In a normalized line, " <word> bot " where isBotFirst(word) (a bot of that first name and that
+// surname is online) becomes " <word> ": "Rowan Bot are you a bot?" still asks. isBotFirst gets the lower case word.
+inline std::string DropBotSurnames(std::string const& normalized, std::function<bool(std::string const&)> const& isBotFirst)
+{
+    std::string out = normalized;
+    for (size_t at = out.find(" bot "); at != std::string::npos; at = out.find(" bot ", at + 1))
+    {
+        if (at == 0)
+            continue;  // "bot" first: no word before it
+        size_t const start = out.rfind(' ', at - 1);
+        if (start == std::string::npos)
+            continue;
+        std::string const word = out.substr(start + 1, at - start - 1);
+        if (!word.empty() && isBotFirst(word))
+            out.erase(at, 4);  // " bot": the space after it stays
+    }
+    return out;
+}
+
 // A line that asks to group, in either language and whatever the bot's locale ("tu veux grouper avec nous ?",
 // "on groupe ?", "invite-moi", "wanna group up"): the bank's keywords are whole words ("groupe" is not "grouper"), and
 // those of one locale only. The user's test of 29/11: the model promised a group the bot never sent.
@@ -511,14 +545,18 @@ inline std::string ClassifyAsked(std::string const& normalized, std::vector<Inte
 // The intent of a line: the line's language first, the other language when it finds nothing, and a request to group
 // whatever the keywords said after the bot and guild intents. "group" and "guild" only on a request form, in both
 // languages (29/11: "your guild is cool?" was taken for a recruiting offer).
+// A question is never "fine", the player's own answer ("good", "yes, all good"): 3.4.1, "anyone know a good spot to
+// level around here?" got "nice" / "awesome" from three bots (question: the line holds a '?').
 inline std::string LineIntentOf(std::string const& normalized, std::vector<Intent> const& own,
-                                std::vector<Intent> const& other)
+                                std::vector<Intent> const& other, bool question = false)
 {
     bool const asks = AsksGroup(normalized);
     bool const guild = AsksGuild(normalized);
     std::string intent = ClassifyAsked(normalized, own, asks, guild);
     if (intent == "fallback")
         intent = ClassifyAsked(normalized, other, asks, guild);
+    if (question && intent == "fine")
+        intent = "fallback";
     if (intent != "bot" && intent != "guild" && asks)
         return "group";
     return intent;
@@ -744,6 +782,30 @@ struct Thread
         return n;
     }
 };
+
+// The speaker of a step as the bank gives it: 1, 2 or 3 (0 or more read as the nearest).
+constexpr uint8_t THREAD_SPEAKERS_MAX = 3;
+inline uint8_t ThreadSpeaker(uint32_t raw)
+{
+    return uint8_t(std::min<uint32_t>(std::max<uint32_t>(raw, 1), THREAD_SPEAKERS_MAX));
+}
+
+// The bot of the cast that says a step (an index of the cast, never out of it; the cast is never empty).
+inline size_t CastIndex(uint8_t speaker, size_t cast)
+{
+    return std::min<size_t>(std::max<size_t>(speaker, 1), cast) - 1;
+}
+
+// The bot answered by the step's speaker (%player): the first bot, or the second when the first speaks; -1 when the
+// cast has a single bot (a conversation of one speaker: no %player, a step that names it drops the conversation).
+// 3.1.3 to 3.4: 11 one-speaker conversations of the night bank read the cast's second bot past its end, and the
+// world crashed in Values on its name.
+inline int AnsweredIndex(size_t speakerIndex, size_t cast)
+{
+    if (cast < 2)
+        return -1;
+    return speakerIndex == 0 ? 1 : 0;
+}
 
 struct Bank
 {

@@ -1,5 +1,75 @@
 # CoA Bots — changelog
 
+## v3.4.1 (1 December 2026)
+
+- **A world server crash is fixed**: a bot conversation in a chat channel with a single speaker read past its list of
+  speakers and could crash the world server (seen on 3.1.3, 3.3 and 3.3.1).
+- **Bots answer in the chat you used**: the usual lines a bot says in answer to a party or /say line come in that chat
+  again, no longer as a whisper.
+- **Buffs in raids**: two casters of the same buff family no longer put their buff back over each other's again and
+  again: a bot waits for its buff's timer when another caster's rival buff took its place, and casts nothing over the
+  raid while it already wears that buff, Greater or plain, from another caster. A stronger buff still replaces a
+  weaker one.
+- **Raid and battleground chat**: a /raid or /bg line gets its answer in that chat, to the whole group, with or
+  without IA MIND+. In a group of 10 or more, a line to everyone gets up to three bots, a few seconds apart. Without
+  IA MIND+, the simple lines (a greeting, "how are you", a thanks, a goodbye, a laugh, a compliment) get several bots
+  and an open question gets one bot; with IA MIND+ on, the bots after the first answer from the model, knowing what
+  was already said. A line that names a bot or asks for a role is answered by that bot alone; a bot never answers a
+  bot. Party chat keeps one bot (`AiPlayerbot.CoaMind.RaidRepliesMax = 3`, from 1 to 3).
+- **IA Legends** (only with IA MIND+ on): name a hero of the SquidBots community to a bot, by name or alias, and it
+  speaks of them from their short story; at most two legends per line, a short name (5 letters or fewer) counts only
+  as written. 23 legends come with the update (`zz_coa_mind_3_4_1_legends.sql`); the dashboard 3.4.1 edits the list,
+  and an update never writes over a legend you edited or deleted (`AiPlayerbot.CoaMind.Legends = 1`).
+- **IA MIND+ in raids and groups**: a line to everyone in a raid or battleground of 10 or more usually gets two bots, a
+  third at 35 % from 20 members (`AiPlayerbot.CoaMind.RaidRepliesMin = 2`, 1 to `RaidRepliesMax`); after a burst,
+  your next lines get one bot for 15 s (was 25 s). A /p line in a raid gets a bot of your own subgroup, so you see its
+  answer. A line to a role ("the healers", "les tanks", "dps, on me") gets every free bot of that role, up to
+  `RaidRepliesMax`; a role's word that only opens a line ("dps meter?", "tank le boss") is not a call.
+- **IA MIND+ for your own alts**: the bots of your account you play with talk with IA MIND+ too, in a whisper or a
+  party line; a command stays a command (`AiPlayerbot.CoaMind.IncludeAlts = 1`; 0: only the random bots talk).
+- **IA MIND+ answers**: a bot never copies another bot's answer word for word; asked about someone it does not know,
+  it says it never heard of them instead of making up a story.
+- **IA MIND+ frees the GPU on time**: the model leaves the graphics card `KeepAliveMinutes` after your last line,
+  no longer about 20 minutes after.
+- **Alt personalities** (IA MIND+ on): each of your alts gets a mood out of eight (grumpy, kind, joker, shy, proud,
+  curious, stoic, cheerful) when it joins your group. Change it and add a few words in the dashboard 3.4.1, Minds
+  page; the alt plays it within a minute, no restart. Orders stay orders (`AiPlayerbot.CoaMind.AltPersonality = 1`).
+- **Alts speak up** (IA MIND+ on): in a party, one of your alts says a short line of its own every 5 to 10 minutes, in
+  its personality. Never in combat, never right after you spoke, and never in a raid (`AiPlayerbot.CoaMind.AltChatter
+  = 1`, `AltChatterMinMinutes = 5`, `AltChatterMaxMinutes = 10`).
+- **Guild chat** (IA MIND+ on): a line in /g gets an answer from a bot of your guild, sometimes a second one; a bot
+  you name answers alone. If you are the guild master or an officer, a bot sometimes calls you by your rank
+  (`AiPlayerbot.CoaMind.Guild = 1`).
+- **Bot roles in battlegrounds**: in a battleground or an arena, the SquidBots Manager addon shows each bot's role
+  (tank, heal, dps) without whispering: the bots give it in the addon's own hidden message.
+- **Raid chat polish**: a fallback line now goes to the raid chat (it could go to the bot's own subgroup, unseen); in
+  a raid of 10 or more the first bot to answer a line to everyone is drawn at random; two bots of one burst no longer
+  say almost the same sentence; a raid line that starts with a report word but reads as a sentence ("dps meter?") is
+  no longer a command for the random bots.
+- **Trade with a random bot**: a random bot now answers your trade request. The window opens at once, and the bot
+  accepts a gift when it gives nothing back. It thanks you by whisper.
+- **Commands are never talk**: a playerbots command whispered to any bot, the addon's own checks included, is a
+  command, never talk; to a bot you may not command it is dropped without an answer. A sentence that only starts with
+  a command word ("stay safe") said to a bot that is not yours is talk.
+- **A bot's full name is not a question**: on a realm where the bots carry the family name "Bot", "hi Rowan Bot, how
+  are you?" was taken for "are you a bot?" and got those answers. A bot's name is no longer taken for that question,
+  and "are you a bot?" still gets its answer.
+- **Language, battlegrounds and prices**: a line with no clear language is answered in the language of the
+  conversation, else of your last clear line, else of your client; a bot in a battleground or an arena knows it is
+  there; "how much is a mount here?" in a public channel is a question, not a trade offer.
+- **World population on self-found realms** (experimental, **off by default**): with
+  `AiPlayerbot.CoaWorld.Population.Enable = 1`, each leveling band (1-9 up to 50-59) keeps 7 % of the bots online by
+  logging in the realm's offline characters of the missing bands in place of a few bots of the fullest band. Levels
+  and gear are never touched; no bot in a group, near you, on your friend list, in your guild, a dungeon, a fight or a
+  battleground is sent offline, nor the highest 10 % still leveling. Only characters that can log in count in the
+  reserve. Settings `.FloorPct = 7`, `.TopKeepPct = 10`, `.SwapPerMinute = 5`, `.CheckMinutes = 5`.
+- **Latest CoA core**: 52 merged pull requests of the public CoA core since 3.4, up to 30 November (Heroic dungeon
+  difficulty settings, an optional economy log, Templar output in battlegrounds, classes, dungeons); 56 SQL files of
+  the core, 11 new core settings, no default changes.
+- **14 new bot settings, no default changes**: `AiPlayerbot.CoaMind.RaidRepliesMax`, `.RaidRepliesMin`, `.IncludeAlts`, `.Legends`, `.Guild`,
+  `.AltPersonality`, `.AltChatter`, `.AltChatterMinMinutes`, `.AltChatterMaxMinutes`,
+  `AiPlayerbot.CoaWorld.Population.Enable` (0), `.FloorPct`, `.TopKeepPct`, `.SwapPerMinute`, `.CheckMinutes`.
+
 ## v3.4 (29 November 2026)
 
 - **IA MIND+: whisper conversations with your own Ollama, and bots that greet you first**: IA MIND+ is off by default.

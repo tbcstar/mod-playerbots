@@ -3312,6 +3312,44 @@ AiPlayerbot.CoaWorld.Density.FarSharePct = 30
 AiPlayerbot.CoaWorld.Density.RetirePerMinute = 10
 AiPlayerbot.CoaWorld.Density.NearRange = 800
 
+#    AiPlayerbot.CoaWorld.Population.Enable
+#        Description: Self-found realms (AiPlayerbot.CoaSelfFound = 1) only: bots of every level stay online.
+#                     The bots level in one wave and the levels behind it would empty; a bot's level and gear
+#                     are never touched, only which characters are online changes, and the number of bots
+#                     online (MaxRandomBots) stays. Each leveling band (1-9, 10-19, ..., 50-59) keeps FloorPct
+#                     of MaxRandomBots online, taken from the realm's offline characters of that band; to make
+#                     room, a few bots of the fullest band go offline for a while (the level 60 bots only when
+#                     the leveling bands have none to spare). Once the floors hold, the bots offline for more
+#                     than 6 hours come back in turns, one a minute at most, each in place of a bot of its
+#                     band. Several characters of one bot account may be online at once. Never sent offline: a
+#                     bot grouped, in a battleground, an instance or a fight, near a player, on a real
+#                     player's friend list or in a guild with a real player, among the TopKeepPct highest bots
+#                     under 60, or logged in less than 30 minutes ago. No character is made or deleted, so a
+#                     band holds its floor only while the realm has offline characters of that band on the
+#                     rotation's accounts (the AddClass accounts are not counted). The bots of 1-9 leave their
+#                     band within minutes at high XP rates: the 1-9 floor drains that reserve and is no longer
+#                     held once it is empty; then nothing moves for that band.
+#                     One line a pass in the playerbots.coa log (bots online by band before the pass, and the
+#                     expected count once the logins of the next minutes are done).
+#        Default:     0 - off
+#                     1 - on (no effect off a self-found realm)
+
+AiPlayerbot.CoaWorld.Population.Enable = 0
+
+#    AiPlayerbot.CoaWorld.Population.FloorPct
+#    AiPlayerbot.CoaWorld.Population.TopKeepPct
+#    AiPlayerbot.CoaWorld.Population.SwapPerMinute
+#    AiPlayerbot.CoaWorld.Population.CheckMinutes
+#        Description: Percent of MaxRandomBots each leveling band keeps online (0 to 15; 0: nothing moves);
+#                     percent of the highest bots under 60 never sent offline (0 to 50); bots sent offline
+#                     at most per minute (0 to 100; 0: nothing moves); minutes between two passes (1 to 60).
+#        Default:     7, 10, 5, 5
+
+AiPlayerbot.CoaWorld.Population.FloorPct = 7
+AiPlayerbot.CoaWorld.Population.TopKeepPct = 10
+AiPlayerbot.CoaWorld.Population.SwapPerMinute = 5
+AiPlayerbot.CoaWorld.Population.CheckMinutes = 5
+
 #    AiPlayerbot.CoaWorld.Events.Enable
 #        Description: events.jsonl for the SquidBots dashboard: one line per invasion, gold rush, server first,
 #                     guild ding or drop, and bot found stuck or sent home. Written by a thread of its own in
@@ -4576,6 +4614,45 @@ AiPlayerbot.CoaLive.InviteFinderLevel = 1
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Group = 1
 
+#    AiPlayerbot.CoaMind.Guild
+#        Description: The bots of your guild answer your guild chat (3.5): the one you name, or the one you were
+#                     talking to, or, for a line to everyone (a question, a hello), one bot of the guild online, and
+#                     sometimes a second one. They know your guild rank: now and then the guild master is "boss" or
+#                     "chef", an officer "lord" or "capitaine", in your language.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.Guild = 1
+
+#    AiPlayerbot.CoaMind.AltPersonality
+#        Description: Your own alts (with AiPlayerbot.CoaMind.IncludeAlts = 1) get an RP side (3.5): a mood drawn
+#                     when one joins your group, always the same (grumpy, kind, joker...), and your own words, up to 200
+#                     characters, written on the dashboard. Read again within a minute, or at once with
+#                     ".coamind reload". 0: the table is neither made nor read.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.AltPersonality = 1
+
+#    AiPlayerbot.CoaMind.AltChatter
+#        Description: In a party (not a raid) with your own alts, now and then ONE alt says a short line of its own in
+#                     party chat, in its character (AltPersonality), in your language: the zone, its level, what the
+#                     group does. Never in a fight, never within a minute of your own line, never twice in a row the
+#                     same alt; with the model cold or busy, the turn is skipped (no bank line). Needs
+#                     AiPlayerbot.CoaMind.IncludeAlts = 1 and AltPersonality = 1.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaMind.AltChatter = 1
+
+#    AiPlayerbot.CoaMind.AltChatterMinMinutes
+#    AiPlayerbot.CoaMind.AltChatterMaxMinutes
+#        Description: The wait between two of these lines in one party, drawn each time between Min and Max minutes.
+#        Default:     5 and 10 (Min 1 to 60, Max Min to 120)
+AiPlayerbot.CoaMind.AltChatterMinMinutes = 5
+AiPlayerbot.CoaMind.AltChatterMaxMinutes = 10
+
+#    AiPlayerbot.CoaMind.IncludeAlts
+#        Description: Your own alts (the bots of your account you play with, whose master you are) talk with IA MIND+
+#                     too: a whisper or a party line to them that is no command gets the model's answer. A command
+#                     ("follow", "stay", "attack", "q 123", "@tank ...", a link...) stays a command, as before.
+#        Default:     1 (enabled; 0: only the random bots talk, as before)
+AiPlayerbot.CoaMind.IncludeAlts = 1
+
 #    AiPlayerbot.CoaMind.FloorSeconds
 #        Description: The bot that answered you keeps the floor this long after its last line: no other bot answers
 #                     you with the model meanwhile.
@@ -4588,6 +4665,23 @@ AiPlayerbot.CoaMind.FloorSeconds = 60
 #                     always answered.
 #        Default:     3 (0 to 120; 0: no limit)
 AiPlayerbot.CoaMind.PartyPaceSeconds = 3
+
+#    AiPlayerbot.CoaMind.RaidRepliesMax
+#        Description: A line to everyone in raid or battleground chat (no bot named, no role asked), in a group of
+#                     10 or more (you included): up to this many bots answer it, a few seconds apart, in the same
+#                     chat. RaidRepliesMin of them surely, then a second at 60 % and a third (20 or more) at 35 %.
+#                     With IA MIND+, the next ones know the answers already said; with the bank alone, they follow
+#                     only a hello, a how are you, a thanks, a bye, a laugh or a compliment (else one bot answers).
+#                     For 15 s after your line, your next open lines get one bot (the one you talk to). A bot never
+#                     answers a bot. In party chat, and for a line that names a bot: one bot, as before.
+#        Default:     3 (1 to 3; 1: one bot, as before)
+AiPlayerbot.CoaMind.RaidRepliesMax = 3
+
+#    AiPlayerbot.CoaMind.RaidRepliesMin
+#        Description: Of the bots above, this many answer a line to everyone surely (raid or battleground of 10
+#                     or more); never more than RaidRepliesMax.
+#        Default:     2 (1 to RaidRepliesMax; 1: one bot surely, as in 3.4.1)
+AiPlayerbot.CoaMind.RaidRepliesMin = 2
 
 #    AiPlayerbot.CoaMind.Channels
 #        Description: A real player's line in Zone, the realm channel, Newcomers or LookingForGroup that names a bot
@@ -6849,3 +6943,9 @@ AiPlayerbot.CoaMind.KeepAliveMinutes = 10
 # 1: the last 50 lines and answers are written in squidbot/mind.json for the dashboard. Players' words: off by default.
 # Default: 0
 AiPlayerbot.CoaMind.LogConversations = 0
+
+# IA Legends: the heroes of the realm the bots know (table playerbots_coa_mind_legends, the dashboard's
+# IA Legends page). A player who names one to a bot gets its praise; a line naming none adds nothing.
+# Read again every minute, without a restart. 0: no legend told and no query.
+# Default: 1
+AiPlayerbot.CoaMind.Legends = 1

@@ -138,6 +138,38 @@ int main()
     assert(Classify(NormalizeWhisper("hi can u inv"), ib.IntentsOf(0)) == "group");
     assert(Classify(NormalizeWhisper("this is nice"), ib.IntentsOf(0)) == "fallback");  // "this" is not "hi"
     assert(Classify(NormalizeWhisper("botany"), ib.IntentsOf(0)) == "fallback");
+    // A bot's " Bot" surname is not the question (3.4.1): only after a bot's first name, the real question stays.
+    {
+        auto const isBot = [](std::string const& w) { return w == "rowan"; };
+        auto const intent = [&](char const* line) {
+            return LineIntentOf(DropBotSurnames(NormalizeWhisper(line), isBot), ib.IntentsOf(0), ib.IntentsOf(2));
+        };
+        assert(DropBotSurnames(" hi rowan bot how are you ", isBot) == " hi rowan how are you ");
+        assert(intent("hi rowan bot, how are you?") == "hello");
+        assert(intent("are you a bot?") == "bot");
+        assert(intent("rowan bot are you a bot?") == "bot");
+        assert(intent("lol bot") == "bot");  // "lol" is no bot's name
+        assert(intent("bot?") == "bot");
+        assert(DropBotSurnames(" rowan bot rowan bot ", isBot) == " rowan rowan ");
+        assert(DropBotSurnames(" rowan bots ", isBot) == " rowan bots ");
+    }
+    // A question is never "fine" (3.4.1: "a good spot ... ?" got "nice"); the player's "good" / "yes, all good" is.
+    {
+        Bank fb;
+        fb.AddIntent(0, 30, "where", "where,how do i get,how to get,how do i find,how to find");
+        fb.AddIntent(0, 62, "howru", "how are you,you good,u good");
+        fb.AddIntent(0, 70, "hello", "hi,hey,hello,yo,sup");
+        fb.AddIntent(0, 75, "fine", "fine,good,great,all good,yes,ok,nice");
+        auto const intent = [&](char const* line, bool q) {
+            return LineIntentOf(NormalizeWhisper(line), fb.IntentsOf(0), fb.IntentsOf(2), q);
+        };
+        assert(intent("anyone know a good spot to level around here?", true) == "fallback");
+        assert(intent("anyone know a good spot to level around here", false) == "fine");  // no '?': as before
+        assert(intent("good", false) == "fine" && intent("yes, all good", false) == "fine");
+        assert(intent("you good?", true) == "howru");  // only "fine" changes
+        assert(intent("hey, all good?", true) == "hello");
+        assert(LineIntentOf(NormalizeWhisper("good"), fb.IntentsOf(0), fb.IntentsOf(2)) == "fine");  // default: no '?'
+    }
     assert(Classify(NormalizeWhisper("t'es un bot ?"), ib.IntentsOf(2)) == "bot");
     assert(Classify(NormalizeWhisper("hello"), ib.IntentsOf(3)) == "hello");  // no locale 3: English
 
@@ -357,6 +389,33 @@ int main()
         assert(DrawThread(night, CH_GENERAL, 0, 3, mageInElwynn, 3, rng) == &night.threads[CH_GENERAL][0][0]);
         assert(!DrawThread(night, CH_GENERAL, 0, 3, mageInElwynn, 2, rng));  // three speakers, two bots
         assert(!DrawThread(night, CH_WORLD, 0, 3, mageInElwynn, 3, rng));
+
+        // A conversation of one speaker (11 in the 3.0.17 night bank): drawn, but no bot is answered (%player), and
+        // no step reads the cast past its end (3.1.3 to 3.4: the world crashed in Values on cast[1]).
+        Thread alone;
+        alone.steps = {{1, "anyone knows a good spot for farming gold in %zone?"}, {1, "ty, ill check it out."}};
+        Bank solo;
+        solo.threads[CH_GENERAL][0].push_back(alone);
+        Thread const* drawn = DrawThread(solo, CH_GENERAL, 0, 3, mageInElwynn, 4, rng);
+        assert(drawn && drawn->Speakers() == 1);
+        for (ThreadStep const& step : drawn->steps)
+        {
+            size_t const at = CastIndex(step.speaker, 1);
+            assert(at == 0 && AnsweredIndex(at, 1) == -1);
+        }
+        // Every speaker of every cast stays inside it; the one answered is another bot of the cast.
+        for (size_t cast = 1; cast <= 3; ++cast)
+            for (uint32_t raw : {0u, 1u, 2u, 3u, 4u, 255u})
+            {
+                uint8_t const speaker = ThreadSpeaker(raw);
+                assert(speaker >= 1 && speaker <= THREAD_SPEAKERS_MAX);
+                size_t const at = CastIndex(uint8_t(raw), cast);
+                assert(at < cast);
+                int const answered = AnsweredIndex(at, cast);
+                assert(cast == 1 ? answered == -1 : (answered >= 0 && size_t(answered) < cast && size_t(answered) != at));
+            }
+        assert(ThreadSpeaker(0) == 1 && ThreadSpeaker(2) == 2 && ThreadSpeaker(9) == 3);
+        assert(CastIndex(0, 2) == 0 && CastIndex(3, 2) == 1 && CastIndex(2, 3) == 1);
     }
 
     // Trade pace: 30 to 90 s for one a minute, never under 5 s; a speaker not heard lately.
@@ -398,5 +457,12 @@ int main()
         assert(std::string(GroupAnswer(false, false, false, 0, true, false, false)) == "wh_group_no");
     }
 
+    // The channel a line is said on: the caller's option over the situation's (the bank's "wh_" answer to a party
+    // line went out as a whisper since 13/11).
+    assert(SaidOn(CH_WHISPER, false, true, false) == CH_PARTY);
+    assert(SaidOn(CH_WHISPER, true, false, false) == CH_NEAR);
+    assert(SaidOn(CH_PARTY, false, false, true) == CH_WHISPER);
+    assert(SaidOn(CH_TRADE, false, false, false) == CH_TRADE);
+    assert(SaidOn(CH_NEAR, true, true, false) == CH_PARTY);
     return 0;
 }

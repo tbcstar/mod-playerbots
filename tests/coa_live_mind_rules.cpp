@@ -3,6 +3,7 @@
 #include "CoaLiveMindRules.h"
 
 #include <cassert>
+#include <cctype>
 
 using namespace CoaLiveMindRules;
 
@@ -19,6 +20,98 @@ int main()
     assert(!TalkToOwnBot("#a stay", commands) && !TalkToOwnBot("+dps", commands) && !TalkToOwnBot("-loot", commands));
     assert(!TalkToOwnBot("u |cffffffff|hitem:2590|h[wool]|h|r", commands) && !TalkToOwnBot("  ", commands));
     assert(!TalkToOwnBot("follow\\\\stay", commands));
+
+    // 3.4, a Warsong raid of 9 random bots: SquidBots Lite whispers "co ?" to each member of unknown role, again every
+    // 30 s; no whisper of the addon is talk (every form it sends, SquidBotsLite a42b7aa), so no bot answers it with the
+    // model or the bank. The table: ChatTriggerContext::supports() of the module (its creators' keys).
+    {
+        std::set<std::string> const table = {
+            "open items", "unlock items", "unlock traded item", "quests", "stats", "mount", "leave", "rep",
+            "reputation", "pvp stats", "log", "los", "rpg status", "rpg do quest", "aura", "drop", "share", "q",
+            "ll", "ss", "loot all", "add all loot", "release", "teleport", "taxi", "repair", "emblems", "u", "use",
+            "c", "items", "inventory", "inv", "e", "equip", "ue", "s", "b", "r", "t", "nt", "talents", "wcr",
+            "mission", "alt", "tank", "loot pet", "wildcard", "spells", "co", "nc", "de", "trainer", "maintenance",
+            "remove glyph", "autogear", "autogear bis", "equip upgrade", "attack", "pull", "pull back", "pull rti",
+            "chat", "accept", "home", "reset botAI", "destroy", "emote", "buff", "help", "gb", "gbank", "bank",
+            "follow", "move from group", "stay", "flee", "grind", "tank attack", "talk", "enter vehicle",
+            "leave vehicle", "cast", "castnc", "invite", "lfg", "spell", "rti", "revive", "runaway", "warning",
+            "position", "summon", "who", "save mana", "max dps", "attackers", "target", "formation", "stance",
+            "cancel tree form", "cancel travel form", "cancel bear form", "cancel dire bear form", "cancel cat form",
+            "cancel moonkin form", "cancel aquatic form", "sendmail", "mail", "outfit", "go", "ready", "rebuff",
+            "debug", "cdebug", "cs", "wts", "hire", "craft", "flag", "range", "ra", "give leader", "cheat",
+            "ginvite", "guild promote", "guild demote", "guild remove", "guild leave", "rtsc", "drink", "dps",
+            "disperse", "calc", "qi", "wipe", "tame", "glyphs", "glyph equip", "pet", "pet attack", "roll",
+            "wait for attack time", "focus heal"};
+        std::vector<std::string> const addon = {
+            "co ?", "nc ?", "co?", "nc?", "talents?", "CO ?", "  co ?  ", "co +dps", "co -aoe", "nc +loot", "nc -loot", "talents ?",
+            "talents options", "talents tree", "talents autopick", "talents learn 1 2 3", "mount ?", "mount 12345",
+            "mount clear", "quests all", "stats", "c", "bank", "bank -|cff1eff00|hitem:2589|h[linen cloth]|h|r",
+            "bank |hitem:2589|h[linen cloth]|h", "e |hitem:2589|h[x]|h", "u |hitem:2589|h[x]|h", "ue |hitem:1|h[x]|h",
+            "t |hitem:2589|h[linen cloth]|h", "drop |hquest:12|h[x]|h", "destroy |hitem:1|h[x]|h",
+            "autogear", "follow", "stay", "summon", "cast |hspell:2061|h[flash heal]|h on tester",
+            "mission watch", "mission unwatch", "mission stop", "mission can", "mission order 2589 20",
+            "wcr", "talents spec list", "@tank co ?", "#2 follow", "+dps", "~aoe"};
+        int talk = 0;
+        for (int bot = 0; bot < 9; ++bot)        // the raid's 9 bots
+            for (int wave = 0; wave < 3; ++wave)  // join, "2 players have joined", "begins in 1 minute"
+                for (std::string p : addon)
+                {
+                    for (char& ch : p)
+                        ch = char(std::tolower((unsigned char)ch));
+                    talk += !BotQuery(p, table);
+                }
+        assert(talk == 0);
+        // 3.5, issue #72 (AiPlayerbot.CoaMind.IncludeAlts): a whisper to the player's own alt reaches the model only
+        // when it is no command (OnWhisper: BotQuery, then MindBot, then TalkToOwnBot), never a command of the table.
+        {
+            auto const toModel = [&](std::string const& line, bool randomBot, bool alts, bool own) {
+                return !BotQuery(line, table) && MindBot(randomBot, alts, own) && own && TalkToOwnBot(line, table);
+            };
+            for (std::string const& command : table)
+            {
+                assert(!toModel(command, false, true, true));
+                if (command.find(' ') == std::string::npos)  // "co ?", "stats ?": a one-word command and its "?"
+                    assert(!toModel(command + " ?", false, true, true));
+            }
+            for (char const* command : {"follow me", "stay here", "attack", "q 123", "@tank attack", "#2 follow",
+                                        "+dps", "-loot", "cast |hspell:2061|h[flash heal]|h on tester",
+                                        "u |cffffffff|hitem:2590|h[wool]|h|r", "co ?", "summon", "follow\\stay"})
+                assert(!toModel(command, false, true, true));
+            for (char const* line : {"how are you doing?", "salut, ça va ?", "what is your class ?", "tu fais quoi ?"})
+            {
+                assert(toModel(line, false, true, true));    // the alt, the option on: the model
+                assert(!toModel(line, false, false, true));  // the option off: the commands, as before 3.5
+                assert(!toModel(line, false, true, false));  // a bot of another player: never
+                assert(toModel(line, true, false, true));    // a random bot of the group: as before, either way
+            }
+            // The option off changes nothing for anyone: only the random bots, as before.
+            for (bool own : {false, true})
+            {
+                assert(MindBot(true, false, own) && MindBot(true, true, own));
+                assert(!MindBot(false, false, own));
+            }
+            assert(MindBot(false, true, true) && !MindBot(false, true, false));
+        }
+        // What a player types to talk stays talk.
+        assert(!BotQuery("salut, tu viens ?", table) && !BotQuery("t'es où ?", table));
+        assert(!BotQuery("c'est quoi ta spé ?", table) && !BotQuery("on fait le drapeau ?", table));
+        assert(!BotQuery("how much for |cffffffff|hitem:2589|h[linen cloth]|h|r ?", table));
+        assert(!BotQuery("can you make [linen bag]?", table) && !BotQuery("forget me", table));
+        for (char const* said : {"ok", "ok?", "gg", "lol", "yo", "ty", "go", "ready", "here", "right here", "hi",
+                                 "salut", "merci", "re", "o/", "ok !", "  go  ", "go?", "ready?", "?", "", "   "})
+            assert(!BotQuery(said, table));
+        // A sentence starting with a command word is talk for a bot not the player's: its command would be refused,
+        // and the line would get nothing (3.4.1: "how much is a mount here ?" went unanswered).
+        for (char const* said : {"who are you?", "who are you ?", "follow me to the inn?", "stay safe",
+                                 "stats look good on you", "how much is a mount here ?", "help me with this quest",
+                                 "mount ? what mount do you ride", "co ? c'est quoi", "stay safe out there",
+                                 "talk to me", "home is far"})
+            assert(!BotQuery(said, table));
+        // The player's own bots: unchanged since 3.4, every line starting with a command word is a command (the
+        // addon's clicks: "s linen cloth", "mission gather 30 mining risk").
+        assert(IsCommand("s linen cloth", table) && IsCommand("mission gather 30 mining risk", table) &&
+               !TalkToOwnBot("who are you?", table));
+    }
 
     // Named, as a word.
     assert(Names("lyra, ça va ?", "lyra") && Names("hey lyra!", "lyra") && Names("lyra", "lyra"));
@@ -74,6 +167,56 @@ int main()
         assert(PartyTarget("who tanks?", "fallback", party, 3, 0, role("who tanks?")) == 3);
         party.push_back({4, "lyra bot", true, ROLE_HEAL});
         assert(PartyTarget("on a un soigneur ?", "fallback", party, 1, 0, role("on a un soigneur ?")) == 4);
+        // A raid line to everyone (crowd, 3.5): the first bot is drawn, never the floor's holder each time; a line not
+        // to the group keeps the holder; a name or a role first, as before.
+        {
+            std::vector<Member> r = {{1, "aa bot", true, ROLE_NONE}, {2, "bb bot", true, ROLE_NONE},
+                                     {3, "cc bot", true, ROLE_TANK}};
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, false) == 1);  // the floor
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 2);   // drawn
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 3);
+            assert(PartyTarget("on y va", "fallback", r, 1, 1, ROLE_NONE, true) == 1);  // not to the group
+            assert(PartyTarget("bb ça va ?", "howru", r, 1, 0, ROLE_NONE, true) == 2);
+            // "qui tank ?" (the probe of 01/12, no answer in 20 s): the chain picks the tank, the floor elsewhere.
+            // So the silence was after the pick: its refused answer's bank line went to the tank's own subgroup
+            // (AnswerFromBank without the player's chat, fixed in 66e4b6cc).
+            assert(role("qui tank ?") == ROLE_TANK && AddressedRole("qui tank ?") == ROLE_NONE);
+            assert(PartyTarget("qui tank ?", "fallback", r, 1, 0, role("qui tank ?"), true) == 3);
+        }
+
+        // A line to a role's bots (3.4.2, the user's raid of 01/12: "les tanks ça va ?"): all of them answer.
+        auto to = [&](char const* line) { return AddressedRole(line); };
+        assert(to("les tanks ça va ?") == ROLE_TANK && to("the tanks, all good?") == ROLE_TANK &&
+               to("tanks ready?") == ROLE_TANK && to("ok tanks on y va") == ROLE_TANK && to("les tank go") == ROLE_TANK);
+        assert(to("les heals ça va ?") == ROLE_HEAL && to("les healers vous gérez") == ROLE_HEAL &&
+               to("les soigneurs merci") == ROLE_HEAL && to("hey healers") == ROLE_HEAL &&
+               to("thanks the heals") == ROLE_HEAL && to("heals mana ?") == ROLE_HEAL);
+        assert(to("les dps vous êtes où ?") == ROLE_DPS && to("dps on me") == ROLE_DPS && to("all dps stop") == ROLE_DPS);
+        // A question for one ("who tanks?", "qui heal ?"), a role in passing, a plain line: not to a role's bots.
+        assert(to("who tanks?") == ROLE_NONE && to("qui heal ?") == ROLE_NONE && to("passe en tank stp") == ROLE_NONE &&
+               to("on y va") == ROLE_NONE && to("mon dps est nul") == ROLE_NONE && to("on a un soigneur ?") == ROLE_NONE);
+        // Opening the line, the role's word alone is not to them (the Pilote's review, 01/12): a comma, a lone "?"/"!",
+        // or a word to them must follow.
+        assert(to("dps meter ?") == ROLE_NONE && to("dps check") == ROLE_NONE && to("dps trop bas") == ROLE_NONE);
+        assert(to("heal me") == ROLE_NONE && to("heals trop bas") == ROLE_NONE && to("tank le boss") == ROLE_NONE);
+        assert(to("Tanks trop loin") == ROLE_NONE && to("healers needed in trade") == ROLE_NONE);
+        assert(to("DPS, focus the add") == ROLE_DPS && to("dps ?") == ROLE_DPS && to("Tanks!") == ROLE_TANK &&
+               to("heals, mana ?") == ROLE_HEAL && to("Soigneurs prêts ?") == ROLE_HEAL && to("dps ça va ?") == ROLE_DPS);
+        std::vector<Member> raid = {{10, "a bot", true, ROLE_TANK}, {11, "b bot", true, ROLE_TANK},
+                                    {12, "c bot", false, ROLE_TANK}, {13, "d bot", true, ROLE_HEAL},
+                                    {14, "e bot", true, ROLE_HEAL}, {15, "f bot", true, ROLE_HEAL},
+                                    {16, "g bot", true, ROLE_HEAL}, {17, "h bot", true, ROLE_DPS}};
+        // Every free tank (the busy one: never), all different, in the drawn order.
+        auto tanks = RoleAnswerers(raid, ROLE_TANK, 3, {1, 0, 0});
+        assert(tanks.size() == 2 && tanks[0] == 11 && tanks[1] == 10);
+        // Four healers, RaidRepliesMax 3: three; max 1: one; max 0 read as 1.
+        auto heals = RoleAnswerers(raid, ROLE_HEAL, 3, {0, 0, 0});
+        assert(heals.size() == 3 && heals[0] != heals[1] && heals[1] != heals[2] && heals[0] != heals[2]);
+        assert(RoleAnswerers(raid, ROLE_HEAL, 1, {}).size() == 1 && RoleAnswerers(raid, ROLE_HEAL, 0, {}).size() == 1);
+        assert(RoleAnswerers(raid, ROLE_DPS, 3, {}) == std::vector<uint64_t>{17});
+        assert(RoleAnswerers(raid, ROLE_NONE, 3, {}).empty());
+        raid[0].eligible = raid[1].eligible = false;
+        assert(RoleAnswerers(raid, ROLE_TANK, 3, {}).empty());  // no free tank: the usual way (PartyTarget)
     }
 
     // The order of the player's lines (29/11: the model's "hey there" after the bank's answer to "you want group?").
@@ -261,6 +404,18 @@ int main()
         CoaAckHush::Token stale;
         stale.Arm(1000);
         assert(!stale.Take(1000 + CoaAckHush::WINDOW_MS));  // never used in time: no lasting silence
+    }
+
+    // A report command in a sentence in group chat: talk, not a command for the random bots (3.5, "dps meter ?").
+    {
+        std::set<std::string> const cmds = {"dps", "stats", "los", "who", "follow", "attack", "co", "talents", "spec"};
+        assert(ReportTalk("dps meter ?", cmds) && ReportTalk("dps check", cmds) && ReportTalk("dps trop bas", cmds));
+        assert(ReportTalk("stats are low lol", cmds) && ReportTalk("who is in ?", cmds) && ReportTalk("dps, on y va ?", cmds));
+        assert(!ReportTalk("dps", cmds) && !ReportTalk("dps ?", cmds) && !ReportTalk("stats", cmds) &&
+               !ReportTalk("co ?", cmds) && !ReportTalk("talents spec list", cmds));
+        // An action ("follow me", "attack my target") is not a report: the commands, as before.
+        assert(ReportTalk("stats du boss ?", cmds) && ReportTalk("who is Kael", cmds));  // the Pilote's review
+        assert(!ReportTalk("follow me", cmds) && !ReportTalk("attack my target", cmds) && !ReportTalk("on y va", cmds));
     }
 
     assert(EventKey("dungeon") && EventKey("order") && !EventKey("loot"));

@@ -10,12 +10,14 @@
 
 #include "CoaMind.h"
 
+#include "AsyncCallbackProcessor.h"
 #include "CharacterCache.h"
 #include "Chat.h"
 #include "ChatCommand.h"
 #include "CoaClassNames.h"
 #include "CoaDbCheck.h"
 #include "CoaLive.h"
+#include "CoaLiveMindRules.h"
 #include "CoaMindChannelRules.h"
 #include "CoaMindHttp.h"
 #include "CoaMindQueue.h"
@@ -26,7 +28,10 @@
 #include "DatabaseEnv.h"
 #include "GameTime.h"
 #include "Group.h"
+#include "GroupScript.h"
+#include "PlayerScript.h"
 #include "Guild.h"
+#include <unordered_set>
 #include "GuildMgr.h"
 #include "Log.h"
 #include "Map.h"
@@ -34,6 +39,7 @@
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
+#include "QueryCallback.h"
 #include "Playerbots.h"
 #include "QuestDef.h"
 #include "RandomPlayerbotMgr.h"
@@ -83,6 +89,10 @@ struct Conf
     uint32 memoryDays = 30;
     uint32 endMinutes = 10;
     bool logConversations = false;
+    bool legends = true;  // IA Legends (3.4.1): the heroes of the realm the bots know (playerbots_coa_mind_legends)
+    bool altRp = true;    // 3.5: the RP side of the player's alts (playerbots_coa_mind_alt_rp)
+    bool altChatter = true;  // 3.4.1: an alt's little line in party chat now and then (CoaMindAltChatter)
+    uint32 altChatterMin = 5, altChatterMax = 10;  // minutes
     Options opts;
 };
 
@@ -93,6 +103,7 @@ enum class Kind : uint8
     Tags,
     Load,   // keeps the model loaded on the player's GPU (no cold first answer)
     Greet,  // L4 Approach: the bot greets first a player it knows (no bank line when the model fails)
+    Chatter,  // AltChatter (3.4.1): an alt's own line to its party (no bank line when the model fails)
 };
 
 struct Ask
@@ -107,6 +118,7 @@ struct Ask
     uint32 heard = 0;                      // a chat: the talk's count of player lines when it was asked (a burst)
     uint64 atMs = 0;                       // game time of the ask: a channel answer later than FRESH_MS is not said
     int lang = -1;                         // a condense: the player's language (PlayerLanguage), the summary's
+    bool follower = false;                 // a chat: a raid burst's follower (its sheet had the answers said)
 };
 
 struct Talk
@@ -140,6 +152,7 @@ bool memoryReady = false;
 bool memoryLoaded = false;  // read at the first update with CoaMind on (no table check while off)
 std::unordered_map<uint64, Memory> memories;
 std::unordered_map<uint64, Talk> talks;
+std::unordered_map<uint32, int> playerLanguage;  // the last sure language (LineLanguage) of each player's lines
 std::unordered_map<uint64, int64> lastGreet;  // L4: the last known greeting of a pair (GreetPairSeconds)
 std::unordered_map<uint64, Ask> asks;  // by job token
 std::unordered_map<uint64, std::string> lines;  // the player's line of a chat job, for LogConversations
@@ -187,6 +200,12 @@ Conf ReadConf()
     c.memoryDays = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.MemoryDays", 30, false), 1, 90);
     c.endMinutes = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.EndMinutes", 10, false), 1, 60);
     c.logConversations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.LogConversations", false, false);
+    c.legends = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.Legends", true, false);
+    c.altRp = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltPersonality", true, false);
+    c.altChatter = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaMind.AltChatter", true, false);
+    c.altChatterMin = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMinMinutes", 5, false);
+    c.altChatterMax = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.AltChatterMaxMinutes", 10, false);
+    CoaMindAltChatter::Bounds(c.altChatterMin, c.altChatterMax);
     c.opts.temperature =
         std::clamp(sConfigMgr->GetOption<float>("AiPlayerbot.CoaMind.Temperature", 0.8f, false), 0.0f, 2.0f);
     c.opts.numPredict = std::clamp<uint32>(sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaMind.NumPredict", 80, false), 16, 512);
@@ -313,6 +332,264 @@ void LoadMemories()
         memories = std::move(loaded);
     }
     LOG_INFO("server.loading", ">> CoaMind: {} memories of the last {} days.", count, days);
+}
+
+// ---------------------------------------------------------------- IA Legends (playerbots_coa_mind_legends)
+
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4_1_legends.sql (a server that did not apply it gets the
+// table, empty). The dashboard's page writes it; an update writes shipped_* always, name/aliases/topo only while the
+// row is still 'shipped' (never over the players' edits or deletions).
+void EnsureLegendsTable()
+{
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_legends` ("
+        "`slug` VARCHAR(48) NOT NULL COMMENT 'stable id, ASCII lower case', "
+        "`name` VARCHAR(32) NOT NULL, "
+        "`aliases` VARCHAR(160) NOT NULL DEFAULT '' COMMENT 'joined by |', "
+        "`topo` VARCHAR(300) NOT NULL DEFAULT '', "
+        "`state` ENUM('shipped','edited','deleted') NOT NULL DEFAULT 'shipped', "
+        "`shipped_name` VARCHAR(32) NULL DEFAULT NULL, "
+        "`shipped_aliases` VARCHAR(160) NULL DEFAULT NULL, "
+        "`shipped_topo` VARCHAR(300) NULL DEFAULT NULL, "
+        "`updated_at` INT UNSIGNED NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`slug`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+QueryCallbackProcessor legendQueries;           // world thread only (Update)
+std::vector<CoaMindLegends::Legend> legends;    // under stateLock: the legends not deleted, cleaned
+std::string legendsStamp;                       // the table's last stamp read (count, last edit, checksum)
+uint64 legendsNextMs = 0;
+bool legendsTable = false;
+constexpr uint64 LEGENDS_EVERY_MS = 60000;
+constexpr uint32 LEGENDS_MAX = 200;
+
+void ReadLegends()
+{
+    legendQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT `slug`, `name`, `aliases`, `topo`, `state` FROM `playerbots_coa_mind_legends` "
+                        "WHERE `state` <> 'deleted' ORDER BY `slug` LIMIT " + std::to_string(LEGENDS_MAX))
+            .WithCallback([](QueryResult r)
+            {
+                std::vector<CoaMindLegends::Legend> loaded;
+                if (r)
+                    do
+                    {
+                        Field* f = r->Fetch();
+                        loaded.push_back(CoaMindLegends::Make(f[0].Get<std::string>(), f[1].Get<std::string>(),
+                                                              f[2].Get<std::string>(), f[3].Get<std::string>(),
+                                                              f[4].Get<std::string>()));
+                    } while (r->NextRow());
+                LOG_INFO("playerbots.coa", "CoaMind: {} legends", loaded.size());
+                std::lock_guard<std::mutex> guard(stateLock);
+                legends.swap(loaded);
+            }));
+}
+
+// Every minute with IA MIND+ and Legends on, a stamp of the table (one small query, off the world thread); the list
+// is read again only when it changed. Off: no query at all, and no legend told.
+void LegendsTick(Conf const& c, uint64 nowMs)
+{
+    legendQueries.ProcessReadyCallbacks();
+    if (!c.legends)
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        legends.clear();
+        legendsStamp.clear();
+        return;
+    }
+    if (nowMs < legendsNextMs)
+        return;
+    legendsNextMs = nowMs + LEGENDS_EVERY_MS;
+    if (!legendsTable)
+    {
+        legendsTable = true;
+        EnsureLegendsTable();
+    }
+    legendQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT CONCAT(COUNT(*), '/', COALESCE(MAX(`updated_at`), 0), '/', "
+                        "COALESCE(SUM(CRC32(CONCAT_WS('|', `slug`, `name`, `aliases`, `topo`, `state`))), 0)) "
+                        "FROM `playerbots_coa_mind_legends`")
+            .WithCallback([](QueryResult r)
+            {
+                std::string const stamp = r ? r->Fetch()[0].Get<std::string>() : std::string();
+                if (stamp == legendsStamp)
+                    return;
+                legendsStamp = stamp;
+                ReadLegends();
+            }));
+}
+
+// ---------------------------------------------------------------- the alts' RP side (playerbots_coa_mind_alt_rp)
+
+// Same schema as data/sql/playerbots/custom/zz_coa_mind_3_4_1_alt_rp.sql and D:\CoA-Commun\tmp\contrat-alts-35.md
+// (the dashboard writes it). A server that did not apply it gets the table, empty.
+void EnsureAltRpTable()
+{
+    PlayerbotsDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `playerbots_coa_mind_alt_rp` ("
+        "`guid` INT UNSIGNED NOT NULL COMMENT 'characters.guid of the alt', "
+        "`account` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'characters.account: the owner, for the dashboard', "
+        "`mood` VARCHAR(16) NOT NULL DEFAULT '' COMMENT 'one of the 8 moods, or empty', "
+        "`text` VARCHAR(200) NOT NULL DEFAULT '' COMMENT 'the player''s words, any language', "
+        "`state` ENUM('auto','edited','off') NOT NULL DEFAULT 'auto', "
+        "`updated_at` INT UNSIGNED NOT NULL DEFAULT 0, "
+        "PRIMARY KEY (`guid`), KEY `account` (`account`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+struct AltRp
+{
+    std::string mood, text;
+    bool off = false;
+};
+QueryCallbackProcessor altRpQueries;                 // world thread only (Update)
+std::unordered_map<uint32, AltRp> altRps;           // under stateLock: by the alt's guid counter
+std::unordered_set<uint32> altRpDrawn;              // world thread: the alts given a mood this run (once each)
+std::string altRpStamp;                             // world thread
+uint64 altRpNextMs = 0;
+bool altRpTable = false;
+uint32 chatterAsked = 0, chatterSkipped = 0;        // under stateLock: mind.json's "altChatter" (AltChatter, 3.4.1)
+uint32 altRpRefused = 0;                            // under stateLock: the texts refused at the last read
+constexpr uint64 ALT_RP_EVERY_MS = 60000;
+constexpr uint32 ALT_RP_MAX = 20000;
+
+void ReadAltRps()
+{
+    altRpQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT `guid`, `mood`, `text`, `state` FROM `playerbots_coa_mind_alt_rp` LIMIT " +
+                        std::to_string(ALT_RP_MAX))
+            .WithCallback([](QueryResult r)
+            {
+                std::unordered_map<uint32, AltRp> loaded;
+                uint32 refused = 0;
+                if (r)
+                    do
+                    {
+                        Field* f = r->Fetch();
+                        AltRp rp;
+                        rp.off = f[3].Get<std::string>() == "off";
+                        rp.mood = CoaMindAltRp::MoodOf(f[1].Get<std::string>()) ? f[1].Get<std::string>() : "";
+                        std::string const raw = f[2].Get<std::string>();
+                        rp.text = CoaMindAltRp::TextOf(raw);
+                        // A text the answer filter refuses, too long, or with a link: never told; the mood stays.
+                        if (!raw.empty() && (rp.text.empty() || Banned(rp.text)))
+                        {
+                            ++refused;
+                            rp.text.clear();
+                            LOG_INFO("playerbots.coa", "CoaMind: the RP text of alt {} is refused (filter or length)",
+                                     f[0].Get<uint32>());
+                        }
+                        loaded[f[0].Get<uint32>()] = rp;
+                    } while (r->NextRow());
+                LOG_INFO("playerbots.coa", "CoaMind: {} alt personalities ({} texts refused)", loaded.size(), refused);
+                std::lock_guard<std::mutex> guard(stateLock);
+                altRps.swap(loaded);
+                altRpRefused = refused;
+            }));
+}
+
+// Every minute with IA MIND+ and AltPersonality on, a stamp of the table; read again when it changed (the dashboard
+// writes updated_at). ".coamind reload": at once. Off: no query, nothing told.
+void AltRpTick(Conf const& c, uint64 nowMs)
+{
+    altRpQueries.ProcessReadyCallbacks();
+    if (!c.altRp)
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        altRps.clear();
+        altRpStamp.clear();
+        return;
+    }
+    if (nowMs < altRpNextMs)
+        return;
+    altRpNextMs = nowMs + ALT_RP_EVERY_MS;
+    if (!altRpTable)
+    {
+        altRpTable = true;
+        EnsureAltRpTable();
+    }
+    altRpQueries.AddCallback(
+        PlayerbotsDatabase
+            .AsyncQuery("SELECT CONCAT(COUNT(*), '/', COALESCE(MAX(`updated_at`), 0), '/', "
+                        "COALESCE(SUM(CRC32(CONCAT_WS('|', `guid`, `mood`, `text`, `state`))), 0)) "
+                        "FROM `playerbots_coa_mind_alt_rp`")
+            .WithCallback([](QueryResult r)
+            {
+                std::string const stamp = r ? r->Fetch()[0].Get<std::string>() : std::string();
+                if (stamp == altRpStamp)
+                    return;
+                altRpStamp = stamp;
+                ReadAltRps();
+            }));
+}
+
+// The alt's profile: its row, made once ('auto', the dashboard shows it) with its stable mood when none is known yet.
+// Returns the alt's RP side as told (nothing for 'off'). World thread.
+AltRp AltRpOf(Player* alt)
+{
+    uint32 const guid = alt->GetGUID().GetCounter();
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto it = altRps.find(guid);
+        if (it != altRps.end())
+            return it->second.off ? AltRp{} : it->second;
+    }
+    if (!altRpTable)
+    {
+        altRpTable = true;
+        EnsureAltRpTable();
+    }
+    AltRp rp;
+    rp.mood = CoaMindAltRp::StableMood(guid);
+    if (!altRpDrawn.insert(guid).second)
+        return rp;
+    uint32 const account = alt->GetSession() ? alt->GetSession()->GetAccountId() : 0;
+    PlayerbotsDatabase.Execute("INSERT IGNORE INTO `playerbots_coa_mind_alt_rp` (`guid`, `account`, `mood`, `text`, "
+                               "`state`, `updated_at`) VALUES (" + std::to_string(guid) + ", " +
+                               std::to_string(account) + ", '" + rp.mood + "', '', 'auto', UNIX_TIMESTAMP())");
+    LOG_INFO("playerbots.coa", "CoaMind: alt {} gets its profile ({})", alt->GetName(), rp.mood);
+    return rp;
+}
+
+// The player's own alt: its mood and its player's words in the sheet. 'off': nothing.
+void AltRpFor(Player* alt, Sheet& sheet)
+{
+    AltRp const rp = AltRpOf(alt);
+    sheet.altMood = rp.mood;
+    sheet.altText = rp.text;
+}
+
+// An alt joins its player's group (the user, 01/12: "quand un alt est invite par un joueur ca cree son profil"): its
+// row is made at once, the dashboard shows it. IA MIND+, AltPersonality and IncludeAlts on; a random bot: nothing.
+void AltJoined(Group* group, ObjectGuid guid)
+{
+    if (!group || !guid.IsPlayer() || !sPlayerbotAIConfig.coaMindIncludeAlts)
+        return;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        if (!conf.enable || !conf.altRp)
+            return;
+    }
+    Player* const alt = ObjectAccessor::FindPlayer(guid);
+    PlayerbotAI* const ai = alt ? GET_PLAYERBOT_AI(alt) : nullptr;
+    Player* const master = ai ? ai->GetMaster() : nullptr;
+    if (!master || master == alt || sRandomPlayerbotMgr.IsRandomBot(alt) || !group->IsMember(master->GetGUID()))
+        return;
+    AltRpOf(alt);
+}
+
+// The legends the line names (2 at most), as the sheet tells them.
+std::vector<std::pair<std::string, std::string>> LegendsOf(std::string const& line)
+{
+    std::vector<std::pair<std::string, std::string>> out;
+    std::lock_guard<std::mutex> guard(stateLock);
+    for (CoaMindLegends::Legend const* l : CoaMindLegends::CitedIn(line, legends))
+        out.emplace_back(l->name, l->topo);
+    return out;
 }
 
 void SaveMemory(uint64 pair, Memory const& m)
@@ -466,6 +743,11 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
         s.doing = fr ? "en train de p\xc3\xaa""cher" : "fishing";
     else if (CoaLive::IsGathering(bot))
         s.doing = fr ? "en train de r\xc3\xa9""colter" : "gathering herbs and ore";
+    // 3.4, Warsong: "heading to the next pull" in a battleground; the zone names it, the activity says what it is.
+    else if (map && map->IsBattlegroundOrArena())
+        s.doing = map->IsBattleArena() ? (fr ? "en ar\xc3\xa8ne, en plein match JcJ" : "in an arena match")
+                                       : (fr ? "sur un champ de bataille, en JcJ contre l'autre faction"
+                                             : "in a battleground, PvP against the other faction");
     else if (map && map->IsDungeon())
         s.doing = fr ? "dans un donjon" : "in a dungeon";
     else if (Group* group = bot->GetGroup())
@@ -495,6 +777,9 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     s.playerLevel = player->GetLevel();
     s.playerGroup = bot->GetGroup() && bot->GetGroup() == player->GetGroup();
     s.playerGuild = bot->GetGuildId() && bot->GetGuildId() == player->GetGuildId();
+    // The player's guild rank (0 the master, 1 an officer): now and then a "chef", a "boss" (3.5).
+    s.playerRank = s.playerGuild ? int(player->GetRank()) : -1;
+    s.rankRoll = uint32(GameTime::GetGameTimeMS().count() / 1000);
     // The real role (a bot: its strategies, what it does in a fight; a player: the spec), and who tanks and heals in
     // the bot's group: the model never claims another role nor promises to switch (29/11).
     auto roleOf = [](Player* p) {
@@ -559,6 +844,7 @@ uint64 Push(Kind kind, uint64 pair, Player* bot, Player* player, std::string con
         ask.atMs = GameTime::GetGameTimeMS().count();
         ask.free = sheet && sheet->free;
         ask.sameGroup = sheet && sheet->playerGroup;
+        ask.follower = sheet && !sheet->crowdEcho.empty();
         if (conf.logConversations && !line.empty())
             lines[job.token] = line;
     }
@@ -671,7 +957,13 @@ void NoteHeard(uint64 pair, Player* from, Player* to, std::string const& line, b
 
 bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string const& intent, CoaLive::MindChannel ch)
 {
-    if (!from || !to || !to->IsInWorld() || !sRandomPlayerbotMgr.IsRandomBot(to))
+    if (!from || !to || !to->IsInWorld())
+        return false;
+    // A random bot, or the player's own alt (AiPlayerbot.CoaMind.IncludeAlts, CoaLiveMindRules::MindBot).
+    PlayerbotAI* const toAI = GET_PLAYERBOT_AI(to);
+    Player* const toMaster = toAI ? toAI->GetMaster() : nullptr;
+    if (!CoaLiveMindRules::MindBot(sRandomPlayerbotMgr.IsRandomBot(to), sPlayerbotAIConfig.coaMindIncludeAlts,
+                                   toMaster && toMaster == from))
         return false;
     Conf c;
     {
@@ -684,17 +976,26 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     // when jobs already wait.
     if (ch == CoaLive::MindChannel::Channel && !CoaMindChannel::QueueHasRoom(queue->Waiting()))
         return false;
+    // The next bot of a raid or battleground burst (CoaLive::CrowdEcho): the model only with no job waiting, else the
+    // bank's short line at once (never a wait behind the queue).
+    std::string const crowdEcho = ch == CoaLive::MindChannel::Party || ch == CoaLive::MindChannel::Guild
+                                      ? CoaLive::CrowdEcho(to, from)
+                                      : std::string();
+    if (!crowdEcho.empty() && queue->Waiting() > 0)
+        return false;
     uint64 const pair = PairOf(to->GetGUID().GetCounter(), from->GetGUID().GetCounter());
-    // The language of the line; not sure: the talk's, else the client's locale (LineLanguage).
-    bool fr = French(from);
-    if (int const said = LineLanguage(msg); said >= 0)
-        fr = said == 1;
-    else
+    // The language of the line; not sure: the talk's, else the player's last sure line, else the client's locale.
+    bool fr;
     {
+        int const said = LineLanguage(msg);
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pair);
-        if (t != talks.end() && !t->second.history.empty())
-            fr = t->second.fr;
+        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        uint32 const playerKey = from->GetGUID().GetCounter();
+        if (said >= 0)
+            playerLanguage[playerKey] = said;
+        auto p = playerLanguage.find(playerKey);
+        fr = AnswerFrench(said, talkFr, p != playerLanguage.end() ? p->second : -1, French(from));
     }
 
     // "forget me": the code decides, never the model, and it works with no model set.
@@ -779,7 +1080,16 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         if (it != memories.end() && !Expired(it->second, Now(), c.memoryDays))
             mem = it->second;
     }
-    Sheet const sheet = SheetOf(to, from, fr);
+    Sheet sheet = SheetOf(to, from, fr);
+    if (c.legends)
+        sheet.legends = LegendsOf(line);
+    // "who is Zarvok?" and no legend of that name: "never heard of them", not a made-up hero (3.4.2).
+    sheet.unknownAsked = sheet.legends.empty() && CoaMindLegends::AsksAboutSomeone(line);
+    sheet.crowdEcho = crowdEcho;
+    // The player's own alt: its RP side (AiPlayerbot.CoaMind.AltPersonality, 3.5).
+    // Never a random bot the player invited (the test of 01/12: "Linbec Bot gets its profile").
+    if (c.altRp && toMaster && toMaster == from && !sRandomPlayerbotMgr.IsRandomBot(to))
+        AltRpFor(to, sheet);
     std::string body = ChatBody(c.model, sheet, mem, history, line, fr, Now(), c.opts, intent);
     uint64 const token = Push(Kind::Chat, pair, to, from, intent, "/api/chat", std::move(body), line, &sheet, ch);
     // Queued or not (full queue: the bank answers now), the line enters the talk.
@@ -875,7 +1185,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             for (auto it = t->second.history.rbegin(); it != t->second.history.rend() && prev.empty(); ++it)
                 if (!it->player)
                     prev = it->text;
-        r.say = Rarer(r.say, prev);
+        r.say = Untic(Rarer(r.say, prev), uint32(NowMs() / 7 + r.say.size()));
         bool const inSight = bot->IsInWorld() && bot->GetMapId() == player->GetMapId() && bot->IsWithinDist(player, 40.0f);
         bool const emote = t != talks.end() ? KeepEmote(r.emote, t->second.answers + (t->second.history.size() > 1 ? 1 : 0),
                                                         t->second.sinceEmote, inSight)
@@ -892,6 +1202,11 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         if (why.empty() && Repeats(r.say, said))
             why = "filter", r.reason = "repete";
     }
+    // Another bot already said it to the player, word for word (3.4.2, a raid burst): refused (outside stateLock:
+    // CrowdCopies takes CoaLive's lock).
+    if (why.empty() && (ask.ch == CoaLive::MindChannel::Party || ask.ch == CoaLive::MindChannel::Guild) &&
+        CoaLive::CrowdCopies(bot, player, r.say))
+        why = "filter", r.reason = "copie";
     // A channel answer that comes too late is not said: the bank's channel line instead (never a late answer).
     if (why.empty() && ask.ch == CoaLive::MindChannel::Channel &&
         !CoaMindChannel::Fresh(ask.atMs, GameTime::GetGameTimeMS().count()))
@@ -900,6 +1215,14 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     {
         if (!OnMindLine(player, bot, again, againIntent, ask.ch))
             CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
+        return;
+    }
+    // A burst's follower whose turn is over (the player said more, a new burst, 20 s gone): never said late, nor the
+    // bank instead (3.5, the probe of 01/12: a second answer long after, "salut Feri").
+    if (ask.follower && !CoaLive::CrowdFollower(bot, player))
+    {
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: a follower's answer too late, not said", bot->GetName(),
+                  player->GetName());
         return;
     }
     bool const said = why.empty() && !r.say.empty() && CoaLive::MindSay(bot, player, r.say, EmoteId(r.emote), ask.ch);
@@ -930,14 +1253,19 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
         }
         LOG_DEBUG("playerbots.coa", "CoaMind: {} -> {}: the bank answers ({} {})", bot->GetName(), player->GetName(),
                   why.empty() ? "queue" : why, why == "filter" ? r.reason : d.error);
-        if (ask.kind == Kind::Greet)
-            return;  // a greeting that failed: the bot just walks by (the pace is already counted)
+        if (ask.kind == Kind::Greet || ask.kind == Kind::Chatter)
+            return;  // a greeting (or an alt's own line) that failed: the bot just walks by (the pace is already counted)
         if (!again.empty())
         {
             if (!OnMindLine(player, bot, again, againIntent, ask.ch))
                 CoaLive::AnswerFromBank(bot, player, againIntent, ask.ch);
             return;
         }
+        // A burst's follower refused: silence, unless the line is one everyone can echo (CoaMindCrowd::Crowd::Quiet);
+        // the bot that answered first already did, so the player is never left without an answer.
+        if ((ask.ch == CoaLive::MindChannel::Party || ask.ch == CoaLive::MindChannel::Guild) &&
+            CoaLive::CrowdQuiet(bot, player))
+            return;
         CoaLive::AnswerFromBank(bot, player, ask.intent, ask.ch);
         return;
     }
@@ -969,7 +1297,7 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
     }
     // The model only proposes; the code checks (AllowedAction), then CoA Live checks again and acts (lot L2), right
     // after the line it goes with.
-    std::string const action = ask.kind == Kind::Greet ? "" : AllowedAction(r.action, ask.free, ask.sameGroup, ask.intent);
+    std::string const action = ask.kind == Kind::Greet || ask.kind == Kind::Chatter ? "" : AllowedAction(r.action, ask.free, ask.sameGroup, ask.intent);
     if (!action.empty() && action != "forget")
     {
         bool const done = CoaLive::MindAct(bot, player, action, ask.ch);
@@ -1029,9 +1357,11 @@ void OnTags(Done const& d, Conf const& c)
     {
         SetReachable(true, "");
         bool warm, start = false;
+        Options keep = c.opts;
         {
             std::lock_guard<std::mutex> guard(stateLock);
             warm = Warm(lastUseMs, NowMs(), c.opts.keepAliveMin);
+            keep.keepAliveLeftS = KeepAliveLeftS(lastUseMs, NowMs(), c.opts.keepAliveMin);
             if (!c.model.empty() && !warm && PreloadAtStart(startLoad, lastUseMs, loadToken))
             {
                 loadToken = ~uint64(0);  // taken, as WarmOrLoad; the bank answers until it ends
@@ -1041,11 +1371,12 @@ void OnTags(Done const& d, Conf const& c)
             startLoad = false;
         }
         // No talk for KeepAliveMinutes: no reload, Ollama frees the player's GPU by itself (the game shares it). Once
-        // after a start or a reload, the model listed: loaded now, not at the first player's line.
+        // after a start or a reload, the model listed: loaded now, not at the first player's line. While warm, the
+        // check keeps the model only for the time left (Ollama restarted meanwhile: loaded again), never longer.
         if (start)
             SendLoad(c);
         else if (!c.model.empty() && warm)
-            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, c.opts));
+            Push(Kind::Load, LOAD_PAIR, nullptr, nullptr, "", "/api/generate", LoadBody(c.model, keep));
     }
 }
 
@@ -1084,11 +1415,18 @@ void EndTalks(uint64 nowMs, Conf const& c)
             it = talks.erase(it);
         }
     }
+    // A summary keeps the model only for the time left after the last player line (0: Ollama unloads it right after),
+    // and is no use of its own: lastUseMs stays (3.4.2, the GPU freed 10 min after the last line, not 20).
+    Options keep = c.opts;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        keep.keepAliveLeftS = KeepAliveLeftS(lastUseMs, nowMs, c.opts.keepAliveMin);
+    }
     for (Ended& e : ended)
     {
         int const lang = PlayerLanguage(e.talk.history, e.talk.fr);  // the summary in the player's language
         std::string body =
-            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, c.opts);
+            CondenseBody(c.model, e.talk.botName, e.talk.playerName, e.talk.history, e.old, lang == 1, keep);
         uint64 const token =
             c.model.empty() ? 0 : Push(Kind::Condense, e.pair, nullptr, nullptr, "", "/api/chat", std::move(body));
         if (token)
@@ -1179,7 +1517,9 @@ std::string StatusJson()
                     ",\"filter\":" + std::to_string(stats.filter) + ",\"filters\":" + CountsJson(stats.filters) +
                     ",\"queue\":" + std::to_string(stats.queue) +
                     "},\"forgets\":" + std::to_string(stats.forgets) + ",\"talks\":" + std::to_string(talks.size()) +
-                    ",\"memories\":" + std::to_string(memories.size()) + ",\"memoryDays\":" +
+                    ",\"memories\":" + std::to_string(memories.size()) + ",\"altRp\":{\"rows\":" + std::to_string(altRps.size()) +
+                    ",\"refused\":" + std::to_string(altRpRefused) + "}" + ",\"altChatter\":{\"asked\":" +
+                    std::to_string(chatterAsked) + ",\"skipped\":" + std::to_string(chatterSkipped) + "}" + ",\"memoryDays\":" +
                     std::to_string(conf.memoryDays) + ",\"log\":[";
     if (conf.logConversations)
         for (size_t i = 0; i < logged.size(); ++i)
@@ -1216,6 +1556,145 @@ void Post(std::filesystem::path const& path, std::string text)
     });
 }
 
+// ---------------------------------------------------------------- AltChatter (3.4.1)
+
+std::unordered_map<uint32, uint64> spokeMs;  // under stateLock: a real player's last say or group line (NowMs)
+struct ChatterGroup
+{
+    uint64 nextMs = 0;
+    uint32 lastAlt = 0;
+};
+std::unordered_map<uint32, ChatterGroup> chatterGroups;  // world thread, by the group's guid counter
+uint64 chatterScanMs = 0;
+constexpr uint64 CHATTER_SCAN_MS = 5000;
+
+// A real player's say, party, raid or guild line: AltChatter keeps quiet a minute, and its language (a sure one) is
+// the player's last (the test of 01/12: an English line from an alt to a French player on an English client).
+void Spoke(Player* player, uint32 lang, std::string const& msg)
+{
+    if (!player || lang == LANG_ADDON || !IsRealPlayer(player))
+        return;
+    int const said = LineLanguage(msg);
+    std::lock_guard<std::mutex> guard(stateLock);
+    spokeMs[player->GetGUID().GetCounter()] = NowMs();
+    if (said >= 0)
+        playerLanguage[player->GetGUID().GetCounter()] = said;
+}
+
+// The alt's line: its sheet (RP side, zone, level, what the group does), the model, then party chat through OnChat
+// and MindSay (the same filters as an answer). A refused or failed line: nothing. Its language: the talk with this
+// alt, else the player's last sure line, else the client's locale (AnswerFrench, as an answer).
+void AltChatterSay(Conf const& c, Player* alt, Player* player)
+{
+    uint64 const pairKey = PairOf(alt->GetGUID().GetCounter(), player->GetGUID().GetCounter());
+    bool fr;
+    {
+        std::lock_guard<std::mutex> guard(stateLock);
+        auto t = talks.find(pairKey);
+        int const talkFr = t != talks.end() && !t->second.history.empty() ? int(t->second.fr) : -1;
+        auto p = playerLanguage.find(player->GetGUID().GetCounter());
+        fr = AnswerFrench(-1, talkFr, p != playerLanguage.end() ? p->second : -1, French(player));
+    }
+    Sheet sheet = SheetOf(alt, player, fr);
+    AltRpFor(alt, sheet);
+    uint64 const pair = pairKey;
+    std::string body = ChatterBody(c.model, sheet, fr, c.opts);
+    if (Push(Kind::Chatter, pair, alt, player, "", "/api/chat", std::move(body), "", &sheet, CoaLive::MindChannel::Party))
+        LOG_DEBUG("playerbots.coa", "CoaMind: {} speaks to {}'s party (AltChatter)", alt->GetName(), player->GetName());
+}
+
+// Every 5 s: the parties of real players with their own alts in them; each draws its next line in Min..Max minutes.
+void AltChatterTick(Conf const& c, uint64 nowMs)
+{
+    if (!c.altChatter || !c.altRp || !sPlayerbotAIConfig.coaMindIncludeAlts || c.model.empty())
+    {
+        chatterGroups.clear();
+        return;
+    }
+    static uint32 drawnMin = 0, drawnMax = 0;
+    if (c.altChatterMin != drawnMin || c.altChatterMax != drawnMax)
+    {
+        drawnMin = c.altChatterMin, drawnMax = c.altChatterMax;
+        chatterGroups.clear();  // ".reload config" with new minutes: the waits drawn with the old ones go
+    }
+    if (nowMs < chatterScanMs)
+        return;
+    chatterScanMs = nowMs + CHATTER_SCAN_MS;
+    std::unordered_set<uint32> seen;
+    for (auto const& [guid, player] : ObjectAccessor::GetPlayers())
+    {
+        if (!player || !player->IsInWorld() || !IsRealPlayer(player))
+            continue;
+        Group* const group = player->GetGroup();
+        if (!group || group->isRaidGroup())
+            continue;
+        bool combat = player->IsInCombat();
+        std::vector<Player*> alts;
+        for (GroupReference* r = group->GetFirstMember(); r; r = r->next())
+        {
+            Player* const m = r->GetSource();
+            if (!m || m == player || !m->IsInWorld())
+                continue;
+            combat = combat || m->IsInCombat();
+            PlayerbotAI* const ai = GET_PLAYERBOT_AI(m);
+            if (ai && ai->GetMaster() == player && !sRandomPlayerbotMgr.IsRandomBot(m))
+                alts.push_back(m);
+        }
+        if (alts.empty())
+            continue;
+        uint32 const gid = group->GetGUID().GetCounter();
+        if (!seen.insert(gid).second)
+            continue;  // two players with alts in one party: the first one met
+        ChatterGroup& cg = chatterGroups[gid];
+        if (!cg.nextMs)
+        {
+            cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
+            continue;
+        }
+        if (nowMs < cg.nextMs)
+            continue;
+        uint64 since = ~uint64(0);
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            auto sp = spokeMs.find(player->GetGUID().GetCounter());
+            if (sp != spokeMs.end())
+                since = nowMs - std::min(nowMs, sp->second);
+        }
+        if (!CoaMindAltChatter::MaySpeak(false, combat, since, MindReady(), uint32(queue->Waiting())))
+        {
+            cg.nextMs = nowMs + CoaMindAltChatter::RETRY_MS;
+            {
+                std::lock_guard<std::mutex> guard(stateLock);
+                ++chatterSkipped;
+            }
+            LOG_DEBUG("playerbots.coa", "CoaMind: AltChatter skips {}'s party (fight, player talking, or model busy)",
+                      player->GetName());
+            continue;
+        }
+        std::vector<uint32> ids;
+        for (Player* a : alts)
+            ids.push_back(a->GetGUID().GetCounter());
+        cg.nextMs = nowMs + CoaMindAltChatter::DelayMs(c.altChatterMin, c.altChatterMax, urand(0, 0x7FFFFFFF));
+        uint32 const pick = CoaMindAltChatter::PickAlt(ids, cg.lastAlt, urand(0, 0x7FFFFFFF));
+        for (Player* a : alts)
+            if (a->GetGUID().GetCounter() == pick)
+            {
+                cg.lastAlt = pick;
+                {
+                    std::lock_guard<std::mutex> guard(stateLock);
+                    ++chatterAsked;
+                }
+                AltChatterSay(c, a, player);
+                break;
+            }
+    }
+    for (auto it = chatterGroups.begin(); it != chatterGroups.end();)
+        if (!seen.count(it->first))
+            it = chatterGroups.erase(it);
+        else
+            ++it;
+}
+
 void Update()
 {
     Conf c;
@@ -1235,6 +1714,9 @@ void Update()
         memoryLoaded = true;
         LoadMemories();
     }
+    LegendsTick(c, NowMs());
+    AltRpTick(c, NowMs());
+    AltChatterTick(c, NowMs());
     for (Done& d : queue->Drain())
     {
         Ask ask;
@@ -1246,7 +1728,7 @@ void Update()
             ask = it->second;
             asks.erase(it);
         }
-        if (ask.kind == Kind::Chat || ask.kind == Kind::Greet)
+        if (ask.kind == Kind::Chat || ask.kind == Kind::Greet || ask.kind == Kind::Chatter)
             OnChat(ask, d, c);
         else if (ask.kind == Kind::Condense)
             OnCondense(ask, d, c);
@@ -1321,7 +1803,12 @@ bool HandleReload(ChatHandler* handler)
         return true;
     }
     Apply(ReadConf());
-    handler->PSendSysMessage("[CoaMind 心智] 设置已重新读取（AiPlayerbot.CoaMind.*）。");
+    // The legends and the alts' RP texts: read again at the next update, not in a minute (the dashboard's save).
+    legendsNextMs = 0;
+    legendsStamp.clear();
+    altRpNextMs = 0;
+    altRpStamp.clear();
+    handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
     return true;
 }
 
@@ -1407,10 +1894,44 @@ public:
             poster.join();
     }
 };
+// A real player's own say and group lines: AltChatter keeps quiet for a minute after them.
+class CoaMindPlayerScript : public PlayerScript
+{
+public:
+    CoaMindPlayerScript()
+        : PlayerScript("CoaMindPlayerScript", {PLAYERHOOK_CAN_PLAYER_USE_CHAT, PLAYERHOOK_CAN_PLAYER_USE_GROUP_CHAT,
+                                               PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT})
+    {
+    }
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg) override
+    {
+        Spoke(player, lang, msg);
+        return true;
+    }
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Group* /*group*/) override
+    {
+        Spoke(player, lang, msg);
+        return true;
+    }
+    bool OnPlayerCanUseChat(Player* player, uint32 /*type*/, uint32 lang, std::string& msg, Guild* /*guild*/) override
+    {
+        Spoke(player, lang, msg);
+        return true;
+    }
+};
+
+class CoaMindGroupScript : public GroupScript
+{
+public:
+    CoaMindGroupScript() : GroupScript("CoaMindGroupScript", {GROUPHOOK_ON_ADD_MEMBER}) {}
+    void OnAddMember(Group* group, ObjectGuid guid) override { AltJoined(group, guid); }
+};
 }  // namespace
 
 void AddSC_coa_mind()
 {
     new CoaMindCommandScript();
     new CoaMindWorldScript();
+    new CoaMindGroupScript();
+    new CoaMindPlayerScript();
 }
