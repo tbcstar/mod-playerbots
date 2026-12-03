@@ -3861,6 +3861,10 @@ std::unordered_map<uint64, OrderDone> ordersDone;
 // model says next. False: no order, or not the player's group.
 bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool question)
 {
+    // AiPlayerbot.PlayerControl = 0: nobody orders a bot through a sentence ("suis-moi" included).
+    if (!sPlayerbotAIConfig.playerControl)
+        return false;
+
     using namespace CoaLiveMindRules;
     Act const act = OrderOf(normalized, question);
     if (act == Act::None || !sPlayerbotAIConfig.coaMindActions || !bot->GetGroup() ||
@@ -3881,6 +3885,10 @@ bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool qu
 
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch)
 {
+    // AiPlayerbot.PlayerControl = 0: a model-returned action does not move, group or invite a bot either.
+    if (!sPlayerbotAIConfig.playerControl)
+        return false;
+
     using namespace CoaLiveMindRules;
     if (!OnWorldThread() || !Enabled() || !bot || !player || !bot->IsInWorld() || !IsRealPlayer(player))
         return false;

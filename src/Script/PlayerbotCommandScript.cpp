@@ -78,8 +78,22 @@ public:
         return true;
     }
 
+    // AiPlayerbot.PlayerControl = 0 (CoA operation default): none of this table's commands that control a bot runs,
+    // whoever sends it (player, addon, GM, console or SOAP). The read-only commands (version, pmon) stay.
+    static bool RefusedByPlayerControl(ChatHandler* handler)
+    {
+        if (sPlayerbotAIConfig.playerControl)
+            return false;
+
+        handler->SendSysMessage("运营设置：机器人不接受玩家、插件或控制台的指令。");
+        return true;
+    }
+
     static bool HandlePlayerbotCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         return PlayerbotMgr::HandlePlayerbotMgrCommand(handler, args);
     }
 
@@ -94,6 +108,9 @@ public:
     // another tree; reload reads playerbots_coa_wcr_builds again.
     static bool HandleCoaRecruitCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         Player* master = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
         std::string const line = args ? args : "";
         std::size_t const space = line.find(' ');
@@ -297,6 +314,9 @@ public:
     // its build and drafts it again for its role.
     static bool HandleWildcardRedraftCommand(ChatHandler* handler, Optional<PlayerIdentifier> target)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         if (!target)
             target = PlayerIdentifier::FromTarget(handler);
         Player* bot = target ? target->GetConnectedPlayer() : nullptr;
@@ -325,11 +345,17 @@ public:
 
     static bool HandleRandomPlayerbotCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         return RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(handler, args);
     }
 
     static bool HandleGuildTaskCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         return GuildTaskMgr::HandleConsoleCommand(handler, args);
     }
 
@@ -373,6 +399,9 @@ public:
     // level, and given its tool.
     static bool HandleMissionTestCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         std::istringstream in(args ? args : "");
         std::string first;
         in >> first;
@@ -494,11 +523,17 @@ public:
 
     static bool HandleDebugBGCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         return BGTactics::HandleConsoleCommand(handler, args);
     }
 
     static bool HandleSetSecurityKeyCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         if (!args || !*args)
         {
             handler->PSendSysMessage("用法：.playerbots account setKey <安全密钥>");
@@ -523,6 +558,9 @@ public:
 
     static bool HandleLinkAccountCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         if (!args || !*args)
             return false;
 
@@ -552,6 +590,9 @@ public:
 
     static bool HandleViewLinkedAccountsCommand(ChatHandler* handler, char const* /*args*/)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         Player* player = handler->GetSession()->GetPlayer();
 
         PlayerbotMgr* mgr = PlayerbotsMgr::instance().GetPlayerbotMgr(player);
@@ -569,6 +610,9 @@ public:
 
     static bool HandleUnlinkAccountCommand(ChatHandler* handler, char const* args)
     {
+        if (RefusedByPlayerControl(handler))
+            return true;
+
         if (!args || !*args)
             return false;
 

@@ -915,6 +915,7 @@ bool PlayerbotAIConfig::Initialize()
     missionsRiskMailEvery = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailEvery", 20, false);
     missionsRiskMailMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailMinutes", 15, false);
     altChatToAddon = sConfigMgr->GetOption<bool>("AiPlayerbot.AltChatToAddon", true, false);
+    playerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.PlayerControl", false);
     catchUpQuestChains = sConfigMgr->GetOption<bool>("AiPlayerbot.CatchUpQuestChains", true, false);
     altDisenchant = sConfigMgr->GetOption<bool>("AiPlayerbot.AltDisenchant", true, false);
     altLootCompanion = sConfigMgr->GetOption<bool>("AiPlayerbot.AltLootCompanion", true, false);

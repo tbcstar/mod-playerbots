@@ -465,6 +465,9 @@ public:
     bool missionsHighRisk;
     uint32 missionsRiskMailEvery;
     uint32 missionsRiskMailMinutes;
+    // AiPlayerbot.PlayerControl: 1 = players, addons, GMs and the command server may command the bots again;
+    // 0 = the bots only act on the module's own AI (CoA operation default, settled 2026-12-03).
+    bool playerControl = false;
     // Alts and the SquidBots Lite addon (CoaAltAddon).
     bool altChatToAddon;
     bool catchUpQuestChains;

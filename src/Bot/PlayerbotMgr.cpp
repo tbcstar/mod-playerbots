@@ -1044,6 +1044,12 @@ static uint8 GetOfflinePlayerGender(ObjectGuid guid)
 
 bool PlayerbotMgr::HandlePlayerbotMgrCommand(ChatHandler* handler, char const* args)
 {
+    if (!sPlayerbotAIConfig.playerControl)
+    {
+        handler->PSendSysMessage("|cffff0000运营设置：机器人不接受玩家或插件的指令。");
+        return false;
+    }
+
     if (!sPlayerbotAIConfig.enabled)
     {
         handler->PSendSysMessage("|cffff0000机器人系统当前已关闭！");

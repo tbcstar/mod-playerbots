@@ -360,6 +360,11 @@ public:
 
         if (lang == LANG_ADDON)
         {
+            // AiPlayerbot.PlayerControl = 0: no addon traffic reaches a bot (the SquidBots Lite protocol is a command
+            // channel, whoever owns the client). A bot's own addon traffic is the module's business and still goes on.
+            if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+                return true;
+
             CoaAltAddon::OnAddonWhisper(player, receiver, msg);
             return true;
         }
@@ -396,6 +401,9 @@ public:
         // Only the SquidBots Lite "WHO?" gets an answer from the bots of the group (CoaBotIdentify).
         if (lang == LANG_ADDON)
         {
+            if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+                return true;
+
             CoaBotIdentify::OnGroupAddonMessage(player, type, msg, group);
             return true;
         }
@@ -403,8 +411,8 @@ public:
         // "summon" from the leader of a raid built by ".playerbots coa raid" (SquidBots Lite Regroup): this hook runs
         // in the world thread (CMSG_MESSAGECHAT), so the server brings every bot of the raid itself, across maps, and
         // the bots do not get the command again (RC11c). Any other group or command: unchanged.
-        if (group && msg == "summon" && CoaIsBuiltRaid(group) && group->IsLeader(player->GetGUID()) &&
-            !GET_PLAYERBOT_AI(player))
+        if (sPlayerbotAIConfig.playerControl && group && msg == "summon" && CoaIsBuiltRaid(group) &&
+            group->IsLeader(player->GetGUID()) && !GET_PLAYERBOT_AI(player))
         {
             uint32 const sent = CoaRegroupRaid(player);
             LOG_WARN("playerbots", "coa regroup: {} summons the raid: {} teleport(s) sent", player->GetName(), sent);
@@ -413,6 +421,10 @@ public:
 
         // An order naming bots of the group ("follow me <name>"): those only; any other line, every bot as before
         // (CoaLiveMindRules::NativeTakers, 29/11 final 8).
+        // AiPlayerbot.PlayerControl = 0: a real player's group chat is not an order for anybody.
+        if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+            return true;
+
         std::vector<PlayerbotAI*> bots;
         std::vector<std::string> names;
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
@@ -450,6 +462,9 @@ public:
     {
         if (type != CHAT_MSG_GUILD || lang == LANG_ADDON)
             return true;
+
+        if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+            return true;
         // CoA World: an order to the guild ("need 20 [Silver Bar]") is not a command for the player's own bots (an item
         // link would have them whisper their inventory).
         if (CoaWorldGuildOrderHeard(msg))
@@ -479,6 +494,10 @@ public:
     bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 /*lang*/, std::string& msg, Channel* channel) override
     {
         CoaLfgHeard(player, msg, channel);
+
+        // AiPlayerbot.PlayerControl = 0: a channel line does not command random bots; CoaLfgHeard above still runs.
+        if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+            return true;
 
         PlayerbotMgr* const playerbotMgr = PlayerbotsMgr::instance().GetPlayerbotMgr(player);
 

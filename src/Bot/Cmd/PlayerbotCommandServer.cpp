@@ -280,6 +280,14 @@ void Run(boost::asio::ip::address const address, uint16 const port)
 
 void PlayerbotCommandServer::Start()
 {
+    // AiPlayerbot.PlayerControl = 0 (CoA operation default): no remote command channel at all, even on
+    // AiPlayerbot.CommandServerPort.
+    if (!sPlayerbotAIConfig.playerControl)
+    {
+        LOG_INFO("playerbots", "Playerbots Command Server not started: AiPlayerbot.PlayerControl = 0");
+        return;
+    }
+
     uint16 const port = sPlayerbotAIConfig.commandServerPort;
     if (!port)
     {

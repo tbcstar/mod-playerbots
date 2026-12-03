@@ -365,6 +365,10 @@ bool OnAddonWhisper(Player* from, Player* receiver, std::string const& msg)
     if (!from || !receiver || msg.compare(0, 5, "SQBA\t") != 0)
         return false;
 
+    // AiPlayerbot.PlayerControl = 0: the addon controls nobody: no tank/keyspells/alt command from a real client.
+    if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(from))
+        return false;
+
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(receiver);
     if (!botAI || botAI->GetMaster() != from)
         return true;

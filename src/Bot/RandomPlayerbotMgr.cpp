@@ -3851,6 +3851,12 @@ void RandomPlayerbotMgr::SetPermanentValue(uint32 guid, std::string const& type,
 
 bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, char const* args)
 {
+    if (!sPlayerbotAIConfig.playerControl)
+    {
+        LOG_INFO("playerbots", "rndbot console command refused: AiPlayerbot.PlayerControl = 0");
+        return false;
+    }
+
     if (!sPlayerbotAIConfig.enabled)
     {
         LOG_ERROR("playerbots", "Playerbots system is currently disabled!");
