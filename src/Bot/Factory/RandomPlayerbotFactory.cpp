@@ -937,7 +937,10 @@ void RandomPlayerbotFactory::CreateRandomBots()
             // WotLK ones from character creation. The core only enforces that when the realm sets
             // CharacterCreating.Disabled.ClassMask, which ships at 0, so without this a realm built
             // from source fills its starting valleys with Warriors and Mages no player can roll.
-            if (!wildcard && !reborn && sPlayerbotAIConfig.coaClassesOnly && !IsAscensionClass(cls))
+            // A realm whose class table has the CoA classes can never take a stock one, whatever the
+            // config says, because nobody could log that character in and actually play it.
+            if (!wildcard && !reborn && !IsAscensionClass(cls) &&
+                (sPlayerbotAIConfig.coaClassesOnly || sObjectMgr->GetPlayerInfo(RACE_HUMAN, CLASS_BARBARIAN)))
                 continue;
 
             Player* playerBot = factory.CreateRandomBot(session, cls, nameCache);
