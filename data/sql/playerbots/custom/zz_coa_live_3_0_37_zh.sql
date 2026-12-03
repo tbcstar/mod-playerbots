@@ -6,7 +6,7 @@
 -- 文件排在 zz_coa_live_3_0_36.sql 之后：3_0_35 / 3_0_36 只重灌 locale 0 与 2，不会删掉这里的中文。
 
 DELETE FROM `playerbots_coa_live_lines` WHERE `locale` = 4 AND `situation` IN
-'chan_class_2', 'greet_known', 'wh_about', 'wh_bye', 'wh_compliment', 'wh_craft_ask', 'wh_doing', 'wh_escape_afk', 'wh_escape_bg', 'wh_escape_busy', 'wh_escape_dungeon', 'wh_fine', 'wh_group_invite_me', 'wh_group_no_busy', 'wh_group_no_full', 'wh_group_no_level', 'wh_howru', 'wh_laugh', 'wh_where_me';
+('chan_class_2', 'greet_known', 'wh_about', 'wh_bye', 'wh_compliment', 'wh_craft_ask', 'wh_doing', 'wh_escape_afk', 'wh_escape_bg', 'wh_escape_busy', 'wh_escape_dungeon', 'wh_fine', 'wh_group_invite_me', 'wh_group_no_busy', 'wh_group_no_full', 'wh_group_no_level', 'wh_howru', 'wh_laugh', 'wh_where_me');
 
 INSERT INTO `playerbots_coa_live_lines` (`situation`,`channel`,`locale`,`level_band`,`emote`,`text`,`w_lazy`,`w_quester`,`w_wanderer`,`w_trader`,`w_pvp`,`rare`) VALUES
 ('greet_known',0,4,0,101,'嘿 %player！',10,10,10,10,10,0),
