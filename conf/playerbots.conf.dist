@@ -230,11 +230,11 @@ AiPlayerbot.SummonWhenGroup = 1
 # 时光魔兽运营：0，玩家角色不会被插件或外部调用登记成机器人。
 AiPlayerbot.SelfBotLevel = 0
 
-# Language of bot chat texts (ai_playerbot_texts)
-# -1 = English for the CoA lines (phrase bank, IA MIND+, guild lines); the original playerbots texts
-#      follow the client locale of connected players (default)
+# 机器人聊天文本的语言（ai_playerbot_texts）
+# -1 = CoA 文本（短语库、IA MIND+、公会对话）用英语；原版 playerbots 文本
+#      跟随已连接玩家的客户端语言环境（默认）
 #  0 = enUS, 1 = koKR, 2 = frFR, 3 = deDE, 4 = zhCN, 5 = zhTW, 6 = esES, 7 = esMX, 8 = ruRU
-# Forcing is needed when players run an enUS client but want bots in another language.
+# 玩家使用 enUS 客户端但希望机器人使用另一种语言时，需要强制指定。
 AiPlayerbot.BotTextLocale = 4
 
 # 非 GM 玩家只能使用 init=auto 根据自身等级和装备评分初始化机器人

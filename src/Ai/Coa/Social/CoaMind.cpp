@@ -1315,7 +1315,11 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     {
         Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
         LanguageInfo const* const li = LanguageOf(lang);
-        CoaLive::MindSay(to, from, li ? li->forgetAck : "ok, forgotten", TEXT_EMOTE_NOD, ch);
+        // zhCN (BotTextLocale = 4): Chinese, as the bank's lines; a language of the table keeps its own answer.
+        CoaLive::MindSay(to, from,
+                         li ? li->forgetAck
+                            : CoaLive::LocaleFor(from) == LOCALE_zhCN ? "好，忘了" : "ok, forgotten",
+                         TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
         return true;
     }

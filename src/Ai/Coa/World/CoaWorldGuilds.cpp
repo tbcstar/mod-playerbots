@@ -1446,9 +1446,12 @@ namespace
             LogRow(player, LOG_GIFT_OFFERED, proto->ItemId, 1, "offered", bot->GetName(), now, 0, "");
             std::string const link = Link(proto, player->GetLevel());
             // A whisper: in the player's language (CoaLive::LocaleFor, 3.4.2); the bank's line only when it is the bots'.
-            bool const fr = CoaLive::LocaleFor(player) == LOCALE_frFR;
+            uint8 const locale = CoaLive::LocaleFor(player);
+            bool const fr = locale == LOCALE_frFR;
             if (fr != BotsFrench() || !BotLine(bot, "guild_gift_offer", { { "player", player->GetName() }, { "item", link } }))
-                bot->Whisper(Acore::StringFormat(fr ? "j'ai trouv\u00e9 {} pour toi, tu le veux ? (oui/non)" : "found {} for you, want it? (yes/no)", link), LANG_UNIVERSAL, player);
+                bot->Whisper(Acore::StringFormat(fr ? "j'ai trouv\u00e9 {} pour toi, tu le veux ? (oui/non)"
+                                                    : locale == LOCALE_zhCN ? "帮你找到 {}，要吗？（回复 是 / 否）"
+                                                                           : "found {} for you, want it? (yes/no)", link), LANG_UNIVERSAL, player);
             if (settings.addon)
                 CoaWorldAddonSendLines(player, { OfferLine(offer) });
         }
