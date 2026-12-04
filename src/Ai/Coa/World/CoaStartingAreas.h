@@ -126,6 +126,10 @@ namespace CoaStartingAreas
         std::uint32_t evictSeconds = 15;
         // Yards around a start position counted as the village.
         float villageRadius = 400.0f;
+        // Leave a bot where it is when mod-playerbots-immersion keeps it as a City Life resident: the towns inside
+        // a starter zone are filled by that manager, and its own level rule (CityLife.NewbieTown.MaxLevel) already
+        // bounds who may live there.
+        bool cityLifeExempt = true;
     };
 
     enum class Verdict : std::uint8_t

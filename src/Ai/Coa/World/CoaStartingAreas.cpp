@@ -5,6 +5,7 @@
  */
 
 #include "CoaStartingAreas.h"
+#include "CoaCityLifeBridge.h"
 #include "CoaWorldBots.h"
 #include "Config.h"
 #include "MapMgr.h"
@@ -40,6 +41,7 @@ namespace
     std::atomic<std::uint8_t> zoneMargin{ 8 };
     std::atomic<std::uint32_t> evictSeconds{ 15 };
     std::atomic<float> villageRadius{ 400.0f };
+    std::atomic<bool> cityLifeExempt{ true };
 
     std::shared_mutex listsLock;
     std::vector<std::uint32_t> extraZones;
@@ -53,6 +55,11 @@ std::mutex tickLock;
 std::unordered_map<std::uint32_t, std::uint32_t> tickAt;
     std::unordered_map<std::uint32_t, time_t> moved;
 
+    // The resident we last spared from a move, so a bot kept in place is reported once every few minutes.
+    constexpr std::uint32_t EXEMPT_LOG_SECONDS = 300;
+    std::mutex exemptLock;
+    std::unordered_map<std::uint32_t, time_t> exempted;
+
     CoaStartingAreas::Settings CurrentSettings()
     {
         CoaStartingAreas::Settings settings;
@@ -62,6 +69,7 @@ std::unordered_map<std::uint32_t, std::uint32_t> tickAt;
         settings.zoneMargin = zoneMargin.load(std::memory_order_relaxed);
         settings.evictSeconds = evictSeconds.load(std::memory_order_relaxed);
         settings.villageRadius = villageRadius.load(std::memory_order_relaxed);
+        settings.cityLifeExempt = cityLifeExempt.load(std::memory_order_relaxed);
         return settings;
     }
 
@@ -112,6 +120,7 @@ std::unordered_map<std::uint32_t, std::uint32_t> tickAt;
         evictSeconds.store(sConfigMgr->GetOption<std::uint32_t>(std::string(PREFIX) + "EvictSeconds", 15, false));
         villageRadius.store(std::max<float>(
             sConfigMgr->GetOption<float>(std::string(PREFIX) + "VillageRadius", 400.0f, false), 0.0f));
+        cityLifeExempt.store(sConfigMgr->GetOption<bool>(std::string(PREFIX) + "CityLifeExempt", true, false));
 
         std::vector<std::uint32_t> zones =
             ParseIds(sConfigMgr->GetOption<std::string>(std::string(PREFIX) + "Zones", "", false));
@@ -178,6 +187,29 @@ bool CheckAndEvict(Player* bot, PlayerbotAI* botAI)
 
     if (verdict == CoaStartingAreas::Verdict::Fine)
         return false;
+
+    if (settings.cityLifeExempt && CoaCityLife::IsResident(bot))
+    {
+        time_t const exemptNow = time(nullptr);
+        bool log = false;
+        {
+            std::lock_guard<std::mutex> lock(exemptLock);
+            auto it = exempted.find(guid);
+            if (it == exempted.end() || exemptNow - it->second >= time_t(EXEMPT_LOG_SECONDS))
+            {
+                if (exempted.size() > 4096)
+                    exempted.clear();
+                exempted[guid] = exemptNow;
+                log = true;
+            }
+        }
+        if (log)
+            CoaWorld::LogEvent("startingareaexempt", bot->GetName(),
+                               Acore::StringFormat("level {} stays in a starting area (zone {}, area {}) as a "
+                                                   "City Life resident",
+                                                   bot->GetLevel(), bot->GetZoneId(), bot->GetAreaId()));
+        return false;
+    }
 
     time_t const now = time(nullptr);
     {

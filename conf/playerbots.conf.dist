@@ -3468,6 +3468,15 @@ AiPlayerbot.CoaWorld.StartingArea.EvictSeconds = 15
 
 AiPlayerbot.CoaWorld.StartingArea.VillageRadius = 400
 
+#    AiPlayerbot.CoaWorld.StartingArea.CityLifeExempt
+#        Description: Leave a bot where it is when mod-playerbots-immersion keeps it as a City Life resident (the
+#                     towns inside a starter zone are filled by that manager, and CityLife.NewbieTown.MaxLevel
+#                     already bounds who may live there). Bots that are not residents are still moved out.
+#        Default:     1
+#        Example:     1 - exempt City Life residents; 0 - move them out like every other bot
+
+AiPlayerbot.CoaWorld.StartingArea.CityLifeExempt = 1
+
 #    AiPlayerbot.CoaWorld.StartingArea.Zones
 #    AiPlayerbot.CoaWorld.StartingArea.Villages
 #        Description: Ids added to the starting zones and to the newbie villages the rule knows, comma separated: a
