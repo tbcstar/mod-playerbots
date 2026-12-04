@@ -201,15 +201,28 @@ struct Member
 // A party line that asks who holds a role ("quelqu'un joue tank ?", "one of you is tank?", "qui heal ?", "on a un
 // soigneur ?", "who tanks?"): the user's rule of 29/11, the one with the right spec answers. normalized: the line as
 // CoaLiveRules::NormalizeWhisper makes it. A question or a "who/anyone" form only ("passe en tank stp" asks nobody).
-inline uint8_t AsksRole(std::string const& normalized, bool question)
+// The Spanish opening marks ("¿", "¡") as spaces: NormalizeWhisper keeps them stuck to the next word (3.4.2-b, a
+// test of 02/12: "¿quién cura?" not read as a question about the healer).
+inline std::string NoOpeningMarks(std::string s)
 {
+    for (char const* mark : {"\xc2\xbf", "\xc2\xa1"})
+        for (size_t at = s.find(mark); at != std::string::npos; at = s.find(mark, at))
+            s.replace(at, 2, " ");
+    return s;
+}
+
+inline uint8_t AsksRole(std::string const& normalizedLine, bool question)
+{
+    std::string const normalized = NoOpeningMarks(normalizedLine);
     static char const* const tank[] = {" tank ", " tanks ", " tanker ", " tanking ", " tankeur ", " tankes ",
-                                       " tankez "};
+                                       " tankez ", " tanque ", " tanquea "};
     static char const* const heal[] = {" heal ", " heals ", " healer ", " healers ", " healeur ", " heals ",
-                                       " soigneur ", " soigneurs ", " soigneuse ", " soin ", " soins ", " healing "};
+                                       " soigneur ", " soigneurs ", " soigneuse ", " soin ", " soins ", " healing ",
+                                       " sanador ", " sanadora ", " cura "};
     static char const* const ask[] = {" qui ", " who ", " quelqu un ", " quelqu ", " anyone ", " anybody ",
                                       " someone ", " somebody ", " one of you ", " any of you ", " on a ",
-                                      " y a ", " ya ", " il y a ", " vous avez ", " any ", " is there "};
+                                      " y a ", " ya ", " il y a ", " vous avez ", " any ", " is there ",
+                                      " quien ", " qui\xc3\xa9n ", " alguien ", " hay "};
     bool asks = question;
     for (char const* w : ask)
         asks = asks || normalized.find(w) != std::string::npos;
@@ -222,6 +235,145 @@ inline uint8_t AsksRole(std::string const& normalized, bool question)
         if (normalized.find(w) != std::string::npos)
             return ROLE_HEAL;
     return ROLE_NONE;
+}
+
+// A guild line that asks the player's own rank ("what is my rank here?", "je suis quel rang ici ?", "c'est quoi mon
+// rang", "cual es mi rango"): the code answers (3.4.2-b, a test of 02/12: the guild master was told "just a
+// plain member, like me" twice, the model mixing the bot's rank in). normalized: as for AsksRole.
+inline bool AsksRank(std::string const& normalizedLine, bool question)
+{
+    std::string const normalized = NoOpeningMarks(normalizedLine);
+    static char const* const mine[] = {" my rank ", " my guild rank ", " rank am i ", " mon rang ", " quel rang ",
+                                       " mi rango ", " que rango ", " qu\xc3\xa9 rango ", " what rank "};
+    bool own = false;
+    for (char const* w : mine)
+        own = own || normalized.find(w) != std::string::npos;
+    if (!own)
+        return false;
+    // "quel rang" / "what rank" ask the player's own only with "je", "suis", "i", "am", "me", "moi".
+    if (normalized.find(" my ") == std::string::npos && normalized.find(" mon ") == std::string::npos &&
+        normalized.find(" mi ") == std::string::npos)
+    {
+        static char const* const self[] = {" je ", " suis ", " i ", " am ", " me ", " moi ", " soy ", " tengo "};
+        bool me = false;
+        for (char const* w : self)
+            me = me || normalized.find(w) != std::string::npos;
+        if (!me)
+            return false;
+    }
+    return question || normalized.find(" what ") != std::string::npos || normalized.find(" quel ") != std::string::npos ||
+           normalized.find(" quoi ") != std::string::npos || normalized.find(" cual ") != std::string::npos ||
+           normalized.find(" cu\xc3\xa1l ") != std::string::npos;
+}
+
+// The answer to AsksRank: rank 0 the guild master, 1 an officer, else a member. lang: 0 English, 1 French, 2 Spanish.
+inline std::string RankAnswer(int rank, int lang)
+{
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    if (rank == 0)
+        return fr ? "tu es le chef de la guilde, bien s\xc3\xbbr" : es ? "eres el l\xc3\xad" "der de la hermandad, claro"
+                                                                   : "you're the guild master, of course";
+    if (rank == 1)
+        return fr ? "tu es officier de la guilde" : es ? "eres oficial de la hermandad" : "you're an officer of the guild";
+    return fr ? "tu es membre de la guilde" : es ? "eres miembro de la hermandad" : "you're a member of the guild";
+}
+
+// "who is the guild master?", "c'est qui le chef ?", "¿quién es el líder?" (3.4.2-e, a test of 02/12:
+// "that's boss, right?"): the code answers with the guild's leader (LeaderAnswer). Padded normalized line.
+inline bool AsksLeader(std::string const& normalizedLine)
+{
+    std::string const n = NoOpeningMarks(normalizedLine);
+    static char const* const who[] = {" who ", " whos ", " qui ", " quien ", " qui\xc3\xa9n "};
+    static char const* const head[] = {" guild master ", " guildmaster ", " gm ", " guild leader ", " leader ",
+                                       " leads the guild ", " runs the guild ", " chef ", " maitre de guilde ",
+                                       " ma\xc3\xaetre de guilde ", " meneur ", " lider ", " l\xc3\xad" "der ",
+                                       " jefe "};
+    bool w = false, h = false;
+    for (char const* x : who)
+        w = w || n.find(x) != std::string::npos;
+    for (char const* x : head)
+        h = h || n.find(x) != std::string::npos;
+    return w && h;
+}
+
+// The answer to AsksLeader: `leader` the guild master's name; the asker or the bot that answers may be it.
+// lang: 0 English, 1 French, 2 Spanish.
+inline std::string LeaderAnswer(std::string const& leader, bool askerIs, bool selfIs, int lang)
+{
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    if (askerIs)
+        return fr ? "c'est toi, bien s\xc3\xbbr" : es ? "eres t\xc3\xba, claro" : "you are, of course";
+    if (selfIs)
+        return fr ? "c'est moi" : es ? "soy yo" : "that's me";
+    if (leader.empty())
+        return "";
+    return fr ? "c'est " + leader : es ? "es " + leader : "that's " + leader;
+}
+
+// A guild member the line names who is not online (3.4.2-e, the probe of 02/12: "and you Lettles, doing well?",
+// Lettles offline, and the bot called the player "Lettles"): one bot says so, the model aside.
+inline std::string AwayAnswer(std::string const& name, int lang)
+{
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    return fr ? name + " n'est pas connect\xc3\xa9 l\xc3\xa0" : es ? name + " no est\xc3\xa1 conectado ahora"
+                                                               : name + "'s not online right now";
+}
+
+// The answer to AsksRole, by the code (3.4.2, the Pilote's raid of 01/12: "qui tank ?" got "je vois pas ce que tu veux
+// dire" from the bank): the bot that answers says who holds the role in the whole group. self: the bot holds it;
+// others: the other members that hold it (the asker aside, 4 names at most); asker: the asker holds it.
+// lang: 0 English, 1 French, 2 Spanish (CoaMind's LANG_*). Nobody holding the role: a careful line, never a flat "no
+// tank" (3.4.2-b, a test of 02/12: a "no healer" in a raid of 26 was not believable), "in the raid" in one.
+inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, int lang,
+                              bool raid)
+{
+    if (role != ROLE_TANK && role != ROLE_HEAL)
+        return "";
+    bool const tank = role == ROLE_TANK;
+    bool const fr = lang == 1;
+    bool const es = lang == 2;
+    char const* const andWord = fr ? " et " : es ? " y " : " and ";
+    std::string names;
+    size_t const n = std::min<size_t>(others.size(), 4);
+    for (size_t i = 0; i < n; ++i)
+        names += (i == 0 ? "" : i + 1 == n && others.size() == n ? andWord : ", ") + others[i];
+    if (others.size() > n)
+        names += fr ? " et d'autres" : es ? " y m\xc3\xa1s" : " and more";
+    if (self && names.empty())
+        return tank ? (fr ? "c'est moi qui tank" : es ? "yo hago de tanque" : "I'm tanking")
+                    : (fr ? "c'est moi qui soigne" : es ? "yo curo" : "I'm healing");
+    if (self)
+        return fr ? "moi, avec " + names : es ? "yo, con " + names : "me, with " + names;
+    if (!names.empty())
+    {
+        bool const many = others.size() > 1;
+        if (fr)
+            return tank ? (many ? "les tanks : " : "le tank, c'est ") + names
+                        : (many ? "les soigneurs : " : "le soigneur, c'est ") + names;
+        if (es)
+            return tank ? (many ? "tanques: " : "el tanque es ") + names
+                        : (many ? "sanadores: " : "el sanador es ") + names;
+        return tank ? (many ? "tanks: " : "tank: ") + names : (many ? "healers: " : "healer: ") + names;
+    }
+    if (asker)
+        return tank ? (fr ? "c'est toi le tank !" : es ? "\xc2\xa1" "el tanque eres t\xc3\xba!" : "you're the tank!")
+                    : (fr ? "c'est toi qui soignes !" : es ? "\xc2\xa1t\xc3\xba eres quien cura!" : "you're the healer!");
+    if (fr)
+        return std::string("personne n'est en ") + (tank ? "tank" : "soin") + (raid ? " dans le raid" : "") +
+               " pour l'instant";
+    if (es)
+        return std::string("nadie va de ") + (tank ? "tanque" : "sanador") + (raid ? " en la banda" : "") +
+               " por ahora";
+    return std::string(raid ? "nobody in the raid is set as " : "nobody's set as ") + (tank ? "tank" : "healer") +
+           " right now";
+}
+
+inline std::string RoleAnswer(uint8_t role, bool self, std::vector<std::string> const& others, bool asker, bool fr)
+{
+    return RoleAnswer(role, self, others, asker, fr ? 1 : 0, false);
 }
 
 // A line to the bots of a role ("les tanks ça va ?", "the healers, all good?", "dps, on me", "hey heals"), the user's
@@ -319,7 +471,8 @@ inline std::vector<uint64_t> RoleAnswerers(std::vector<Member> const& members, u
 // as they are. `crowd`: a raid or battleground line in a group of CoaMindCrowd::CROWD_MIN or more (3.5, the probe of
 // 01/12: the same bot first 9 times in 9): a line to the group draws its first bot, the floor's holder or not.
 inline uint64_t PartyTarget(std::string const& lowered, std::string const& intent, std::vector<Member> const& members,
-                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE, bool crowd = false)
+                            uint64_t floorHolder, uint32_t draw, uint8_t askedRole = ROLE_NONE, bool crowd = false,
+                            bool holderNamed = false)
 {
     for (Member const& m : members)
         if (Names(lowered, m.lowerName))
@@ -329,16 +482,26 @@ inline uint64_t PartyTarget(std::string const& lowered, std::string const& inten
             if (m.eligible && m.role == askedRole)
                 return m.guid;
     bool const toGroup = ToGroup(lowered, intent);
-    if (!crowd || !toGroup)
+    // A line to the whole party: the bot holding the floor takes it one draw in two, else any free bot (3.4.2, the
+    // probe of 02/12: in a party of 5, the floor gave 9 lines of 9 to 2 bots, the other 2 never spoke).
+    // `holderNamed`: the player's last line named the holder (Pace::LastNamed): it goes on with it, raid included.
+    bool const floorTakes = !toGroup || holderNamed || (!crowd && (draw / 7) % 2 == 0);
+    if (floorTakes)
         for (Member const& m : members)
             if (m.eligible && m.guid == floorHolder)
                 return m.guid;
     if (!toGroup)
         return 0;
+    // The draw: never the floor's holder again when another bot is free (3.4.2-e, a test of 02/12: in a
+    // party of 5, the same bot answered 7 lines of 8).
     std::vector<uint64_t> eligible;
     for (Member const& m : members)
-        if (m.eligible)
+        if (m.eligible && m.guid != floorHolder)
             eligible.push_back(m.guid);
+    if (eligible.empty())
+        for (Member const& m : members)
+            if (m.eligible)
+                eligible.push_back(m.guid);
     return eligible.empty() ? 0 : eligible[draw % eligible.size()];
 }
 
@@ -378,6 +541,9 @@ private:
 // "Nobumos tu es quel race ?" just after Wadron's answer, none either): a line to the bot that took the last one (a
 // burst: CoaMind answers once, the last line), and a line that names its bot or asks its role (`directed`). bot 0:
 // the pace alone, as before.
+constexpr uint32_t PENDING_FLOOR_SECONDS = 20;
+constexpr uint32_t NAMED_FLOOR_SECONDS = 15;  // a bot named keeps the player's next line this long (raid too)
+
 class Pace
 {
 public:
@@ -391,8 +557,26 @@ public:
         if (it != last_.end() && nowMs < it->second.ms + uint64_t(seconds) * 1000 && !directed &&
             (!bot || bot != it->second.bot))
             return false;
-        last_[player] = {nowMs, bot};
+        last_[player] = {nowMs, bot, directed};
         return true;
+    }
+    // The bot the player's last paced line named (or asked by its role), less than `seconds` ago: in a raid, the
+    // player's next line goes on to it (3.4.2, the probe of 02/12: "salut Ruahuun", then "tu viens d'où ?" 3 s later
+    // went to another bot). 0: none.
+    uint64_t LastNamed(uint64_t player, uint64_t nowMs, uint32_t seconds) const
+    {
+        auto it = last_.find(player);
+        return it == last_.end() || !it->second.directed || nowMs >= it->second.ms + uint64_t(seconds) * 1000
+                   ? 0
+                   : it->second.bot;
+    }
+    // The bot the player's last paced line went to, less than `seconds` ago (0: none): it holds the floor while it has
+    // not answered yet (3.4.2, the test of 01/12: a line 3 s after "salut <bot>" went nowhere, 0 answers in 40 s:
+    // the floor came only with the answer). PENDING_FLOOR_SECONDS: about the model's longest answer.
+    uint64_t LastBot(uint64_t player, uint64_t nowMs, uint32_t seconds) const
+    {
+        auto it = last_.find(player);
+        return it == last_.end() || !seconds || nowMs >= it->second.ms + uint64_t(seconds) * 1000 ? 0 : it->second.bot;
     }
 
 private:
@@ -400,6 +584,7 @@ private:
     {
         uint64_t ms = 0;
         uint64_t bot = 0;
+        bool directed = false;
     };
     std::unordered_map<uint64_t, Last> last_;
 };

@@ -47,7 +47,7 @@
 #include <algorithm>
 
 // Shown to players at login: bump it with every CoA Bots release.
-static constexpr char const* COA_BOTS_VERSION = "3.4.1";
+static constexpr char const* COA_BOTS_VERSION = "3.4.2";
 
 // For ".playerbots version", which still answers when a host removed the login message.
 char const* CoaBotsVersion() { return COA_BOTS_VERSION; }
@@ -444,15 +444,16 @@ public:
         }
         std::vector<bool> const takers = CoaLiveMindRules::NativeTakers(msg, names);
         // A report command in a sentence ("dps meter ?" in a raid): never a command for a random bot, which would
-        // whisper its report back, one whisper per bot (CoaLiveMindRules::ReportTalk, 3.5). The player's own bots:
-        // as before.
+        // whisper its report back, one whisper per bot (CoaLiveMindRules::ReportTalk, 3.5). The player's own bots
+        // too (3.4.2-g, a test of 02/12: "who tanks?" in a raid, an alt whispered "playing with ..." each time); the
+        // command's own form ("who", "stats", BotQuery) still reaches them.
         static std::set<std::string> const commands = ChatTriggerContext().supports();
         std::string lowered = msg;
         std::transform(lowered.begin(), lowered.end(), lowered.begin(),
                        [](unsigned char c) { return char(std::tolower(c)); });
         bool const talk = !GET_PLAYERBOT_AI(player) && CoaLiveMindRules::ReportTalk(lowered, commands);
         for (size_t i = 0; i < bots.size(); ++i)
-            if (takers[i] && !(talk && sRandomPlayerbotMgr.IsRandomBot(bots[i]->GetBot())))
+            if (takers[i] && !talk)
                 bots[i]->HandleCommand(type, msg, player);
 
         return true;
@@ -556,6 +557,14 @@ public:
 
     void OnDestructPlayer(Player* player) override
     {
+        // A Player whose load from the database failed (a banned character, or one of another account:
+        // Player::LoadFromDB returns before Object::_Create) is deleted with no update fields, so GetGUID would read a
+        // null pointer. It never got a botAI nor a PlayerbotMgr either: nothing to free. Its name is still empty:
+        // LoadFromDB sets it right after Object::_Create, and every created Player has one. (Not its packed GUID:
+        // Object's constructor already packs a non-empty value into it.)
+        if (!player || player->GetName().empty())
+            return;
+
         PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
 
         if (botAI != nullptr)

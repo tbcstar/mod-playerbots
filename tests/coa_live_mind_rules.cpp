@@ -12,6 +12,38 @@ int main()
     // A playerbots command stays a command.
     std::set<std::string> const commands = {"follow", "stay", "attack", "q", "summon"};
     assert(IsCommand("follow", commands) && IsCommand("  stay here please", commands) && IsCommand("q 123", commands));
+    // 3.4.2: "qui tank ?" answered by the code (fictional names).
+    assert(RoleAnswer(ROLE_TANK, true, {}, false, true) == "c'est moi qui tank");
+    assert(RoleAnswer(ROLE_TANK, true, {"Kael"}, false, false) == "me, with Kael");
+    assert(RoleAnswer(ROLE_TANK, false, {"Kael", "Alex"}, false, true) == "les tanks : Kael et Alex");
+    assert(RoleAnswer(ROLE_HEAL, false, {"Mira"}, false, false) == "healer: Mira");
+    assert(RoleAnswer(ROLE_HEAL, false, {"A", "B", "C", "D", "E"}, false, false) == "healers: A, B, C, D and more");
+    assert(RoleAnswer(ROLE_TANK, false, {}, true, true) == "c'est toi le tank !");
+    // 3.4.2-b: nobody holding the role, a careful line, "in the raid" in one; Spanish too.
+    assert(RoleAnswer(ROLE_HEAL, false, {}, false, false) == "nobody's set as healer right now");
+    assert(RoleAnswer(ROLE_HEAL, false, {}, false, 1, true) == "personne n'est en soin dans le raid pour l'instant");
+    assert(RoleAnswer(ROLE_TANK, false, {}, false, 0, true) == "nobody in the raid is set as tank right now");
+    assert(RoleAnswer(ROLE_TANK, false, {}, false, 2, false) == "nadie va de tanque por ahora");
+    assert(RoleAnswer(ROLE_HEAL, false, {"Mira", "Alex"}, false, 2, true) == "sanadores: Mira y Alex");
+    assert(RoleAnswer(ROLE_TANK, true, {}, false, 2, true) == "yo hago de tanque");
+    assert(AsksRole(" quien es el tanque ", true) == ROLE_TANK && AsksRole(" hay sanador ", true) == ROLE_HEAL);
+    assert(AsksRole(" \xc2\xbfqui\xc3\xa9n cura ", true) == ROLE_HEAL);
+    assert(AsksRank(" \xc2\xbfqu\xc3\xa9 rango tengo aqu\xc3\xad ", true));
+    // 3.4.2-b: "what is my rank here?" answered by the code, the player's rank (the probe's master got "plain member").
+    assert(AsksRank(" what is my rank here ", true) && AsksRank(" je suis quel rang ici ", true));
+    assert(AsksRank(" c est quoi mon rang ", false) && AsksRank(" cual es mi rango ", true));
+    assert(!AsksRank(" quel rang a kael ", true) && !AsksRank(" nice rank up ", false) && !AsksRank(" hello ", true));
+    // 3.4.2-e B2/B1: who leads the guild, a member not online.
+    assert(AsksLeader(" who is the guild master ") && AsksLeader(" c est qui le chef ") &&
+           AsksLeader(" \xc2\xbfqui\xc3\xa9n es el l\xc3\xad" "der ") && AsksLeader(" whos the gm "));
+    assert(!AsksLeader(" who wants to tank ") && !AsksLeader(" le chef est cool ") && !AsksLeader(" what rank am i "));
+    assert(LeaderAnswer("Kael", false, false, 0) == "that's Kael" && LeaderAnswer("Kael", true, false, 1) ==
+           "c'est toi, bien s\xc3\xbbr" && LeaderAnswer("Kael", false, true, 2) == "soy yo" && LeaderAnswer("", false, false, 0).empty());
+    assert(AwayAnswer("Mira", 0) == "Mira's not online right now");
+    assert(RankAnswer(0, 0) == "you're the guild master, of course");
+    assert(RankAnswer(0, 1) == "tu es le chef de la guilde, bien s\xc3\xbbr");
+    assert(RankAnswer(1, 2) == "eres oficial de la hermandad" && RankAnswer(4, 0) == "you're a member of the guild");
+    assert(RoleAnswer(ROLE_DPS, true, {}, false, false).empty());
     assert(!IsCommand("how are you?", commands) && !IsCommand("", commands) && !IsCommand("following you!", commands));
 
     // A whisper to a bot of the player's own group: talk only when it can be no command.
@@ -173,10 +205,47 @@ int main()
             std::vector<Member> r = {{1, "aa bot", true, ROLE_NONE}, {2, "bb bot", true, ROLE_NONE},
                                      {3, "cc bot", true, ROLE_TANK}};
             assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, false) == 1);  // the floor
-            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 2);   // drawn
-            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 3);
+            // ...one draw in two: else any free bot (3.4.2, a party of 5 where 2 bots never spoke).
+            // 3.4.2-e: the draw leaves the holder out when another bot is free (bb, cc).
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 7, ROLE_NONE, false) == 3);   // 7 % 2: cc
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 8, ROLE_NONE, false) == 2);   // 8 % 2: bb
+            {
+                std::vector<Member> alone = {{1, "aa bot", true, ROLE_NONE}, {2, "bb bot", false, ROLE_NONE}};
+                assert(PartyTarget("ça va tout le monde ?", "howru", alone, 1, 7, ROLE_NONE, false) == 1);  // only one
+            }
+            assert(PartyTarget("on y va", "fallback", r, 1, 7, ROLE_NONE, false) == 1);  // not to the group: the floor
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 1, ROLE_NONE, true) == 3);   // drawn
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 1, 2, ROLE_NONE, true) == 2);
             assert(PartyTarget("on y va", "fallback", r, 1, 1, ROLE_NONE, true) == 1);  // not to the group
             assert(PartyTarget("bb ça va ?", "howru", r, 1, 0, ROLE_NONE, true) == 2);
+            // 13 (3.4.2, the probe of 02/12): "salut bb", then "tu viens d'où ?" in the raid goes on to bb, even a
+            // line to the group; never past a name or a role asked.
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 2, 0, ROLE_NONE, true, true) == 2);
+            assert(PartyTarget("ça va tout le monde ?", "howru", r, 2, 2, ROLE_NONE, true, true) == 2);
+            assert(PartyTarget("aa ça va ?", "howru", r, 2, 0, ROLE_NONE, true, true) == 1);
+            assert(PartyTarget("qui tank ?", "fallback", r, 2, 0, ROLE_TANK, true, true) == 3);
+            // 12 (regression of 02/12, "qui tank ?" / "qui heal ?" / "who tanks?" never answered): the line, the
+            // bot of the role, its answer, and the answer passes (MindTakes' ticket before MindSay).
+            {
+                std::vector<Member> rr = {{1, "aa bot", true, ROLE_DPS}, {2, "bb bot", true, ROLE_HEAL},
+                                          {3, "cc bot", true, ROLE_TANK}};
+                struct Case { char const* line; uint8_t role; uint64_t bot; bool fr; };
+                for (Case const& c : {Case{"qui tank ?", ROLE_TANK, 3, true}, Case{"qui heal ?", ROLE_HEAL, 2, true},
+                                      Case{"who tanks?", ROLE_TANK, 3, false}})
+                {
+                    uint8_t const asked = role(c.line);
+                    assert(asked == c.role);
+                    assert(PartyTarget(c.line, "fallback", rr, 1, 0, asked, true) == c.bot);
+                    assert(!RoleAnswer(asked, true, {}, false, c.fr).empty());
+                    // The ticket: an earlier line to the bot (ask 1), this one is line 2. Without MindTakes the
+                    // answer checks the old ticket and is dropped as outdated; with it, it passes.
+                    LineOrder o;
+                    o.last = 2, o.lastMs = 1000, o.ask = 1;
+                    assert(Outdated(o, o.ask, 2000));
+                    o.ask = o.last;
+                    assert(!Outdated(o, o.ask, 2000));
+                }
+            }
             // "qui tank ?" (the probe of 01/12, no answer in 20 s): the chain picks the tank, the floor elsewhere.
             // So the silence was after the pick: its refused answer's bank line went to the tank's own subgroup
             // (AnswerFromBank without the player's chat, fixed in 66e4b6cc).
@@ -368,6 +437,20 @@ int main()
         // The party pace's default (AiPlayerbot.CoaMind.PartyPaceSeconds = 3): a line to the group 3 s later is answered.
         Pace d;
         assert(d.Take(3, 1000, 3, 10, false) && !d.Take(3, 3999, 3, 11, false) && d.Take(3, 4000, 3, 11, false));
+        // 3.4.2: the bot of the last line holds the floor before its answer ("salut Kael", then a line 3 s later).
+        Pace e;
+        assert(e.LastBot(4, 1000, PENDING_FLOOR_SECONDS) == 0 && e.Take(4, 1000, 3, 10, true));
+        assert(e.LastBot(4, 4000, PENDING_FLOOR_SECONDS) == 10 && e.LastBot(4, 21000, PENDING_FLOOR_SECONDS) == 0);
+        assert(e.LastBot(4, 4000, 0) == 0 && e.Take(4, 4000, 3, e.LastBot(4, 4000, PENDING_FLOOR_SECONDS), false));
+        // 13: LastNamed, the bot the last line named, for NAMED_FLOOR_SECONDS; a line not naming it ends it.
+        Pace f;
+        assert(f.LastNamed(5, 1000, NAMED_FLOOR_SECONDS) == 0 && f.Take(5, 1000, 3, 10, true));
+        assert(f.LastNamed(5, 4000, NAMED_FLOOR_SECONDS) == 10 && f.LastNamed(5, 16000, NAMED_FLOOR_SECONDS) == 0);
+        assert(f.Take(5, 5000, 3, 10, false) && f.LastNamed(5, 6000, NAMED_FLOOR_SECONDS) == 0);
+        {
+            std::vector<Member> g = {{10, "kael bot", true, ROLE_DPS}, {11, "alex bot", true, ROLE_DPS}};
+            assert(PartyTarget("je vais a la forge", "fallback", g, e.LastBot(4, 5000, PENDING_FLOOR_SECONDS), 1) == 10);
+        }
     }
 
     // A playerbots order in party chat goes to the bots it names (29/11, final 8: "follow me <name>" made the three

@@ -39,8 +39,13 @@ constexpr uint64_t CALM_MS = 15000;     // after a burst: one bot per open line 
 constexpr uint64_t WAIT_FIRST_MS = 20000;  // the first answer never came (the model failed): no follower
 constexpr uint32_t FOLLOW_MIN_MS = 3000;
 constexpr uint32_t FOLLOW_MAX_MS = 8000;
+constexpr uint32_t FOLLOW_LATER_MAX_MS = 4000;  // after the second answer: 3 to 4 s (3.4.2)
+constexpr uint64_t LAST_ASK_MS = 12000;  // no follower asked later than this after the player's line (3.4.2: a third
+                                         // answer came 18 to 22 s after it, the talk had moved on)
+constexpr uint64_t SAY_LAST_MS = 17000;  // a follower's answer said later than this after the player's line: dropped
+                                         // (3.4.2, the probe of 02/12: one came 19.6 s after, behind the queue)
 constexpr size_t ECHO_MAX = 400;       // the answers said, as the followers' context
-constexpr size_t HEARD_MAX = 8;        // the bots' last answers to a player, to refuse a copy (3.4.2)
+constexpr size_t HEARD_MAX = 10;       // the bots' last answers to a player, to refuse a copy (3.4.2; 10: 3.4.2-b)
 constexpr uint64_t HEARD_MS = 120000;
 
 // The chat a player's group line was said in, from its message type (the core's ChatMsg values: RAID 3,
@@ -113,10 +118,12 @@ inline std::vector<uint64_t> Followers(std::vector<uint64_t> freeBots, uint64_t 
     return out;
 }
 
-// The pause before the next follower, after the answer before it is said: 3 to 8 s. `roll` in 0..999.
-inline uint32_t FollowDelayMs(uint32_t roll)
+// The pause before the next follower, after the answer before it is said: 3 to 8 s; after the second answer (`said`
+// 2 or more), 3 to 4 s. `roll` in 0..999.
+inline uint32_t FollowDelayMs(uint32_t roll, uint32_t said = 1)
 {
-    return FOLLOW_MIN_MS + (roll % 1000) * (FOLLOW_MAX_MS - FOLLOW_MIN_MS) / 999;
+    uint32_t const top = said >= 2 ? FOLLOW_LATER_MAX_MS : FOLLOW_MAX_MS;
+    return FOLLOW_MIN_MS + (roll % 1000) * (top - FOLLOW_MIN_MS) / 999;
 }
 
 // A follower without the model (off, cold or busy): the bank's short line only for a line everyone can echo, a hello,
@@ -159,12 +166,60 @@ inline bool Copy(std::string const& say, std::string const& before)
         return true;
     std::string const& shorter = a.size() < b.size() ? a : b;
     std::string const& longer = a.size() < b.size() ? b : a;
-    return std::count(shorter.begin(), shorter.end(), ' ') >= 3 &&
-           (" " + longer + " ").find(" " + shorter + " ") != std::string::npos;
+    if (std::count(shorter.begin(), shorter.end(), ' ') >= 3 &&
+        (" " + longer + " ").find(" " + shorter + " ") != std::string::npos)
+        return true;
+    // The same end (3.4.2, the raid of 01/12: "... explorons un peu la vallée, ça te dit ?" from two bots with their
+    // own start): 5 last words in common, or 4 that are half the shorter line. "ça te dit ?" alone is no copy.
+    size_t tail = 0, ia = a.size(), ib = b.size();
+    while (ia && ib)
+    {
+        size_t const sa = a.rfind(' ', ia - 1), sb = b.rfind(' ', ib - 1);
+        size_t const fa = sa == std::string::npos ? 0 : sa + 1, fb = sb == std::string::npos ? 0 : sb + 1;
+        if (a.compare(fa, ia - fa, b, fb, ib - fb) != 0)
+            break;
+        ++tail;
+        ia = sa == std::string::npos ? 0 : sa;
+        ib = sb == std::string::npos ? 0 : sb;
+    }
+    size_t const words = size_t(std::count(shorter.begin(), shorter.end(), ' ')) + 1;
+    return tail >= 5 || (tail >= 4 && tail * 2 >= words);
 }
 
 // Near the same in a burst (3.5, the probe of 01/12: "le paysage est beau aujourd'hui" then "le paysage est sympa
 // aujourd'hui"): 3 words or more each, and 60 % of their words in common (as CoaMind::Repeats for one bot's answers).
+// The first words that began 2 of `texts` or more ("yeah" 4 times in 6, the English probe of 02/12; "tout" for "tout
+// va bien"): the next line starts another way, in any language. A one-word line counts too.
+inline std::vector<std::string> RepeatedFirstWords(std::vector<std::string> const& texts)
+{
+    std::vector<std::string> seen, out;
+    for (std::string const& t : texts)
+    {
+        std::string const w = Words(t);
+        std::string const first = w.substr(0, w.find(' '));
+        if (first.empty())
+            continue;
+        if (std::find(seen.begin(), seen.end(), first) != seen.end())
+        {
+            if (std::find(out.begin(), out.end(), first) == out.end())
+                out.push_back(first);
+        }
+        else
+            seen.push_back(first);
+    }
+    return out;
+}
+
+// A line's first two words (Words), the start the next lines should not reuse; empty: a line of one word.
+inline std::string StartOf(std::string const& text)
+{
+    std::string const w = Words(text);
+    size_t const one = w.find(' ');
+    if (one == std::string::npos)
+        return "";
+    return w.substr(0, w.find(' ', one + 1));
+}
+
 inline bool Near(std::string const& say, std::string const& before)
 {
     auto set = [](std::string const& text) {
@@ -189,7 +244,37 @@ inline bool Near(std::string const& say, std::string const& before)
     for (std::string const& w : a)
         common += std::count(b.begin(), b.end(), w);
     size_t const all = a.size() + b.size() - common;
-    return common * 10 >= all * 6;
+    // Or 70 % of the shorter one's words, 5 words or more (3.4.2, the probe of 02/12: "ouais ça roule, et toi ?
+    // toujours à vouloir tout faire, toi ?" then "tout va bien, et toi ? toujours à vouloir tout faire, hein ?").
+    size_t const fewer = std::min(a.size(), b.size());
+    return common * 10 >= all * 6 || (fewer >= 5 && common * 10 >= fewer * 7);
+}
+
+// A start that is only a greeting ("hey there", "hi all", "salut tout"): shared by many lines that say different
+// things after it (3.4.2-g, a test of 02/12: "hey there, heading somewhere?" refused after "hey there, what's up?").
+inline bool GreetingStart(std::string const& start)
+{
+    static char const* const greets[] = {"hi",    "hey",  "hello",   "heya",    "hiya",  "yo",    "howdy",
+                                         "sup",   "salut", "coucou", "bonjour", "bonsoir", "hola", "buenas"};
+    std::string const first = start.substr(0, start.find(' '));
+    for (char const* g : greets)
+        if (first == g)
+            return true;
+    return false;
+}
+
+// An answer that repeats one of the bots' recent answers to the player (3.4.2-b, a test of 02/12): a copy,
+// near the same, or the same first two words ("doing alright, just ..."), unless they are only a greeting
+// (GreetingStart, 3.4.2-g).
+inline bool RepeatsHeard(std::string const& say, std::vector<std::string> const& heard)
+{
+    std::string start = StartOf(say);
+    if (GreetingStart(start))
+        start.clear();
+    for (std::string const& h : heard)
+        if (Copy(say, h) || Near(say, h) || (!start.empty() && StartOf(h) == start))
+            return true;
+    return false;
 }
 
 // A follower's answer that talks to a bot of the burst ("salut Feri", 3.5, the probe of 01/12) instead of the
@@ -208,7 +293,8 @@ inline bool TalksToBot(std::string const& say, std::vector<std::string> const& n
 }
 
 // One burst per player: its line, the bots still to answer, the answers said. The first bot's answer opens the way
-// (Said); each follower then speaks FollowDelayMs after the one before. CALM_MS after the burst began: calm.
+// (Said); each follower then speaks FollowDelayMs after the one before, none asked LAST_ASK_MS after the line. CALM_MS
+// after the burst began: calm.
 struct Burst
 {
     uint64_t firstBot = 0;
@@ -222,6 +308,7 @@ struct Burst
     uint64_t startMs = 0;
     uint64_t nextMs = 0;              // 0: the first bot has not spoken yet
     uint32_t said = 0;                // answers said (the first one included)
+    bool bankOnly = false;            // this follower answers with the bank's short line (asked too late for the model)
 };
 
 class Crowd
@@ -280,7 +367,7 @@ public:
             if (b.echo.size() > ECHO_MAX)
                 b.echo = b.echo.substr(b.echo.size() - ECHO_MAX);
         }
-        b.nextMs = saidAtMs + FollowDelayMs(roll);
+        b.nextMs = saidAtMs + FollowDelayMs(roll, b.said);
         if (b.followers.empty() || b.said >= REPLIES_HARD_MAX)
             bursts_.erase(it);
         return true;
@@ -302,7 +389,12 @@ public:
         }
         if (nowMs < b.nextMs)
             return 0;
-        if (b.followers.empty() || b.said >= REPLIES_HARD_MAX)
+        // Too late for the model (one worker: a third answer would come 18 s or more after the line): a line everyone
+        // can echo still gets its third answer, the bank's short line, until SAY_LAST_MS (3.4.2, the probe of 02/12:
+        // RaidRepliesMax 3 and never a third answer).
+        bool const late = nowMs >= b.startMs + LAST_ASK_MS;
+        bool const bankThird = late && b.said >= 2 && BankFollows(b.intent) && nowMs < b.startMs + SAY_LAST_MS;
+        if (b.followers.empty() || b.said >= REPLIES_HARD_MAX || (late && !bankThird))
         {
             bursts_.erase(it);
             return 0;
@@ -310,6 +402,7 @@ public:
         uint64_t const bot = b.followers.front();
         b.followers.erase(b.followers.begin());
         b.nextMs = nowMs + WAIT_FIRST_MS;  // until it speaks (Said); never: the burst ends
+        b.bankOnly = bankThird;
         lastAsked_[player] = bot;
         if (out)
             *out = b;
@@ -325,7 +418,7 @@ public:
         if (it->second.followers.empty())
             bursts_.erase(it);
         else
-            it->second.nextMs = nowMs + FollowDelayMs(roll);
+            it->second.nextMs = nowMs + FollowDelayMs(roll, it->second.said);
     }
 
     // The answers said before this follower's turn (its context), empty when `bot` is not the follower asked now.
@@ -344,6 +437,13 @@ public:
         return last != lastAsked_.end() && last->second == bot && bursts_.count(player);
     }
 
+    // The follower may still say its answer: asked, and the player's line less than SAY_LAST_MS old.
+    bool FollowerInTime(uint64_t player, uint64_t bot, uint64_t nowMs) const
+    {
+        auto it = bursts_.find(player);
+        return IsFollower(player, bot) && it != bursts_.end() && nowMs <= it->second.startMs + SAY_LAST_MS;
+    }
+
     // A bot's answer to the player, said: kept HEARD_MS, the last HEARD_MAX, to refuse another bot's copy of it.
     void Heard(uint64_t player, uint64_t bot, std::string const& text, uint64_t nowMs)
     {
@@ -360,7 +460,16 @@ public:
     bool Copies(uint64_t player, uint64_t bot, std::string const& say, uint64_t nowMs) const
     {
         if (!IsFollower(player, bot))
+        {
+            // The first bot: never word for word, or near, another bot's recent answer (3.4.2-e, a test
+            // of 02/12: "ça roule, et toi ?" by two bots of a raid); the same start alone stays a follower's rule.
+            auto it = heard_.find(player);
+            if (it != heard_.end())
+                for (Heard_ const& h : it->second)
+                    if (h.bot != bot && nowMs < h.atMs + HEARD_MS && (Copy(say, h.text) || Near(say, h.text)))
+                        return true;
             return false;
+        }
         // Near the same as an answer of this burst, or to a bot of it rather than the player (3.5).
         if (auto b = bursts_.find(player); b != bursts_.end())
         {
@@ -373,10 +482,59 @@ public:
         auto it = heard_.find(player);
         if (it == heard_.end())
             return false;
+        // Another bot's recent answer, the bank's too (3.4.2-b, the probe of 02/12: "doing alright, just ..." twice in
+        // a burst, "salut, quoi de neuf ?" twice a minute apart): the same words, near the same, or the same start.
+        std::vector<std::string> others;
         for (Heard_ const& h : it->second)
-            if (h.bot != bot && nowMs < h.atMs + HEARD_MS && Copy(say, h.text))
-                return true;
-        return false;
+            if (h.bot != bot && nowMs < h.atMs + HEARD_MS)
+                others.push_back(h.text);
+        return RepeatsHeard(say, others);
+    }
+
+    // The bots' last answers to the player within HEARD_MS, the model's and the bank's (3.4.2-b: a bank line drawn
+    // again when it repeats one of them, RepeatsHeard).
+    std::vector<std::string> HeardTexts(uint64_t player, uint64_t nowMs) const
+    {
+        std::vector<std::string> out;
+        if (auto it = heard_.find(player); it != heard_.end())
+            for (Heard_ const& h : it->second)
+                if (nowMs < h.atMs + HEARD_MS)
+                    out.push_back(h.text);
+        return out;
+    }
+
+    // The latest time a follower of the player's burst may still be heard (its line + SAY_LAST_MS), 0 without one
+    // (3.4.2-b, the probe of 02/12: a third answer typed on until 20 s after the line).
+    uint64_t SayBy(uint64_t player, uint64_t bot) const
+    {
+        auto it = bursts_.find(player);
+        return it != bursts_.end() && IsFollower(player, bot) ? it->second.startMs + SAY_LAST_MS : 0;
+    }
+
+    // The first two words of the bots' last answers to the player (HEARD_MS), other bots than `bot`, each once: the
+    // starts the next answer avoids (3.4.2, the probe of 02/12: "tout va bien" 5 times, "salut tester" 4 times).
+    std::vector<std::string> Starts(uint64_t player, uint64_t bot, uint64_t nowMs) const
+    {
+        std::vector<std::string> out;
+        auto it = heard_.find(player);
+        if (it == heard_.end())
+            return out;
+        std::vector<std::string> recent;
+        for (Heard_ const& h : it->second)
+        {
+            if (nowMs >= h.atMs + HEARD_MS)
+                continue;
+            recent.push_back(h.text);  // the bot's own lines too, for the repeated first words
+            if (h.bot == bot)
+                continue;
+            std::string const start = StartOf(h.text);
+            if (!start.empty() && std::find(out.begin(), out.end(), start) == out.end())
+                out.push_back(start);
+        }
+        for (std::string const& w : RepeatedFirstWords(recent))
+            if (std::find(out.begin(), out.end(), w) == out.end())
+                out.push_back(w);
+        return out;
     }
 
     // A follower whose answer was refused (a copy, a filter, the model failed) says nothing, unless the line is one
