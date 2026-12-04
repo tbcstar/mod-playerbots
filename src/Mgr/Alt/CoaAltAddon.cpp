@@ -5,6 +5,7 @@
  */
 
 #include "CoaAltAddon.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaBotMute.h"
 #include "CoaQuestTab.h"
 #include "CoaAltBags.h"
@@ -365,9 +366,13 @@ bool OnAddonWhisper(Player* from, Player* receiver, std::string const& msg)
     if (!from || !receiver || msg.compare(0, 5, "SQBA\t") != 0)
         return false;
 
-    // AiPlayerbot.PlayerControl = 0: the addon controls nobody: no tank/keyspells/alt command from a real client.
-    if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(from))
+    // Hard CoA rule: the SQBA/SQBW protocol never commands a bot from a client, whatever AiPlayerbot.PlayerControl
+    // says; only the module's own bot speech (a bot as `from`) passes this point.
+    if (!GET_PLAYERBOT_AI(from))
+    {
+        CoaBotAccountGuard::Refuse("SQBA addon command", from);
         return false;
+    }
 
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(receiver);
     if (!botAI || botAI->GetMaster() != from)

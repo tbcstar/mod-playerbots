@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotAI.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaWorldItemOrigin.h"
 #include "CoaBotRaces.h"
 #include "CoaKeySpells.h"
@@ -986,10 +987,13 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
     if (!bot)
         return;
 
-    // AiPlayerbot.PlayerControl = 0: a real player (or an addon on their behalf) never commands a bot; the bots
-    // only act on the module's AI. A command a bot gives another bot (the module's own speech) still goes through.
-    if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(&fromPlayer))
+    // Hard CoA rule: a real player (or an addon on their behalf) never commands a bot; the bots only act on the
+    // module's AI. A command a bot gives another bot (the module's own speech) still goes through.
+    if (!GET_PLAYERBOT_AI(&fromPlayer))
+    {
+        CoaBotAccountGuard::Refuse("player command to a bot", &fromPlayer);
         return;
+    }
 
     std::string filtered = text;
 
@@ -1353,7 +1357,7 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
 
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
-    if (!sPlayerbotAIConfig.playerControl && fromPlayer && !GET_PLAYERBOT_AI(fromPlayer))
+    if (!CoaBotAccountGuard::PlayerControlAllowed() && fromPlayer && !GET_PLAYERBOT_AI(fromPlayer))
         return;
 
     if (!GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, type != CHAT_MSG_WHISPER, fromPlayer))

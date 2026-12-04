@@ -5,6 +5,7 @@
  */
 
 #include "CoaLive.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaBotMute.h"
 #include "CoaFishingGear.h"
 #include "CoaQuickAsk.h"
@@ -4002,8 +4003,9 @@ std::unordered_map<uint64, OrderDone> ordersDone;
 // model says next. False: no order, or not the player's group.
 bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool question)
 {
-    // AiPlayerbot.PlayerControl = 0: nobody orders a bot through a sentence ("suis-moi" included).
-    if (!sPlayerbotAIConfig.playerControl)
+    // Hard CoA rule (2026-12-04): nobody orders a bot through a sentence ("suis-moi" included), whatever
+    // AiPlayerbot.PlayerControl says.
+    if (!CoaBotAccountGuard::PlayerControlAllowed())
         return false;
 
     using namespace CoaLiveMindRules;
@@ -4025,8 +4027,8 @@ bool DoOrder(Player* bot, Player* player, std::string const& normalized, bool qu
 
 bool MindAct(Player* bot, Player* player, std::string const& action, MindChannel ch)
 {
-    // AiPlayerbot.PlayerControl = 0: a model-returned action does not move, group or invite a bot either.
-    if (!sPlayerbotAIConfig.playerControl)
+    // Hard CoA rule (2026-12-04): a model-returned action does not move, group or invite a bot either.
+    if (!CoaBotAccountGuard::PlayerControlAllowed())
         return false;
 
     using namespace CoaLiveMindRules;

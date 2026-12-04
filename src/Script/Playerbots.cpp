@@ -5,6 +5,7 @@
  */
 
 #include "CoaBotMute.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaFormulas.h"
 #include "CoaStarterWeapon.h"
 #include "CoaMoveAudit.h"
@@ -209,6 +210,15 @@ public:
 
     void OnPlayerLogin(Player* player) override
     {
+        // Hard CoA rule (2026-12-04): a bot AI only ever runs on an account this module created. A bot session on any
+        // other account (a player character spawned as a bot) is refused here, before any AI is attached.
+        if (player->GetSession()->IsBot() && !CoaBotAccountGuard::CanBeManagedAsBot(player))
+        {
+            LOG_ERROR("playerbots", "CoA: bot session for {} (account {}) refused: not a bot account",
+                      player->GetName(), player->GetSession()->GetAccountId());
+            return;
+        }
+
         if (!player->GetSession()->IsBot())
         {
             PlayerbotsMgr::instance().AddPlayerbotData(player, false);
@@ -221,8 +231,8 @@ public:
             if (sPlayerbotAIConfig.enabled)
             {
                 ChatHandler(player->GetSession()).SendSysMessage(
-                    "|cff00ff00要更方便地控制机器人，请使用 SquidBots 插件：|r "
-                    "|cffcccccchttps://github.com/Zyth45/squidbots-addon|r");
+                    "|cffff0000机器人不接受玩家、插件、GM 控制台或 SOAP 的指令（运营设置，配置无法打开）。|r "
+                    "|cffcccccc无需安装任何机器人控制插件。|r");
                 // The source of this build (mod-playerbots and every CoA change) stays linked here.
                 ChatHandler(player->GetSession()).SendSysMessage(
                     std::string("|cff00ff00CoA 机器人|r |cff00ccffv") + COA_BOTS_VERSION +
@@ -362,7 +372,7 @@ public:
         {
             // AiPlayerbot.PlayerControl = 0: no addon traffic reaches a bot (the SquidBots Lite protocol is a command
             // channel, whoever owns the client). A bot's own addon traffic is the module's business and still goes on.
-            if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+            if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
                 return true;
 
             CoaAltAddon::OnAddonWhisper(player, receiver, msg);
@@ -401,7 +411,7 @@ public:
         // Only the SquidBots Lite "WHO?" gets an answer from the bots of the group (CoaBotIdentify).
         if (lang == LANG_ADDON)
         {
-            if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+            if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
                 return true;
 
             CoaBotIdentify::OnGroupAddonMessage(player, type, msg, group);
@@ -411,7 +421,7 @@ public:
         // "summon" from the leader of a raid built by ".playerbots coa raid" (SquidBots Lite Regroup): this hook runs
         // in the world thread (CMSG_MESSAGECHAT), so the server brings every bot of the raid itself, across maps, and
         // the bots do not get the command again (RC11c). Any other group or command: unchanged.
-        if (sPlayerbotAIConfig.playerControl && group && msg == "summon" && CoaIsBuiltRaid(group) &&
+        if (CoaBotAccountGuard::PlayerControlAllowed() && group && msg == "summon" && CoaIsBuiltRaid(group) &&
             group->IsLeader(player->GetGUID()) && !GET_PLAYERBOT_AI(player))
         {
             uint32 const sent = CoaRegroupRaid(player);
@@ -422,7 +432,7 @@ public:
         // An order naming bots of the group ("follow me <name>"): those only; any other line, every bot as before
         // (CoaLiveMindRules::NativeTakers, 29/11 final 8).
         // AiPlayerbot.PlayerControl = 0: a real player's group chat is not an order for anybody.
-        if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+        if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
             return true;
 
         std::vector<PlayerbotAI*> bots;
@@ -464,7 +474,7 @@ public:
         if (type != CHAT_MSG_GUILD || lang == LANG_ADDON)
             return true;
 
-        if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+        if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
             return true;
         // CoA World: an order to the guild ("need 20 [Silver Bar]") is not a command for the player's own bots (an item
         // link would have them whisper their inventory).
@@ -497,7 +507,7 @@ public:
         CoaLfgHeard(player, msg, channel);
 
         // AiPlayerbot.PlayerControl = 0: a channel line does not command random bots; CoaLfgHeard above still runs.
-        if (!sPlayerbotAIConfig.playerControl && !GET_PLAYERBOT_AI(player))
+        if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
             return true;
 
         PlayerbotMgr* const playerbotMgr = PlayerbotsMgr::instance().GetPlayerbotMgr(player);

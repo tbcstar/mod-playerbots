@@ -465,8 +465,9 @@ public:
     bool missionsHighRisk;
     uint32 missionsRiskMailEvery;
     uint32 missionsRiskMailMinutes;
-    // AiPlayerbot.PlayerControl: 1 = players, addons, GMs and the command server may command the bots again;
-    // 0 = the bots only act on the module's own AI (CoA operation default, settled 2026-12-03).
+    // AiPlayerbot.PlayerControl: read from the configuration for the log line only, then forced off. A client, an
+    // addon, a GM, the console or SOAP never commands a bot (hard CoA rule, 2026-12-04): the gates ask
+    // CoaBotAccountGuard::PlayerControlAllowed(), which answers false whatever this value says.
     bool playerControl = false;
     // Alts and the SquidBots Lite addon (CoaAltAddon).
     bool altChatToAddon;
@@ -550,6 +551,8 @@ public:
     uint32 randomBotArenaTeam5v5Count;
     bool deleteRandomBotArenaTeams;
 
+    // AiPlayerbot.SelfBotLevel: read for the log line only, then forced to 0. A player character is never run as a bot
+    // (hard CoA rule, 2026-12-04): CoaBotAccountGuard::SelfBotAllowed() answers false whatever this value says.
     uint32 selfBotLevel;
     int32 botTextLocale;  // -1: follow connected players' client locale, 0-8: force this locale
     bool downgradeMaxLevelBot;

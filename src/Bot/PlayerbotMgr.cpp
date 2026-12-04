@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotMgr.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaSpecialization.h"
 #include "CoaBotRaces.h"
 #include "CoaBotControlRules.h"
@@ -1044,9 +1045,10 @@ static uint8 GetOfflinePlayerGender(ObjectGuid guid)
 
 bool PlayerbotMgr::HandlePlayerbotMgrCommand(ChatHandler* handler, char const* args)
 {
-    if (!sPlayerbotAIConfig.playerControl)
+    // Hard CoA rule (2026-12-04): .playerbots never runs a bot command, whoever sends it.
+    if (!CoaBotAccountGuard::PlayerControlAllowed())
     {
-        handler->PSendSysMessage("|cffff0000运营设置：机器人不接受玩家或插件的指令。");
+        handler->PSendSysMessage("|cffff0000运营设置：机器人不接受玩家、插件、GM 控制台或 SOAP 的指令（硬约束，配置无法打开）。|r");
         return false;
     }
 
@@ -1261,8 +1263,8 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
             messages.push_back("Disable player botAI");
             delete GET_PLAYERBOT_AI(master);
         }
-        else if (sPlayerbotAIConfig.selfBotLevel == 0)
-            messages.push_back("Self-bot is disabled");
+        else if (!CoaBotAccountGuard::SelfBotAllowed())
+            messages.push_back("自控机器人已停用：只有机器人账号的角色才能由机器人 AI 运行（硬约束，配置无法打开）。");
         else if (sPlayerbotAIConfig.selfBotLevel == 1 && !master->CanBeGameMaster())
             messages.push_back("You do not have permission to enable player botAI");
         else
@@ -1855,6 +1857,11 @@ void PlayerbotMgr::OnPlayerLogin(Player* player)
     // set locale priority for bot texts
     PlayerbotTextMgr::instance().AddLocalePriority(usedLocale);
 
+    // Hard CoA rule (2026-12-04): a player's own characters are never turned into bots, neither by
+    // AiPlayerbot.SelfBotLevel ("self") nor by AiPlayerbot.BotAutologin ("add" of the account's characters).
+    if (!CoaBotAccountGuard::CanBeManagedAsBot(player))
+        return;
+
     if (sPlayerbotAIConfig.selfBotLevel > 2)
         HandlePlayerbotCommand("self", player);
 
@@ -1950,6 +1957,16 @@ void PlayerbotsMgr::AddPlayerbotData(Player* player, bool isBotAI)
     }
     else
     {
+        // Hard CoA rule (2026-12-04): a bot AI only ever runs on an account this module created
+        // (RandomBotAccountPrefix + digits, see CoaBotAccountGuard.h); a player character is never a bot, whatever
+        // AiPlayerbot.SelfBotLevel or a plugin asks for.
+        if (!CoaBotAccountGuard::CanBeManagedAsBot(player))
+        {
+            LOG_ERROR("playerbots", "CoA: refusing to run {} (account {}) as a bot: not a bot account",
+                      player->GetName(), player->GetSession() ? player->GetSession()->GetAccountId() : 0);
+            return;
+        }
+
         std::unordered_map<ObjectGuid, PlayerbotAIBase*>::iterator itr = _playerbotsAIMap.find(player->GetGUID());
         if (itr != _playerbotsAIMap.end())
         {

@@ -162,9 +162,10 @@ AiPlayerbot.RandomBotSaveInterval = 0
 
 # 玩家、插件、GM、控制台与命令服务器能否控制机器人：游戏内命令与 whisper/队伍/公会/频道命令、
 # SquidBots Lite 插件协议、自然语言指令（跟随/组队等）、远程命令服务器、GM 的 .playerbots/.rndbot 命令。
-# 0 = 都不能；机器人只按本模块的 AI 与配置自动运行（正常人口、自动 LFG/BG 排队、城市生活模块的居民
-#     调度都不受影响）。这是时光魔兽的运营默认值。
-# 1 = 恢复上游行为，玩家与插件可以下命令。
+# 本项的默认值 0 是运营要求；把它改成 1 也不会恢复控制：机器人控制闸门是硬约束（见
+# modules/mod-playerbots/src/Bot/CoaBotAccountGuard.h 的 PlayerControlAllowed()），启动时只会在日志里
+# 报一条 "AiPlayerbot.PlayerControl = 1 ignored"。机器人只按本模块的 AI 与配置自动运行（正常人口、
+# 自动 LFG/BG 排队、城市生活模块的居民调度都不受影响）。
 AiPlayerbot.PlayerControl = 0
 
 ####################################################################################################
@@ -225,9 +226,9 @@ AiPlayerbot.InviteChat = 0
 # 机器人接受组队邀请时会自动被召唤到玩家身边
 AiPlayerbot.SummonWhenGroup = 1
 
-# 玩家可被激活为机器人（selfbot）
-# Selfbot 权限等级（0 = 禁用，1 = 仅 GM，2 = 所有玩家，3 = 登录时激活）
-# 时光魔兽运营：0，玩家角色不会被插件或外部调用登记成机器人。
+# 玩家角色能否被激活为机器人（selfbot）
+# 硬约束（2026-12-04）：玩家角色永远不会被当作机器人运行，只有本模块自建的 rndbot 账号下的角色可以。
+# 因此本项恒为 0：填 1/2/3 也不会生效，启动时只会在日志里报一条 "AiPlayerbot.SelfBotLevel ignored"。
 AiPlayerbot.SelfBotLevel = 0
 
 # 机器人聊天文本的语言（ai_playerbot_texts）
@@ -5939,12 +5940,12 @@ PlayerbotsDatabase.SynchThreads     = 2
 Playerbots.Updates.EnableDatabases = 1
 
 # Command server port, 0 - disabled
-# AiPlayerbot.PlayerControl = 0 时命令服务器不启动（本配置项被忽略）。
+# 硬约束：命令服务器永远不启动（玩家/插件/控制台都不能指挥机器人），本配置项被忽略。
 AiPlayerbot.CommandServerPort = 8888
 
 # Command server bind address (IPv4 or IPv6), the server does not start if the address is invalid
 # The command server has no authentication: keep it on a loopback address (127.0.0.1 or ::1)
-# AiPlayerbot.PlayerControl = 0 时命令服务器不启动。
+# 硬约束：命令服务器永远不启动，仅保留此配置项以兼容旧配置。
 # Default: 127.0.0.1
 AiPlayerbot.CommandServerBind = 127.0.0.1
 

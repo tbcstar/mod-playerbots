@@ -915,7 +915,17 @@ bool PlayerbotAIConfig::Initialize()
     missionsRiskMailEvery = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailEvery", 20, false);
     missionsRiskMailMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailMinutes", 15, false);
     altChatToAddon = sConfigMgr->GetOption<bool>("AiPlayerbot.AltChatToAddon", true, false);
-    playerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.PlayerControl", false);
+    // Hard CoA rule (2026-12-04): a client never commands a bot. The configuration may keep the gates
+    // closed, it can no longer open them: CoaBotAccountGuard::PlayerControlAllowed() answers false whatever
+    // this value says, and playerControl is forced off so no path of the module can re-open itself.
+    {
+        bool const configuredPlayerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.PlayerControl", false, false);
+        playerControl = false;
+        if (configuredPlayerControl)
+            LOG_ERROR("playerbots",
+                      "AiPlayerbot.PlayerControl = 1 ignored: players, addons, the console and SOAP never command "
+                      "bots (hard CoA rule)");
+    }
     catchUpQuestChains = sConfigMgr->GetOption<bool>("AiPlayerbot.CatchUpQuestChains", true, false);
     altDisenchant = sConfigMgr->GetOption<bool>("AiPlayerbot.AltDisenchant", true, false);
     altLootCompanion = sConfigMgr->GetOption<bool>("AiPlayerbot.AltLootCompanion", true, false);
@@ -1043,7 +1053,12 @@ bool PlayerbotAIConfig::Initialize()
         randomBotMinLevel = randomBotMaxLevel;
     }
 
-    selfBotLevel = sConfigMgr->GetOption<int32>("AiPlayerbot.SelfBotLevel", 1);
+    // Hard CoA rule: a player account is never run as a bot, so the self-bot level stays 0 whatever the
+    // configuration says; AiPlayerbot.SelfBotLevel can no longer enable it.
+    if (sConfigMgr->GetOption<int32>("AiPlayerbot.SelfBotLevel", 1) != 0)
+        LOG_ERROR("playerbots",
+                  "AiPlayerbot.SelfBotLevel ignored: a player character is never run as a bot (hard CoA rule)");
+    selfBotLevel = 0;
     botTextLocale = sConfigMgr->GetOption<int32>("AiPlayerbot.BotTextLocale", -1);
 
     // Code sessions (CoA Live, World, Economy, Combat): each one loads its settings in its own file.

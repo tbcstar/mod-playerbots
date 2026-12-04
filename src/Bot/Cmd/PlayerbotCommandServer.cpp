@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotCommandServer.h"
+#include "CoaBotAccountGuard.h"
 #include "IoContext.h"
 #include "Log.h"
 #include "PlayerbotAIConfig.h"
@@ -280,11 +281,12 @@ void Run(boost::asio::ip::address const address, uint16 const port)
 
 void PlayerbotCommandServer::Start()
 {
-    // AiPlayerbot.PlayerControl = 0 (CoA operation default): no remote command channel at all, even on
-    // AiPlayerbot.CommandServerPort.
-    if (!sPlayerbotAIConfig.playerControl)
+    // Hard CoA rule (2026-12-04): the TCP command channel never starts. It is one more way a player could command a
+    // bot, so neither AiPlayerbot.PlayerControl nor AiPlayerbot.CommandServerPort can open it
+    // (CoaBotAccountGuard::PlayerControlAllowed() answers false whatever the configuration says).
+    if (!CoaBotAccountGuard::PlayerControlAllowed())
     {
-        LOG_INFO("playerbots", "Playerbots Command Server not started: AiPlayerbot.PlayerControl = 0");
+        LOG_INFO("playerbots", "Playerbots Command Server not started: player commands never reach bots (hard CoA rule)");
         return;
     }
 

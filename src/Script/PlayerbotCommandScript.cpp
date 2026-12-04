@@ -12,6 +12,7 @@
 #include "CoaMissionAction.h"
 #include "CoaMissionMgr.h"
 #include "Config.h"
+#include "CoaBotAccountGuard.h"
 #include "GroupMgr.h"
 #include "GuildTaskMgr.h"
 #include "PerfMonitor.h"
@@ -78,14 +79,14 @@ public:
         return true;
     }
 
-    // AiPlayerbot.PlayerControl = 0 (CoA operation default): none of this table's commands that control a bot runs,
-    // whoever sends it (player, addon, GM, console or SOAP). The read-only commands (version, pmon) stay.
+    // Hard CoA rule (2026-12-04): none of this table's commands that control a bot runs, whoever sends it (player,
+    // addon, GM session, console or SOAP). AiPlayerbot.PlayerControl can no longer open them. The read-only commands
+    // (version, pmon) do not call this.
     static bool RefusedByPlayerControl(ChatHandler* handler)
     {
-        if (sPlayerbotAIConfig.playerControl)
-            return false;
-
-        handler->SendSysMessage("运营设置：机器人不接受玩家、插件或控制台的指令。");
+        handler->SendSysMessage("运营设置：机器人不接受玩家、插件、GM 控制台或 SOAP 的指令（硬约束，配置无法打开）。");
+        CoaBotAccountGuard::Refuse(".playerbots bot control command",
+                                   handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr);
         return true;
     }
 

@@ -5,6 +5,7 @@
  */
 
 #include "CoaPopulationRules.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
 #include "Config.h"
@@ -3851,9 +3852,11 @@ void RandomPlayerbotMgr::SetPermanentValue(uint32 guid, std::string const& type,
 
 bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, char const* args)
 {
-    if (!sPlayerbotAIConfig.playerControl)
+    // Hard CoA rule (2026-12-04): the console rndbot commands never control a bot, whatever AiPlayerbot.PlayerControl
+    // says; the World's own automation calls the manager directly, not through this command.
+    if (!CoaBotAccountGuard::PlayerControlAllowed())
     {
-        LOG_INFO("playerbots", "rndbot console command refused: AiPlayerbot.PlayerControl = 0");
+        LOG_INFO("playerbots", "rndbot console command refused: never control bots (hard CoA rule)");
         return false;
     }
 
