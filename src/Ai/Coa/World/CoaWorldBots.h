@@ -158,6 +158,15 @@ void CoaWorldLevelingFilter(Player* bot, std::vector<WorldLocation>& locs);
 // walks into the Barrens' level 20 packs. Off (Leveling.AreaGuard 0), or a subzone without a level: false.
 bool CoaWorldAreaTooHigh(Player* bot, uint32 mapId, float x, float y, float z);
 
+// For RandomPlayerbotMgr::RandomTeleportForLevel (map threads): drops the spots in a newbie village or in a starter
+// zone the bot is too high for, so a level 60 is never sent to the Valley of Trials (CoaStartingAreas). Off, or a
+// spot that still fits: unchanged.
+void CoaStartingAreasFilter(Player* bot, std::vector<WorldLocation>& locs);
+// For CoaWorldRecovery::RecoveryManager::Check (world thread): the bot stands in a newbie village or a starter zone
+// above its level band, so it is sent back to a spot of its own level. True if it was moved.
+// With AiPlayerbot.CoaWorld.StartingArea.Enable off: an atomic bool, false.
+bool CoaStartingAreasCheck(Player* bot);
+
 // For RandomPlayerbotMgr::AddRandomBots: the accounts with a character in a real player's zone go first
 // (AiPlayerbot.CoaWorld.Density). Off: returns at once.
 void CoaWorldDensityOrderAccounts(std::vector<uint32>& accounts);

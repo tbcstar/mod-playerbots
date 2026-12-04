@@ -3101,6 +3101,7 @@ void RandomPlayerbotMgr::TeleportForLevel(Player* bot)
     }
     std::vector<WorldLocation> locs = sTravelMgr.GetTeleportLocations(bot);
     CoaWorldLevelingFilter(bot, locs);  // CoA World: the zones of its side's levelling route
+    CoaStartingAreasFilter(bot, locs);  // CoA World: never a newbie village above its level band
 
     if (sPlayerbotAIConfig.randomBotConcentrateInPlayerZone && !locs.empty())
     {
@@ -3206,6 +3207,7 @@ void RandomPlayerbotMgr::RandomTeleportGrindForLevel(Player* bot)
 
     std::vector<WorldLocation> locs = sTravelMgr.GetTeleportLocations(bot);
     CoaWorldLevelingFilter(bot, locs);  // CoA World: the zones of its side's levelling route
+    CoaStartingAreasFilter(bot, locs);  // CoA World: never a newbie village above its level band
     LOG_DEBUG("playerbots", "Random teleporting bot {} for level {} ({} locations available)", bot->GetName().c_str(),
               bot->GetLevel(), locs.size());
 
