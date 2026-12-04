@@ -2943,7 +2943,7 @@ void RandomPlayerbotMgr::RandomTeleport(Player* bot, std::vector<WorldLocation>&
         }
 
         // Prevent blink to be detected by visible real players
-        if (botAI->HasPlayerNearby(150.0f))
+        if (PlayerbotAI* const seenAI = GET_PLAYERBOT_AI(bot); seenAI && seenAI->HasPlayerNearby(150.0f))
         {
             // --- CoA World (CoA Monde session) ---
             // Seen by a real player, a move to a new home goes by a visible hearthstone instead (CoaWorldTravel).

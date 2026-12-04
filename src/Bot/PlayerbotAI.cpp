@@ -396,6 +396,12 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         bot->GetSession()->isLogingOut() || bot->IsDuringRemoveFromWorld())
         return;
 
+    // --- CoA World (CoA Monde session) ---
+    // A bot above the level band of the starting area it stands in leaves at once, before anything else it may do there
+    // (CoaStartingAreas; a few seconds of quiet per bot).
+    CoaStartingAreasTick(bot, this);
+    // --- end CoA World ---
+
     if (coaTeamTimer > elapsed)
         coaTeamTimer -= elapsed;
     else
@@ -5674,9 +5680,15 @@ GuilderType PlayerbotAI::GetGuilderType()
 
 bool PlayerbotAI::HasPlayerNearby(WorldPosition* pos, float range)
 {
+    if (!bot || !pos)
+        return false;
+
     float sqRange = range * range;
     for (auto& player : sRandomPlayerbotMgr.GetPlayers())
     {
+        if (!player || !player->IsInWorld())
+            continue;
+
         if (!player->IsGameMaster() || player->isGMVisible())
         {
             if (player->GetMapId() != bot->GetMapId())
@@ -5699,6 +5711,10 @@ bool PlayerbotAI::HasPlayerNearby(WorldPosition* pos, float range)
 
 bool PlayerbotAI::HasPlayerNearby(float range)
 {
+    // A bot in the middle of a level reset or a login has no usable position yet: no "seen by a player" check.
+    if (!bot || !bot->IsInWorld() || !bot->GetMap())
+        return false;
+
     WorldPosition botPos(bot);
     return HasPlayerNearby(&botPos, range);
 };

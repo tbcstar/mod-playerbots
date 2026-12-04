@@ -31,6 +31,8 @@
 
 class Player;
 
+class PlayerbotAI;
+
 namespace CoaWorld
 {
     enum BotOwner : uint32
@@ -166,6 +168,9 @@ void CoaStartingAreasFilter(Player* bot, std::vector<WorldLocation>& locs);
 // above its level band, so it is sent back to a spot of its own level. True if it was moved.
 // With AiPlayerbot.CoaWorld.StartingArea.Enable off: an atomic bool, false.
 bool CoaStartingAreasCheck(Player* bot);
+// For PlayerbotAI::UpdateAI (map thread), with the AI the caller already holds: the same check, a bot that was just
+// looked at waiting a few seconds first. True if it was moved.
+bool CoaStartingAreasTick(Player* bot, PlayerbotAI* botAI);
 
 // For RandomPlayerbotMgr::AddRandomBots: the accounts with a character in a real player's zone go first
 // (AiPlayerbot.CoaWorld.Density). Off: returns at once.

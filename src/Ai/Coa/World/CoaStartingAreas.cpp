@@ -16,6 +16,7 @@
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
 #include "StringFormat.h"
+#include "Timer.h"
 
 #include <algorithm>
 #include <atomic>
@@ -47,6 +48,9 @@ namespace
     // The bot last moved out of a starting area, so a realm that keeps the bot at a spot does not teleport it every
     // scan.
     std::mutex movedLock;
+constexpr std::uint32_t TICK_MS = 5000;
+std::mutex tickLock;
+std::unordered_map<std::uint32_t, std::uint32_t> tickAt;
     std::unordered_map<std::uint32_t, time_t> moved;
 
     CoaStartingAreas::Settings CurrentSettings()
@@ -149,7 +153,11 @@ void CoaStartingAreasFilter(Player* bot, std::vector<WorldLocation>& locs)
     locs = std::move(kept);
 }
 
-bool CoaStartingAreasCheck(Player* bot)
+namespace
+{
+// A bot whose AI the caller already holds: the recovery scan and the bot's own update both pass theirs, so
+// that the check never has to guess whether the AI is there.
+bool CheckAndEvict(Player* bot, PlayerbotAI* botAI)
 {
     if (!bot || !enabled.load(std::memory_order_relaxed) || bot->IsBeingTeleported() || bot->InBattleground() ||
         bot->InArena() || (bot->GetMap() && bot->GetMap()->Instanceable()))
@@ -158,8 +166,6 @@ bool CoaStartingAreasCheck(Player* bot)
     std::uint32_t const guid = bot->GetGUID().GetCounter();
     if (RandomBotLevelMgr::IsHeld(bot->GetGUID()) || !sRandomPlayerbotMgr.IsRandomBot(bot))
         return false;
-
-    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
 
     CoaStartingAreas::Settings const settings = CurrentSettings();
     CoaStartingAreas::Verdict const verdict = [&]
@@ -192,6 +198,29 @@ bool CoaStartingAreasCheck(Player* bot)
                        Acore::StringFormat("level {} out of a starting area (zone {}, area {})", bot->GetLevel(),
                                            bot->GetZoneId(), bot->GetAreaId()));
     return true;
+}
+}  // namespace
+
+bool CoaStartingAreasCheck(Player* bot) { return CheckAndEvict(bot, bot ? GET_PLAYERBOT_AI(bot) : nullptr); }
+
+bool CoaStartingAreasTick(Player* bot, PlayerbotAI* botAI)
+{
+    if (!bot || !botAI || !enabled.load(std::memory_order_relaxed))
+        return false;
+
+    std::uint32_t const guid = bot->GetGUID().GetCounter();
+    std::uint32_t const now = getMSTime();
+    {
+        std::lock_guard<std::mutex> lock(tickLock);
+        auto it = tickAt.find(guid);
+        if (it != tickAt.end() && now - it->second < TICK_MS)
+            return false;
+        tickAt[guid] = now;
+        if (tickAt.size() > 2048)
+            for (auto itr = tickAt.begin(); itr != tickAt.end();)
+                itr = now - itr->second > 10 * TICK_MS ? tickAt.erase(itr) : std::next(itr);
+    }
+    return CheckAndEvict(bot, botAI);
 }
 
 class CoaWorldStartingAreasWorldScript : public WorldScript
