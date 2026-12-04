@@ -38,14 +38,18 @@ namespace CoaBotAccountGuard
         return configured;
     }
 
-    // True only for the accounts RandomPlayerbotFactory creates: prefix, then digits.
+    // True only for the accounts RandomPlayerbotFactory creates: prefix, then digits. The prefix compare ignores
+    // case: a realm whose accounts were created before this rule names them RNDBOT0, RNDBOT1, ... while the prefix
+    // is configured in lower case, and a bot whose account is not recognised loses its AI and stands still.
     inline bool IsBotAccountName(std::string const& accountName)
     {
         std::string const prefix = Prefix();
         if (accountName.size() <= prefix.size())
             return false;
-        if (accountName.compare(0, prefix.size(), prefix) != 0)
-            return false;
+        for (std::size_t i = 0; i < prefix.size(); ++i)
+            if (std::tolower(static_cast<unsigned char>(accountName[i])) !=
+                std::tolower(static_cast<unsigned char>(prefix[i])))
+                return false;
 
         for (std::size_t i = prefix.size(); i < accountName.size(); ++i)
             if (!std::isdigit(static_cast<unsigned char>(accountName[i])))
