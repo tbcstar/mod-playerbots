@@ -311,6 +311,12 @@ namespace
                 return;
             }
 
+            // A bot above the level band of the newbie village it stands in (promoted there in place by the level
+            // brackets): sent back to a spot of its level, at once and not after the OutOfRange delay, which needs a
+            // zone of the level table the CoA villages are not.
+            if (CoaStartingAreasCheck(bot))
+                return;
+
             if (OutOfRange(bot, botAI, track, now))
                 return;
 

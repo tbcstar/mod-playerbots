@@ -3419,6 +3419,67 @@ AiPlayerbot.CoaWorld.Leveling.AreaGuardLevels = 3
 
 AiPlayerbot.CoaWorld.Leveling.SameContinentPct = 70
 
+#    AiPlayerbot.CoaWorld.StartingArea
+#    AiPlayerbot.CoaWorld.StartingArea.Enable
+#        Description: Newbie villages, and the starting zones they stand in, keep their low levels: a level 1 character
+#                     meets no level 60 in the Valley of Trials. A bot above the band of the village it stands in
+#                     (VillageMaxLevel) or far above the band of its starting zone (the zone's own levels plus
+#                     ZoneMargin) is sent back to a spot of its level the next time the world looks at it (every
+#                     fifteen seconds), and no bot is teleported into one of those villages or zones above those
+#                     levels. A bot just passing through a starting zone on its way to a capital is inside the margin,
+#                     and a bot the level brackets promote in place is moved out at the next look. Alt bots (a
+#                     player's own) are left alone; so are event bots and duelists.
+#        Default:     1 - on
+
+AiPlayerbot.CoaWorld.StartingArea.Enable = 1
+
+#    AiPlayerbot.CoaWorld.StartingArea.VillageMaxLevel
+#        Description: The highest level a bot may have in a newbie village (1-60): the level band of a starting zone.
+#        Default:     10
+
+AiPlayerbot.CoaWorld.StartingArea.VillageMaxLevel = 10
+
+#    AiPlayerbot.CoaWorld.StartingArea.ZoneRule
+#        Description: The zone-wide part of the rule as well, not only the villages: a level 60 in the rest of Durotar,
+#                     Elwynn Forest and the other starting zones (see ZoneMargin). Off keeps the towns of a starting
+#                     zone that were filled by hand or by a life module (Goldshire, Razor Hill, Brill) as they are,
+#                     and the villages are still capped by VillageMaxLevel.
+#        Default:     1 - on
+
+AiPlayerbot.CoaWorld.StartingArea.ZoneRule = 1
+
+#    AiPlayerbot.CoaWorld.StartingArea.ZoneMargin
+#        Description: How far above the top level of a starting zone a bot may stand in that zone before it is sent out
+#                     (0-40): the margin that lets a bot walk to a capital through the zone.
+#        Default:     8
+
+AiPlayerbot.CoaWorld.StartingArea.ZoneMargin = 8
+
+#    AiPlayerbot.CoaWorld.StartingArea.EvictSeconds
+#        Description: Seconds before the same bot is moved out of a starting area again (the scan runs every 15 s).
+#        Default:     15
+
+AiPlayerbot.CoaWorld.StartingArea.EvictSeconds = 15
+
+#    AiPlayerbot.CoaWorld.StartingArea.VillageRadius
+#        Description: Yards around the start position of a starting zone counted as its village (the parts of a village
+#                     CoA does not report as a zone of its own).
+#        Default:     400
+
+AiPlayerbot.CoaWorld.StartingArea.VillageRadius = 400
+
+#    AiPlayerbot.CoaWorld.StartingArea.Zones
+#    AiPlayerbot.CoaWorld.StartingArea.Villages
+#        Description: Ids added to the starting zones and to the newbie villages the rule knows, comma separated: a
+#                     realm that starts characters elsewhere, or a client whose AreaTable names a village with an id
+#                     not listed here. The built-in zones are Dun Morogh (1), Elwynn (12), Durotar (14), Tirisfal
+#                     Glades (85), Teldrassil (141), Mulgore (215), Eversong Woods (3430) and Azuremyst Isle (3524);
+#                     the built-in villages 10138, 10139, 10140, 10143, 10144, 10146 and 10197.
+#        Default:     empty - the built-in lists only
+
+AiPlayerbot.CoaWorld.StartingArea.Zones =
+AiPlayerbot.CoaWorld.StartingArea.Villages =
+
 #    AiPlayerbot.CoaWorld.DpsTargetCache
 #        描述：性能相关。机器人的“dps 目标”（伤害输出者选取的敌人）会在一次 AI 处理中
 #              （100 毫秒）保留，而不是每次调用都重新搜索；已死亡或离开的目标会

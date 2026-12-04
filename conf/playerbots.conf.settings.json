@@ -1136,6 +1136,15 @@
    "coa": true
   },
   {
+   "key": "AiPlayerbot.CoaWorld.StartingArea.Enable",
+   "group": "world",
+   "title": "No high-level bots in the newbie villages",
+   "description": "A level 1 character meets no level 60 in the Valley of Trials: a bot above the band of the starting area it stands in is moved out, and no bot is sent there above it.",
+   "type": "int",
+   "default": 1,
+   "coa": true
+  },
+  {
    "key": "AiPlayerbot.CoaWorld.Density.Enable",
    "group": "world",
    "title": "Bots where the players are",

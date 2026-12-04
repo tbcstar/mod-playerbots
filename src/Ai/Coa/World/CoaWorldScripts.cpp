@@ -20,6 +20,7 @@ void AddSC_coa_world_density();
 void AddSC_coa_world_population();
 void AddSC_coa_world_events();
 void AddSC_coa_world_leveling();
+void AddSC_coa_world_starting_areas();
 void AddSC_coa_world_state();
 void AddSC_coa_world_addon();
 void AddSC_coa_world_bg_pace();
@@ -49,6 +50,7 @@ void AddCoaWorldScripts()
     AddSC_coa_world_population();
     AddSC_coa_world_events();
     AddSC_coa_world_leveling();
+    AddSC_coa_world_starting_areas();
     AddSC_coa_world_addon();
     AddSC_coa_world_bg_pace();
     AddSC_coa_world_bg_sim();
