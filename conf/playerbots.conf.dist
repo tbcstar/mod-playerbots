@@ -100,9 +100,9 @@ AiPlayerbot.RandomBotAutologin = 1
 # Randombot 数量。此处为 500：即发布包安装的数量，也是 16 GB 内存能
 # 舒适容纳的数量。5000 在 32 GB 机器上大约占用 9 GB 服务器内存。
 # 120：与下面的 200 配合留出浮动；登录已按 RandomBotsPerInterval 错峰，不必再压到 60。
-AiPlayerbot.MinRandomBots = 210
+AiPlayerbot.MinRandomBots = 300
 # 200：战场要同一等级档凑够 60 只机器人才能同时开 3 场 WSG；内存吃紧时先降这一行。
-AiPlayerbot.MaxRandomBots = 320
+AiPlayerbot.MaxRandomBots = 450
 
 # Randombot 账号
 # 设为 0 以根据 MaxRandomBots、EnablePeriodicOnlineOffline
