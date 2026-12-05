@@ -26,6 +26,17 @@
 // prefix followed by digits and nothing else. Player accounts never become bots, and no configuration
 // value may open the player control gates again: PlayerControlAllowed() and SelfBotAllowed() answer false
 // for every configuration, so a configuration can only ever make the server stricter, never looser.
+//
+// This is the only copy of the rule. mod-playerbots-immersion used to keep a second header of the same name
+// that compared the prefix case-sensitively: the bot accounts in the field are RNDBOT0, RNDBOT1, ... while
+// the prefix is configured as "rndbot", so every one of them was refused as "not a bot account" and the
+// Life systems reported no residents. It now includes this header and passes its own prefix to
+// IsBotAccountName(name, prefix). Do not add another copy: two headers of one name drift, and the boundary
+// is only as tight as the loosest one.
+//
+// The name test proves the account shape only, so a player account and every character on it stay outside:
+// the callers keep ::IsRealPlayer(), HasGameClientMaster() and the account-id range checks. Never relax
+// this to "any account" or to a bare prefix without digits.
 namespace CoaBotAccountGuard
 {
     // "AiPlayerbot.RandomBotAccountPrefix"; RandomPlayerbotFactory falls back to "rndbot" too.
@@ -38,13 +49,13 @@ namespace CoaBotAccountGuard
         return configured;
     }
 
-    // True only for the accounts RandomPlayerbotFactory creates: prefix, then digits. The prefix compare ignores
-    // case: a realm whose accounts were created before this rule names them RNDBOT0, RNDBOT1, ... while the prefix
-    // is configured in lower case, and a bot whose account is not recognised loses its AI and stands still.
-    inline bool IsBotAccountName(std::string const& accountName)
+    // True only for the accounts RandomPlayerbotFactory creates: the given prefix, then digits. The prefix compare
+    // ignores case, because the accounts in the field are spelled RNDBOT0, RNDBOT1, ... while the prefix is
+    // configured in lower case, and a bot whose account is not recognised loses its AI and stands still. An empty
+    // prefix matches nothing.
+    inline bool IsBotAccountName(std::string const& accountName, std::string const& prefix)
     {
-        std::string const prefix = Prefix();
-        if (accountName.size() <= prefix.size())
+        if (prefix.empty() || accountName.size() <= prefix.size())
             return false;
         for (std::size_t i = 0; i < prefix.size(); ++i)
             if (std::tolower(static_cast<unsigned char>(accountName[i])) !=
@@ -56,6 +67,11 @@ namespace CoaBotAccountGuard
                 return false;
 
         return true;
+    }
+
+    inline bool IsBotAccountName(std::string const& accountName)
+    {
+        return IsBotAccountName(accountName, Prefix());
     }
 
     inline std::string AccountNameOf(uint32 accountId)
