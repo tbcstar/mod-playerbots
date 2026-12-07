@@ -10,6 +10,7 @@
 #include "CoaStarterWeapon.h"
 #include "CoaMoveAudit.h"
 #include "CoaTrust.h"
+#include "CoaQuestTriggers.h"
 #include "CoaWorldGuilds.h"
 #include "CoaWorldAiBudget.h"
 #include <chrono>
@@ -48,7 +49,7 @@
 #include <algorithm>
 
 // Shown to players at login: bump it with every CoA Bots release.
-static constexpr char const* COA_BOTS_VERSION = "3.4.2";
+static constexpr char const* COA_BOTS_VERSION = "3.4.4";
 
 // For ".playerbots version", which still answers when a host removed the login message.
 char const* CoaBotsVersion() { return COA_BOTS_VERSION; }
@@ -605,6 +606,7 @@ class PlayerbotsWorldScript : public WorldScript
 public:
     PlayerbotsWorldScript() : WorldScript("PlayerbotsWorldScript", {
         WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED,
+        WORLDHOOK_ON_STARTUP,
         WORLDHOOK_ON_UPDATE,
         WORLDHOOK_ON_SHUTDOWN
     }) {}
@@ -641,12 +643,16 @@ public:
         if (sPlayerbotAIConfig.coaBossKnowledge)
             CoaBossKnowledge::Load();
         CoaTrust::Load();
+        CoaQuestTriggers::Load();  // AiPlayerbot.CoaLive.QuestAreaTriggers: the quest -> area trigger table
         CoaBotMute::Load();
         CoaStarterWeapon::Load();
         CoaMoveAudit::Load();  // the night bench of the odd moves (off by default)  // the self-found bots that got their starting weapon once  // the players who muted their bots (AiPlayerbot.CoaMute.Enable), table playerbots_coa_mute  // the trust of the players in their bots (AiPlayerbot.CoaTrust.Enable), table playerbots_coa_trust
 
         LOG_INFO("server.loading", "Playerbots World Thread Processor initialized");
     }
+
+    // The world is loaded (area triggers, maps): the places of the quests' area triggers, for the travel planner.
+    void OnStartup() override { CoaQuestTriggers::LoadPoints(); }
 
     void OnUpdate(uint32 diff) override
     {

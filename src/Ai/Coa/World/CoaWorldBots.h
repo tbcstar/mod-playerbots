@@ -30,6 +30,8 @@
 #include <vector>
 
 class Player;
+class Quest;
+struct QuestStatusData;
 
 class PlayerbotAI;
 
@@ -171,6 +173,19 @@ bool CoaStartingAreasCheck(Player* bot);
 // For PlayerbotAI::UpdateAI (map thread), with the AI the caller already holds: the same check, a bot that was just
 // looked at waiting a few seconds first. True if it was moved.
 bool CoaStartingAreasTick(Player* bot, PlayerbotAI* botAI);
+
+// For NewRpgBaseAction::GetQuestPOIPosAndObjectiveIdx (AiPlayerbot.CoaWorld.QuestTriggers): the places of the area
+// triggers that give an objective of this quest still to do, near the bot; their objective then goes there instead of
+// its POI. within: how near the centre the bot walks. objectiveIdx: the creature objective, or the exploration.
+struct CoaWorldTriggerPoi
+{
+    float x, y, z, within;
+    int32 objectiveIdx;
+};
+void CoaWorldQuestTriggerPois(Player* bot, Quest const* quest, QuestStatusData const& status,
+                              std::vector<CoaWorldTriggerPoi>& out);
+// The objective index of an exploration given by a trigger (done when the quest is explored).
+bool CoaWorldQuestExploreObjective(int32 objectiveIdx);
 
 // For RandomPlayerbotMgr::AddRandomBots: the accounts with a character in a real player's zone go first
 // (AiPlayerbot.CoaWorld.Density). Off: returns at once.
