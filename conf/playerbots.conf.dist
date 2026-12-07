@@ -207,7 +207,8 @@ AiPlayerbot.AllowTrustedAccountBots = 0
 AiPlayerbot.RandomBotGuildNearby = 0
 
 # 随机机器人创建的公会数量
-AiPlayerbot.RandomBotGuildCount = 20
+# 默认值：0（禁用）。启用 CoA 新人公会时保持 0，避免随机机器人被拉进独立的机器人公会。
+AiPlayerbot.RandomBotGuildCount = 0
 
 # 随机机器人公会的最大成员数（最小值硬编码为 10）
 AiPlayerbot.RandomBotGuildSizeMax = 15
@@ -3627,7 +3628,8 @@ AiPlayerbot.CoaWorld.Guilds.Addon = 1
 #        Description: Minutes between two bot charters of a side.
 #        Default:     60
 
-AiPlayerbot.CoaWorld.Guilds.Charters = 1
+# 本服机器人只进新人公会（CoA.StarterGuild），关闭机器人自建公会与签公会章程。
+AiPlayerbot.CoaWorld.Guilds.Charters = 0
 AiPlayerbot.CoaWorld.Guilds.UnguildedPercent = 30
 AiPlayerbot.CoaWorld.Guilds.CharterMinutes = 60
 
