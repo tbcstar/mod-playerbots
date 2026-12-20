@@ -5,6 +5,7 @@
  */
 
 #include "CoaPopulationRules.h"
+#include "CoaBotAccountGuard.h"
 #include "CoaBotUpkeep.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
