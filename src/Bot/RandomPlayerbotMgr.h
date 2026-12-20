@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_RANDOMPLAYERBOTMGR_H
 #define PLAYERBOTS_RANDOMPLAYERBOTMGR_H
 
+#include "CoaAccountTypes.h"
 #include "GameTime.h"
 #include "NewRpgInfo.h"
 #include "ObjectGuid.h"
@@ -15,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -236,6 +238,8 @@ public:
     // A random dungeon spans the whole range of its dungeons: true when a bot of this level is within a few
     // levels of the real players of its team waiting for that dungeon (or when none waits for it).
     bool IsNearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level);
+    // Empty when no real player of that team waits for that dungeon.
+    std::optional<bool> NearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level);
     // A queued real player of this team still lacks a tank or a healer: damage dealers hold back.
     std::array<std::atomic<bool>, 2> LfgNeedTankOrHeal{};
     // 3.2.1: the same, role by role (CoaLfgRolePriority: a bot of the missing role queues first).
@@ -398,6 +402,7 @@ private:
     // Account lists
     std::vector<uint32> rndBotTypeAccounts;             // Accounts marked as RNDbot (type 1)
     std::vector<uint32> addClassTypeAccounts;           // Accounts marked as AddClass (type 2)
+    CoaAccountTypes _coaAccountTypes;                   // CoA 3.5.2: type of every bot account, read by the map threads
 
     //void ScaleBotActivity();      // Deprecated function
     static inline uint32 NowSeconds() { return static_cast<uint32>(GameTime::GetGameTime().count()); }

@@ -7,8 +7,10 @@
 #include "CoaLive.h"
 #include "CoaBotAccountGuard.h"
 #include "CoaBotMute.h"
+#include "CoaDungeonBags.h"
 #include "CoaFishingGear.h"
 #include "CoaQuickAsk.h"
+#include "CoaNecroMinions.h"
 #include "CoaPetRevive.h"
 #include "CoaQuestTriggers.h"
 
@@ -2491,6 +2493,7 @@ struct GuildEvent
     uint32 guildId = 0;
     ObjectGuid who;
     uint32 itemId = 0;
+    uint32 level = 0;  // guild_levelup: the round level reached, not the one above it
 };
 std::vector<GuildEvent> guildEvents;
 
@@ -2516,6 +2519,8 @@ void PlayGuildEvents()
         ReactOptions opt;
         if (ItemTemplate const* proto = e.itemId ? sObjectMgr->GetItemTemplate(e.itemId) : nullptr)
             opt.extra["item"] = ChatHelper::FormatItem(proto);
+        if (e.level)
+            opt.extra["level"] = std::to_string(e.level);
         std::string const scope = "g" + std::to_string(e.guildId);
         if (e.situation == "guild_self_loot")
             React(who, e.situation, nullptr, scope, opt);
@@ -2644,7 +2649,7 @@ void Load()
                 line.cls = f[5].Get<uint8>();
                 line.levelBand = f[6].Get<uint8>();
                 line.zone = f[7].Get<uint32>();
-                line.text = f[12].Get<std::string>();
+                line.text = NightSelfLfg(event, f[12].Get<std::string>());
                 uint8 const weight = f[11].Get<uint8>();
                 for (uint8 i = 0; i < ARCH_COUNT; ++i)
                     line.weight[i] = weight;
@@ -2694,7 +2699,9 @@ public:
 
         std::string const scope = "l" + std::to_string(player->GetGUID().GetCounter());
         if (uint32 guildId = player->GetGuildId())
-            NoteGuildEvent({"guild_levelup", guildId, player->GetGUID(), 0});
+            if (uint32 const milestone =
+                    GuildMilestone(oldLevel, player->GetLevel(), sPlayerbotAIConfig.coaLiveGuildLevelUpStep))
+                NoteGuildEvent({"guild_levelup", guildId, player->GetGUID(), 0, milestone});
         if (IsRandom(player))
         {
             // Night bank: a ding in a dungeon group with a real player is said to the group.
@@ -2766,6 +2773,7 @@ public:
             fishingUntil.erase(player->GetGUID().GetRawValue());  // a bot gone is no longer at the water
         }
         CoaPetRevive::Forget(player->GetGUID().GetCounter());  // its pet tries (PetRevive)
+        CoaNecroMinions::Forget(player->GetGUID().GetCounter());
         {
             std::lock_guard<std::mutex> guard(joinedLock);  // a bot's logout runs on its map thread
             tradeJoined.erase(player->GetGUID().GetRawValue());
@@ -2988,6 +2996,8 @@ public:
     // goodbye). One line per group, the pace of the scope keeps the others quiet.
     void OnPlayerMapChanged(Player* player) override
     {
+        // AiPlayerbot.CoaLive.DungeonSellGrey: a random bot entering a dungeon makes room in its bags to loot there.
+        CoaDungeonBags::OnMapChanged(player);
         // AiPlayerbot.CoaLive.DungeonChat.Enable: a real player in or out of a dungeon with its group's bots.
         if (DungeonChatOn() && player && IsRealPlayer(player))
             DungeonChatMapChanged(player);
@@ -3299,6 +3309,7 @@ void OnBotUpdate(Player* bot, PlayerbotAI* botAI, uint32 diff)
     CoaQuickAsk::Tick(bot, botAI);  // "heal please", "cc please", "taunt please" of its group
     CoaQuestTriggers::Tick(bot, botAI, diff);  // the area trigger of a quest it walks into (QuestAreaTriggers)
     CoaPetRevive::Tick(bot, botAI, diff);  // its dead pet raised (PetRevive)
+    CoaNecroMinions::Tick(bot, botAI, diff);  // its Skeletal Warriors between fights (NecromancerMinions)
     if (!Enabled() && !ImmersionEnabled() && !sPlayerbotAIConfig.coaLiveCleanWorldEnable)
         return;
     // About every SCAN_MS per bot, spread over the bots, with no state: the bot's turn comes when the clock,

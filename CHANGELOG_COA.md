@@ -1,5 +1,69 @@
 # CoA Bots — changelog
 
+## v3.5.2 (December 2026)
+
+- **Latest CoA core**: the 84 pull requests merged into the public CoA core since 3.5.1, up to 17 December 2026, among them fixes for Barbarian, Cultist, Primalist, Pyromancer, Ranger, Runemaster, Stormbringer, Venomancer and Witch Hunter, dungeon and Worldforged item fixes, and the world bosses at the Mythic stage.
+- **Bots play the Winter Veil battlegrounds**: during Winter Veil the random battleground can be the winter Warsong Gulch or Arathi Basin. Bots did not know them and stayed at the start. They now play them like the original ones: flags, bases, buffs and paths.
+- **Optional: fill a battleground queue with extra bots**: when a player queues, the server can log in extra bots for both sides, then log them out after the match. It now works with the Conquest of Azeroth classes, plays the Winter Veil maps and gives both sides the same number. Option `DungeonClear.BgQueueFill.Enable`, **off by default (0)**: world bots already join players' queues. If you turn it on, set `AiPlayerbot.RandomBotJoinBG` and `AiPlayerbot.RandomBotAutoJoinBG` to 0, or matches are filled twice; bots then stop playing battlegrounds and arenas on their own.
+- **Akhen City Ruins leaves the random battleground**: bots do not know this battleground yet, so the random draw no longer picks it.
+- **Necromancer bots raise their skeletons**: a Necromancer bot could fight a whole dungeon without a minion. The Skeletal Warrior of its level now comes before its attacks when none stands, and between fights it raises more until its Life Force is full. Low-level Necromancer bots have their minion too. The Abomination and the Skeletal Rogues no longer replace each other during a fight. A rotation written by a player is not changed. Option `AiPlayerbot.CoaLive.NecromancerMinions` (on by default). A random bot alone in the open world waits for a player within 150 yards or in its group before it raises them between fights, to spare the server (`AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer`, on by default).
+- **Less work for bots nobody sees**: in the open world, around a bot with no player in its group or near it, the server now checks who its buffs and area auras reach every 2.5 seconds instead of every half second. Ground effects, auras on enemies and auras that heal or hurt over time keep their pace, and everything is back to normal within about two seconds after a player comes near. The minions of Necromancer bots also choose their targets with less work. Option `UnseenBots.AuraTargetInterval` in `worldserver.conf` (2500 by default, 0: as before).
+- **Less work for simple buffs**: a buff or aura that can only be on its own bearer, and is already there, no longer makes the server search for its targets again and again. This helps everywhere: players, bots, dungeons and battlegrounds. Option `Aura.OwnerFastPath` in `worldserver.conf` (on by default, 0: as before).
+- **Tinker bots keep their turret**: a Tinker bot took its own Sentry Turret down two seconds after building it, then built it again, all fight long. It now leaves the turret standing. Other summons are no longer cast twice in a row for the same reason. Option `AiPlayerbot.CoaSummonRecheck` (on by default).
+- **Class buffs follow the core's new rule**: the stronger of two class buffs of the same kind now stays. Bots follow it: they replace another caster's buff only with a stronger one, and two bots with equal buffs no longer take turns.
+- **Dead bots no longer pile up at three graveyards**: at Auberdine, Aldrassil and Kargathia (Ashenvale), bots could not find the spirit healer and stayed ghosts. They now find it, and random bots already stuck rise by themselves. This mostly shows on servers with many bots online (more than about 500).
+- **Auction clock**: on servers where both factions share one auction house, a restart added the downtime to every auction three times, so auctions ended late. It is now added once.
+- **More materials at the auction house**: random bots can sell more of the cloth, leather, herbs and other materials they gather, up to a set number of auctions per material. Option `AiPlayerbot.CoaEconomy.BotAuctions.MaxPerMaterial` (30 by default).
+- **Unsold greens**: new option `AiPlayerbot.CoaEconomy.BotAuctions.UnsoldGreenTries` (0 = off by default): with 2, a green weapon or armor that comes back unsold to a random bot has a one in two chance of going to a vendor instead of being listed again.
+- **Auction mail**: a stackable item that a bot took from its auction mail could leave an unused row in the characters database. It no longer does; rows already there are not removed.
+- **Steady recipe prices**: the bots' price for items whose recipe makes a random number, such as Small Bronze Bomb, no longer changes at each server start.
+- **Guild congratulations at round levels**: the guild now congratulates a member at levels 10, 20, 30 and so on, no longer at every level. Bots next to you still do it every time. Option `AiPlayerbot.CoaLive.GuildLevelUpStep` (10 by default, 1: every level, 0: never).
+- **Fewer database queries**: the server keeps the type of every bot account in memory instead of asking the database each time a bot gains experience.
+
+## v3.5.1 (15 December 2026)
+
+- **Latest CoA core**: the 90 pull requests merged into the public CoA core since 3.5.0, up to 14 December 2026, among them action bar spells that stay on the bar.
+- **Flameweaving Pyromancers shield their allies**: a Flameweaving Pyromancer bot puts Inferno Barrier on the group member taking damage, the tank most of the time, and sends Phoenix Dive to the member in danger, instead of keeping the shield on itself. Reported by a player.
+- **Bots enter a dungeon with room in their bags**: a random bot entering a dungeon sells its grey items from afar, so it has room to loot. Quest items and bags that hold something stay; your own bots' bags are never touched. Option `AiPlayerbot.CoaLive.DungeonSellGrey` (on by default). Reported by a player.
+- **PvE Mode bots leave players alone**: in the open world, a bot in PvE Mode no longer picks a player it is not allowed to attack. It goes on to a creature instead of trying the same target again. Enemy towns, free-for-all areas, duels, battlegrounds and arenas keep their own rules.
+- **Fewer path searches to a corpse or an ore vein out of reach** (already in the 3.5.0 server, described here for the first time): a healer walking to a body, or a gatherer to an ore vein, searches the path at most every 2 seconds and not again while it walks there; a body no path leads to is left for 20 seconds, a vein with no path to it is skipped.
+
+## v3.5.0 (13 December 2026)
+
+- **CoA Live**: night LFG lines now give the speaker's own level and class.
+- **Gathering missions**: an alt on a gathering mission takes all the loot, and a cloth order may send it to zones far below its level.
+- **Loot companion**: the mission rule is now a tested rule.
+- **Quests**: bots hand in and take the Wondrous Wisdomball's dungeon quests.
+- **World**: bots set aside a quest whose place they cannot get nearer to.
+- **Economy**: luxury mounts keep 200 gold at level 60.
+- **Gathering missions**: alts on a mission no longer wait forever without food: they rest up to 2 minutes, then hunt again.
+- **Gathering missions**: mining alts reach ore veins behind a cave wall instead of standing still beside them; they go first to the veins they can see.
+
+## v3.4.7 (December 2026)
+
+- **Follows the core's module database hooks**: the core now lets each module own its database. The bot database
+  opens, stays alive and closes with the server through the renamed hooks, and `.server debug` lists its revision.
+- **Gathering missions**: any skinning knife or mining pick now counts, including The Skin-Peeler 9000; with it alone an alt used to farm cloth instead of skinning.
+- **Gathering missions**: ordering Wool Cloth now sends the alt after cloth, not skinning, and leathers found on no node (Rugged Leather) can be ordered again.
+- **Gathering missions**: an alt on a mission now loots and skins its kills itself instead of leaving them to its loot companion (Lootbot 3000, loot appearances), which fell behind and left corpses full.
+- **Economy**: crafting bots now buy a missing reagent at their faction's auction house first (the cheapest offers up to 125% of its market price, a player's offer before a bot's), from a vendor when one sells it, and make it from nothing only as a last resort, at 150% of its usual price (`AiPlayerbot.CoaEconomy.Artisans.AuctionFirst.Enable`, on by default; set it to 0 to go back).
+- **Bot mail**: a random bot's auction house letter is now deleted once the bot has emptied it, instead of staying 30 days (`AiPlayerbot.CoaEconomy.BotMail.DeleteEmptyAuctionMail`, on by default). Never a player's letter, nor a letter with gold, an item or a cash on delivery.
+- **Bot mail**: after start-up, the empty auction letters already stored for random bots are deleted in the background, one batch every 2 seconds (`AiPlayerbot.CoaEconomy.BotMail.StartupPurge.Enable`, on by default). About 13 minutes for 800 000 letters; the start-up is not longer.
+
+## v3.4.6 (9 December 2026)
+
+- **Random bots pay for their repairs and get half the factory consumables**: random bots used to be repaired for free
+  and handed every potion, food, ammunition, oil and reagent they needed, so their gold only piled up. They now pay for
+  their repairs as a player does at a vendor, except below level 20 and whenever paying would leave them with less than
+  10 silver per level (then the repair stays free, so a bot is never left broke), and the factory gives them half of the
+  consumables it used to (at least one of each). A player's own bots are not affected
+  (`AiPlayerbot.CoaEconomy.BotRepairs.Paid = 1`, `AiPlayerbot.CoaEconomy.FactoryConsumables.Percent = 50`; 100 = all,
+  as before).
+- **Rich random bots buy a luxury mount**: from level 40, a random bot that holds more than 50 gold + 1 gold per level
+  buys the dearest ground mount it does not know, with at most half of what it holds above that, from a vendor of
+  Kalimdor or the Eastern Kingdoms that is not hostile to it (gold only, no reputation), and rides it from then on.
+  A player's own bots never buy (`AiPlayerbot.CoaEconomy.LuxuryMounts.Enable = 1`).
+
 ## v3.4.5 (7 December 2026)
 
 - **Updated game clients can log in again**: the latest CoA client adds a hardware ID block to its login packet, which the

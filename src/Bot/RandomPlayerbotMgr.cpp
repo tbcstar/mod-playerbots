@@ -5,7 +5,7 @@
  */
 
 #include "CoaPopulationRules.h"
-#include "CoaBotAccountGuard.h"
+#include "CoaBotUpkeep.h"
 #include "CoaFarMapRules.h"
 #include "CoaLevelupTeleportRules.h"
 #include "Config.h"
@@ -741,6 +741,8 @@ void RandomPlayerbotMgr::AssignAccountTypes()
         }
     }
 
+    _coaAccountTypes.Store(currentAssignments);  // CoA 3.5.2: IsAccountType no longer queries the database
+
     // Populate filtered account lists with ALL accounts of each type
     for (auto const& [accountId, accountType] : currentAssignments)
     {
@@ -756,6 +758,10 @@ void RandomPlayerbotMgr::AssignAccountTypes()
 
 bool RandomPlayerbotMgr::IsAccountType(uint32 accountId, uint8 accountType)
 {
+    // CoA 3.5.2: asked at every experience gain of a bot, on the map threads: from memory once the types are assigned.
+    if (std::optional<bool> const known = _coaAccountTypes.Is(accountId, accountType))
+        return *known;
+
     QueryResult result = PlayerbotsDatabase.Query("SELECT 1 FROM playerbots_account_type WHERE account_id = {} AND account_type = {}", accountId, accountType);
     return result != nullptr;
 }
@@ -1953,16 +1959,21 @@ bool RandomPlayerbotMgr::GatherLfgNeedDungeons(uint32 roles, uint8 team, std::se
 
 bool RandomPlayerbotMgr::IsNearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level)
 {
+    return NearLfgPlayerLevels(team, dungeonId, level).value_or(true);
+}
+
+std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level)
+{
     // Seen: bots of level 18-19 joined a player of 13 in Ragefire Chasm through the random dungeon.
     // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5.
     std::lock_guard<std::mutex> lock(lfgPlayerLevelsLock);
     auto const teamLevels = lfgPlayerLevels.find(team);
     if (teamLevels == lfgPlayerLevels.end())
-        return true;
+        return std::nullopt;
 
     auto const levels = teamLevels->second.find(dungeonId);
     if (levels == teamLevels->second.end())
-        return true;
+        return std::nullopt;
 
     time_t waited = CoaWorldLfgLevelRules::WIDE_AFTER_SECONDS;
     if (auto const teamWaited = lfgPlayerWaited.find(team); teamWaited != lfgPlayerWaited.end())
@@ -3511,7 +3522,7 @@ void RandomPlayerbotMgr::Refresh(Player* bot)
 
     botAI->Reset();
 
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     bot->SetFullHealth();
     // --- CoA World (CoA Monde session) ---
     // A High Risk / War Mode bot keeps PvP on after its revive (Discord: High Risk aura, no PvP flag).
@@ -3535,6 +3546,7 @@ void RandomPlayerbotMgr::Refresh(Player* bot)
     // --- CoA Economy --- (the return-to-town pocket money, scaled as the starting gold)
     bot->SetMoney(money + CoaEconomyRules::ScaleBotGold(uint32(500 * sqrt(urand(1, bot->GetLevel() * 5))),
                                                         CoaBotStartGoldPercent()));
+    CoaEconomy::Upkeep::LuxuryMount(bot);  // 3.4.6: a rich bot buys a vendor mount (LuxuryMounts.Enable)
     // --- end CoA Economy ---
 
     if (bot->GetGroup())
@@ -4449,7 +4461,7 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     factory.InitAmmo();
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         factory.ApplyEnchantAndGemsNew();
-    bot->DurabilityRepairAll(false, 1.0f, false);
+    CoaEconomy::Upkeep::Repair(bot);  // CoA Economy 3.4.6: paid with BotRepairs.Paid
     LOG_INFO("playerbots", "coa gear: {} {} gear, item level limit {}{}, {} ms", bot->GetName(), pvp ? "PvP" : "PvE",
              itemLevel, master ? " (grouped)" : "", GetMSTimeDiffToNow(startedAt));
 }
@@ -4925,8 +4937,10 @@ void RandomPlayerbotMgr::PrintStats()
                  rpgStatusCount[RPG_GO_CITY], botsInCity);
 
         LOG_INFO("playerbots", "Bots total quests:");
-        LOG_INFO("playerbots", "    Accepted: {}, Rewarded: {}, Dropped: {}", rpgStasticTotal.questAccepted,
-                 rpgStasticTotal.questRewarded, rpgStasticTotal.questDropped);
+        // CoA World: Abandoned (the new RPG's own) and SetAside (QuestNoProgressSeconds) are counted for the bench.
+        LOG_INFO("playerbots", "    Accepted: {}, Rewarded: {}, Dropped: {}, Abandoned: {}, SetAside: {}",
+                 rpgStasticTotal.questAccepted, rpgStasticTotal.questRewarded, rpgStasticTotal.questDropped,
+                 rpgStasticTotal.questAbandoned, rpgStasticTotal.questSetAside);
     }
 
     LOG_INFO("playerbots", "Bots engine:", dead);

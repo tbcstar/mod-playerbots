@@ -6,6 +6,8 @@
 
 #include "CoaAiObjectContext.h"
 #include "CoaBuffRivalRule.h"
+#include "CoaPathRetryRules.h"
+#include "CoaResurrectRules.h"
 #include "CoaSocial.h"
 #include "CoaPlayerMainTank.h"
 #include "CoaTinkerModule.h"
@@ -666,10 +668,36 @@ bool WornAtLeastAsStrong(Aura const* worn, SpellInfo const* spell, Unit* caster)
     return true;
 }
 
+// The same for EXCLUSIVE_STRONGEST (CoA class buff categories), which weighs only effects of the same form: agility
+// against agility, armor against armor (Unit::IsHighestExclusiveAuraEffect).
+CoaBuffRivalRule::Weighing WeighWorn(Aura const* worn, SpellInfo const* spell, Unit* caster)
+{
+    CoaBuffRivalRule::Weighing weighing;
+    for (SpellEffectInfo const& effect : spell->Effects)
+    {
+        if (!effect.IsAura())
+            continue;
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (AuraEffect const* wornEffect = worn->GetEffect(i))
+                if (CoaBuffRivalRule::SameForm(wornEffect->GetAuraType(), wornEffect->GetMiscValue(),
+                                               effect.ApplyAuraName, effect.MiscValue))
+                    weighing.Add(wornEffect->GetAmount(), effect.CalcValue(caster));
+    }
+    return weighing;
+}
+
+// Whether the server keeps the worn buff and refuses this one, whoever cast the worn one.
+bool ServerKeepsStronger(Aura const* worn, SpellInfo const* spell, Unit* caster)
+{
+    return uint8(sSpellMgr->CheckSpellGroupStackRules(spell, worn->GetSpellInfo())) ==
+               CoaBuffRivalRule::STACK_EXCLUSIVE_STRONGEST &&
+           WeighWorn(worn, spell, caster).wornStronger;
+}
+
 // A buff the unit wears that the world database makes exclusive with this spell
-// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE, and for EXCLUSIVE_HIGHEST when
-// at least as strong (Rites, Honors, Bloodthorns: the newest replaces an equal one, see CoaBuffRivalRule), the
-// caster's own for
+// (spell_group_stack_rules): any caster's for SPELL_GROUP_STACK_RULE_EXCLUSIVE, and for EXCLUSIVE_HIGHEST and
+// EXCLUSIVE_STRONGEST when at least as strong (Rites, Honors, Bloodthorns, the class buff categories: the newest
+// replaces an equal one, see CoaBuffRivalRule), the caster's own for
 // SPELL_GROUP_STACK_RULE_EXCLUSIVE_FROM_SAME_CASTER (Stormbringer Aegis 111010 and Pressures 1170,
 // Barbarian shouts 1210, Starcaller Aspects 1127). Casting the spell would remove it. nullptr if none.
 Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spell)
@@ -681,7 +709,15 @@ Aura const* WornExclusiveSibling(Unit* unit, Unit* caster, SpellInfo const* spel
         SpellInfo const* worn = aura->GetSpellInfo();
         if (worn->IsPassive() || worn->GetFirstRankSpell()->Id == first)
             continue;
-        switch (sSpellMgr->CheckSpellGroupStackRules(spell, worn))
+        SpellGroupStackRule const rule = sSpellMgr->CheckSpellGroupStackRules(spell, worn);
+        // Apart from the switch: the enum of an older core does not name it.
+        if (uint8(rule) == CoaBuffRivalRule::STACK_EXCLUSIVE_STRONGEST)
+        {
+            if (CoaBuffRivalRule::BlocksCast(uint8(rule), WeighWorn(aura, spell, caster).WornAtLeastAsStrong()))
+                return aura;
+            continue;
+        }
+        switch (rule)
         {
             case SPELL_GROUP_STACK_RULE_EXCLUSIVE:
                 return aura;
@@ -5091,6 +5127,8 @@ constexpr float ResurrectStrangersWithin = 30.0f;
 // A corpse one bot goes to raise is left to it for a while: the tank of a Sunken Temple wipe got four
 // resurrection casts from three bots while a dead damage dealer stayed down 18 seconds longer (headless runs, 12/10).
 constexpr uint32 ResurrectClaimMs = 12 * IN_MILLISECONDS;
+// A body no path leads to is not searched for again before this: its claim runs out and another healer may try.
+constexpr uint32 ResurrectUnreachableMs = 20 * IN_MILLISECONDS;
 std::mutex ResurrectClaimsLock;
 std::unordered_map<ObjectGuid, std::pair<ObjectGuid, uint32>> ResurrectClaims;  // dead -> (bot, until)
 
@@ -5186,24 +5224,57 @@ public:
         Player* dead = DeadGroupMember(bot);
         if (!dead)
             return false;
+
+        bool const seen = bot->IsWithinLOSInMap(dead);
+        if (!seen || bot->GetDistance(dead) > ResurrectReach)
+        {
+            uint64 const key = dead->GetGUID().GetRawValue();
+            uint32 const now = getMSTime();
+            // No way to the body a moment ago: left to the others, not searched again at every tick.
+            if (walk.Unreachable(key, now))
+                return false;
+            ClaimCorpse(bot, dead);
+            // A step refused while the last one runs is still the walk: returning false let loot, follow and three
+            // catch-up teleports undo it until the corpse was out of sight, and a healer stayed dead 12 minutes
+            // (ladiabale, TK 22/10).
+            if (bot->isMoving() && walk.Heading(key))
+                return true;
+            if (!walk.MayTry(key, now) || IsWaitingForLastMove(MovementPriority::MOVEMENT_NORMAL) ||
+                (!seen && IsDuplicateMove(dead->GetPositionX(), dead->GetPositionY(), dead->GetPositionZ())))
+                return bot->isMoving();
+            // Out of sight: walk the navmesh path to the body itself. MoveNear picked a point 20 yards from it that the
+            // healer could see, not one that sees the body, so behind a wall it went back and forth (Stockade, 12/12).
+            bool const moved =
+                seen ? MoveNear(dead, ResurrectReach - 5.0f)
+                     : MoveTo(dead->GetMapId(), dead->GetPositionX(), dead->GetPositionY(), dead->GetPositionZ());
+            walk.Note(key, now, moved, ResurrectUnreachableMs);
+            return moved || bot->isMoving();
+        }
         ClaimCorpse(bot, dead);
 
-        // A step refused while the last one runs is still the walk: returning false let loot, follow and three catch-up
-        // teleports undo it until the corpse was out of sight, and a healer stayed dead 12 minutes (ladiabale, TK 22/10).
-        if (bot->GetDistance(dead) > ResurrectReach || !bot->IsWithinLOSInMap(dead))
-            return MoveNear(dead, ResurrectReach - 5.0f) || bot->isMoving();
+        std::vector<Usable> const resurrections =
+            KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_RESURRECT) != 0; });
+        // Out of mana for all of them: stay seated and let "drink" run. Standing up ended the drink every tick and the
+        // healer stayed at 6 % beside the corpse (ZG after Hakkar, 181 s).
+        std::vector<int32> costs;
+        for (Usable const& r : resurrections)
+            costs.push_back(r.info->PowerType == POWER_MANA ? r.info->CalcPowerCost(bot, r.info->GetSchoolMask()) : 0);
+        if (!CoaResurrect::AffordsOne(costs, bot->GetPower(POWER_MANA)))
+            return false;
 
         if (!bot->IsStandState())
             bot->SetStandState(UNIT_STAND_STATE_STAND);
 
-        SpellInfo const* cast = CastFirst(botAI, bot,
-            KnownAbilities(bot, [](uint16 kind) { return (kind & KIND_RESURRECT) != 0; }), dead);
+        SpellInfo const* cast = CastFirst(botAI, bot, resurrections, dead);
         if (cast)
             botAI->SayToParty("Resurrecting " + dead->GetName() + ".");
         return cast != nullptr;
     }
 
     bool isUseful() override { return !bot->IsNonMeleeSpellCast(false, true, true); }
+
+private:
+    CoaPathRetry::State walk;  // the last path searched to a body
 };
 
 /*
@@ -5783,9 +5854,9 @@ bool CoaRotationMayCast(PlayerbotAI* botAI, Player* bot, SpellInfo const* info)
     // The member the rotation keeps replaces a sibling the bot wears from itself (one "coa buff" put on, or
     // one cast while the kept one was on cooldown), never one of another caster: two Reapers keeping two
     // Rites would take each other's off for ever. Any other member waits until the bot wears none of the
-    // family.
+    // family. Nor over a stronger one of its own when the server would refuse it.
     Aura const* const worn = WornExclusiveSibling(bot, bot, info);
-    return !worn || (worn->GetCasterGUID() == bot->GetGUID() &&
+    return !worn || (worn->GetCasterGUID() == bot->GetGUID() && !ServerKeepsStronger(worn, info, bot) &&
                      RotationKeptMember(botAI, info) == info->GetFirstRankSpell()->Id);
 }
 

@@ -478,6 +478,7 @@ public:
     bool altLootCompanion;
     // AiPlayerbot.CoaTotemRecall: bots of any class put their totems away after the fight (CoaTotemRecall).
     bool coaTotemRecall;
+    bool coaSummonRecheck;
     // AiPlayerbot.GuildBankDeposit.*: bots of a real player's guild fill the guild bank near a guild vault.
     bool guildBankDepositEnable;
     std::vector<std::pair<int32, int32>> guildBankDepositItems;  // item class, subclass (-1 = all)
@@ -801,7 +802,12 @@ public:
     uint32 coaMindChannelBotSeconds = 60;   // AiPlayerbot.CoaMind.ChannelBotSeconds: per bot
     bool coaLiveQuestFollowNotice = true;  // AiPlayerbot.CoaLive.QuestFollowNotice: a group bot says why it skips a quest (3.3.2)
     bool coaLiveQuestAreaTriggers = true;  // AiPlayerbot.CoaLive.QuestAreaTriggers: a random bot fires its quest's area trigger
+    bool coaLiveHealerDrinksWithGroup = true;  // AiPlayerbot.CoaLive.HealerDrinksWithGroup: a healer drinks with its group in a dungeon
     bool coaLivePetRevive = true;          // AiPlayerbot.CoaLive.PetRevive: a bot raises its dead pet (Call From The Shadows)
+    uint32 coaLiveGuildLevelUpStep = 10;  // AiPlayerbot.CoaLive.GuildLevelUpStep
+    bool coaLiveNecromancerMinionsNeedPlayer = true;  // AiPlayerbot.CoaLive.NecromancerMinionsNeedPlayer
+    uint32 coaLiveNecromancerMinions = 1;  // AiPlayerbot.CoaLive.NecromancerMinions: Skeletal Warriors raised between fights
+    bool coaLiveDungeonSellGrey = true;    // AiPlayerbot.CoaLive.DungeonSellGrey: a random bot sells its greys entering a dungeon (3.5.1)
     // ---- end of CoA Live ----
 
     // ---- CoA World (LoadCoaWorldConfig, CoaWorldConfig.cpp) ----
@@ -810,6 +816,10 @@ public:
     bool coaDpsTargetCache = false;
     // AiPlayerbot.CoaWorld.SlowIdleTriggers: out of combat, an unforced bot checks its low-relevance triggers once a second.
     bool coaSlowIdleTriggers = false;
+    // AiPlayerbot.CoaWorld.RpgTargetSearchDistance: the reach of the new RPG's scan for NPCs and objects (yards).
+    float coaRpgTargetSearchDistance = 75.0f;
+    // AiPlayerbot.CoaWorld.SmartScalePercentile: SmartScale reads this percentile of the last ticks (100: the slowest).
+    uint8 coaSmartScalePercentile = 100;
     // ---- end of CoA World ----
 
     // ---- CoA Economy (LoadCoaEconomyConfig, CoaEconomyConfig.cpp) ----
@@ -817,6 +827,20 @@ public:
     // New rpg bots sell at vendors (Economy/Rpg/CoaRpgTrade): on/off, and the bag fill (%) that sends them there.
     bool coaEconomyRpgSellEnable = false;
     uint32 coaEconomyRpgSellBagPercent = 70;
+    // 3.4.6 (Economy/Upkeep): random bots pay for the module's repairs (with a safety net), and the share
+    // of consumables the factory gives them (100 = all).
+    bool coaEconomyBotRepairsPaid = true;
+    uint32 coaEconomyBotRepairsFreeBelowLevel = 20;
+    uint32 coaEconomyBotRepairsReservePerLevel = 1000;
+    uint32 coaEconomyFactoryConsumablePercent = 50;
+    // 3.4.6 (Economy/Upkeep): what a vendor pays a random bot for its equipment (100 = all), and the
+    // luxury mounts rich random bots buy.
+    uint32 coaEconomyVendorEquipmentPercent = 100;
+    bool coaEconomyLuxuryMountsEnable = false;
+    uint32 coaEconomyLuxuryMountsMinLevel = 40;
+    uint32 coaEconomyLuxuryMountsReserveCopper = 500000;
+    uint32 coaEconomyLuxuryMountsReservePerLevel = 10000;
+    uint32 coaEconomyLuxuryMountsSurplusPercent = 50;
     // ---- end of CoA Economy ----
 
     // ---- CoA Combat (LoadCoaCombatConfig, CoaCombatConfig.cpp) ----

@@ -418,6 +418,14 @@ inline bool BotMayList(std::uint32_t itemClass, bool crafted, bool soldByVendor,
     return itemClass != 0 || crafted;
 }
 
+// Which vendors make an item a vendor good. Anything loot brings: any vendor at all. A crafted item or a trade good:
+// only one that sells it at will (unlimited stock, standing in the world). One vendor with three Silk Cloth kept every
+// bot from listing its own: linen, wool, silk, mageweave, leathers and herbs piled up in the bags by the 100,000.
+inline bool VendorGood(std::uint32_t itemClass, bool crafted, bool soldSomewhere, bool soldAtWill)
+{
+    return crafted || itemClass == 7 ? soldAtWill : soldSomewhere;
+}
+
 // An upgrade kit (consumable, item enhancement: "Essence of Fire Upgrade Kit"). Every enchanter made it for the
 // house (1,530 in bots' bags, 50 at a time at the top of it): two or three of a kit are fine, fifty are not.
 inline bool IsUpgradeKit(std::uint32_t itemClass, std::uint32_t subClass)
@@ -426,11 +434,25 @@ inline bool IsUpgradeKit(std::uint32_t itemClass, std::uint32_t subClass)
 }
 
 // The most auctions of one item the bots keep in one house: BotAuctions.MaxPerUpgradeKit for a kit,
-// BotAuctions.MaxPerItem for anything else (0 = no cap).
+// BotAuctions.MaxPerMaterial for a trade good, BotAuctions.MaxPerItem for anything else (0 = no cap).
 inline std::uint32_t ItemCap(std::uint32_t itemClass, std::uint32_t subClass, std::uint32_t capItem,
-                             std::uint32_t capKit)
+                             std::uint32_t capKit, std::uint32_t capMaterial)
 {
-    return IsUpgradeKit(itemClass, subClass) ? capKit : capItem;
+    return IsUpgradeKit(itemClass, subClass) ? capKit : itemClass == 7 ? capMaterial : capItem;
+}
+
+// BotAuctions.UnsoldGreenTries: a green piece back from the house unsold is listed again, or given up for what a
+// vendor pays. It leaves one time in `tries`, so it is listed `tries` times on average, and nothing has to be
+// remembered across restarts: the draw is the same for the same letter. 0: listed again for ever, as before.
+inline bool GivesUpUnsold(std::uint32_t itemGuid, std::uint32_t mailId, std::uint32_t tries)
+{
+    if (!tries)
+        return false;
+    std::uint64_t x = (std::uint64_t(itemGuid) << 32 | mailId) * 0x9E3779B97F4A7C15ull;
+    x ^= x >> 31;
+    x *= 0x94D049BB133111EBull;
+    x ^= x >> 29;
+    return x % tries == 0;
 }
 
 // A new auction of an item only under its cap, so that one craft or one loot does not fill the house.
@@ -715,6 +737,25 @@ inline std::uint32_t AuctionPause(std::uint32_t lastAlive, std::uint32_t now, st
         return 0;
     std::uint32_t const gap = now - lastAlive;
     return gap < minSeconds ? 0 : std::min(gap, maxSeconds);
+}
+
+// Each house once, in order: with a shared auction house the core gives the same one for every faction, and walking it
+// once per faction would move (or count) each of its auctions three times. Empty ones are left out.
+template <typename House>
+std::vector<House*> DistinctHouses(std::vector<House*> const& houses)
+{
+    std::vector<House*> distinct;
+    for (House* house : houses)
+        if (house && std::find(distinct.begin(), distinct.end(), house) == distinct.end())
+            distinct.push_back(house);
+    return distinct;
+}
+
+// How many one cast makes on average, from the create effect's base points and die (1 to 3: 2), never under 1.
+inline std::uint32_t AverageMade(std::int32_t basePoints, std::int32_t dieSides)
+{
+    std::int64_t const made = std::int64_t(basePoints) + (dieSides > 0 ? (std::int64_t(dieSides) + 1) / 2 : 0);
+    return made > 1 ? std::uint32_t(made) : 1;
 }
 
 // One way to make an item: how many one cast makes, and its reagents (item, count).

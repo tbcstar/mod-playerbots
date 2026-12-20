@@ -7,6 +7,12 @@ using namespace CoaEconomyRules;
 
 int main()
 {
+    // Made per cast: a fixed yield stays, a rolled one counts for its average (Small Bronze Bomb, 1 to 3).
+    assert(CoaEconomyRules::AverageMade(0, 1) == 1 && CoaEconomyRules::AverageMade(4, 1) == 5);
+    assert(CoaEconomyRules::AverageMade(0, 3) == 2 && CoaEconomyRules::AverageMade(1, 3) == 3);
+    assert(CoaEconomyRules::AverageMade(0, 0) == 1 && CoaEconomyRules::AverageMade(-5, 0) == 1);
+    assert(CoaEconomyRules::AverageMade(7, 0) == 7);
+
     // Under half the real price: taken back at start-up.
     assert(CoaEconomyRules::UnderHalf(49, 100) && !CoaEconomyRules::UnderHalf(50, 100) && !CoaEconomyRules::UnderHalf(1, 0));
     assert(CoaEconomyRules::OutOfFairRange(49, 100) && CoaEconomyRules::OutOfFairRange(201, 100) &&
@@ -164,6 +170,15 @@ int main()
     assert(AuctionPause(0, 5000, 300, 30 * 86400) == 0);
     assert(AuctionPause(5000, 1000, 300, 30 * 86400) == 0);
     assert(AuctionPause(1, 1 + 60 * 86400, 300, 30 * 86400) == 30 * 86400);
+
+    // Separate houses are all walked, a shared one only once, and no house is no work.
+    int alliance = 0, horde = 0, neutral = 0;
+    assert((DistinctHouses<int>({&alliance, &horde, &neutral}) == std::vector<int*>{&alliance, &horde, &neutral}));
+    assert((DistinctHouses<int>({&neutral, &neutral, &neutral}) == std::vector<int*>{&neutral}));
+    assert((DistinctHouses<int>({nullptr, &horde, nullptr}) == std::vector<int*>{&horde}));
+    for (int* house : DistinctHouses<int>({&neutral, &neutral, &neutral}))
+        *house += 33178;
+    assert(neutral == 33178);
 
     // House-wide price scale: kept within 50-150, exact at 100, no overflow on large prices.
     assert(ClampPriceScale(10) == 50 && ClampPriceScale(100) == 100 && ClampPriceScale(400) == 150);
