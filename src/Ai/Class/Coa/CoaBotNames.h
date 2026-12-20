@@ -6,6 +6,8 @@
 #ifndef _PLAYERBOT_COABOTNAMES_H
 #define _PLAYERBOT_COABOTNAMES_H
 
+#include "CoaBotNamePrefix.h"
+
 #include <string>
 
 // The name of a new random bot: "Kegarink Bot" when AiPlayerbot.CoaBotSurname is 1, the first name otherwise

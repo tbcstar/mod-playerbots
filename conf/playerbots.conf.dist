@@ -97,12 +97,12 @@ AiPlayerbot.CoaCaps.Addon = 1
 # Enable randombot system
 AiPlayerbot.RandomBotAutologin = 1
 
-# Randombot 数量。此处为 500：即发布包安装的数量，也是 16 GB 内存能
-# 舒适容纳的数量。5000 在 32 GB 机器上大约占用 9 GB 服务器内存。
-# 120：与下面的 200 配合留出浮动；登录已按 RandomBotsPerInterval 错峰，不必再压到 60。
-AiPlayerbot.MinRandomBots = 300
-# 200：战场要同一等级档凑够 60 只机器人才能同时开 3 场 WSG；内存吃紧时先降这一行。
-AiPlayerbot.MaxRandomBots = 450
+# Randombot 数量。CoA 运营基线：启动即 400 只同时在线，上下限同为 400（区间会在 400 上下随机漂移，
+# 运营要求是固定值）。登录仍按 RandomBotsPerInterval 错峰，不会同时挤进世界。
+# 内存吃紧时先降这一行；5000 只在 32 GB 机器上大约占用 9 GB 服务器内存。
+AiPlayerbot.MinRandomBots = 400
+# 与上一行相同：两者相等，在线数才固定在 400，而不是在区间内浮动。
+AiPlayerbot.MaxRandomBots = 400
 
 # Randombot 账号
 # 设为 0 以根据 MaxRandomBots、EnablePeriodicOnlineOffline
@@ -3975,6 +3975,11 @@ AiPlayerbot.CoaDataFiles = 1
 #  CoA Live — owned by the CoA SquidBot session
 # CoA Live (3.0): a server that feels inhabited
 #
+# CoA 运营基线（2026-12-21）：所有随机机器人的名字都以「时光」开头，由 CoaBotNamePrefix.h 里的唯一前缀常量、
+# playerbots_names 表的种子数据与启动时的改名这三处共同保证；上线数固定 400（见 MinRandomBots/MaxRandomBots）。
+# 真实账号的角色永远不可能成为机器人：只有本模块创建的 rndbot<数字> 账号上的角色才会挂上机器人 AI
+#（CoaBotAccountGuard.h），AiPlayerbot.AllowAccountBots 与 AiPlayerbot.BotAutologin 必须保持 0。
+#
 #    AiPlayerbot.CoaBotSurname
 #        Description: Random bots carry the surname "Bot" ("Kegarink Bot"), so players tell them from
 #                     real players at a glance: nameplates, tooltips, chat, /who.
@@ -3986,8 +3991,9 @@ AiPlayerbot.CoaDataFiles = 1
 #                     2 - a family name, the same for a bot at every start, from
 #                         AiPlayerbot.CoaBotSurnameList ("Kegarink Ashford"); the SquidBots addon
 #                         then knows the bots by AiPlayerbot.CoaBotIdentify, on by itself.
+#        CoA 基线取 0：机器人靠「时光」前缀与中文名辨识，不再追加英文 " Bot"。
 
-AiPlayerbot.CoaBotSurname = 1
+AiPlayerbot.CoaBotSurname = 0
 
 #    AiPlayerbot.CoaBotIdentify
 #        Description: Bots tell the SquidBots Lite addon that they are bots, without the "Bot" surname:

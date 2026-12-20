@@ -267,6 +267,11 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
 
         Field* fields = result->Fetch();
         botName = fields[0].Get<std::string>();
+        // CoA operation: a bot name carries the 时光 prefix. A row without it (an English name left in the
+        // table by an older install) is not used, the next free row is drawn instead.
+        if (!CoaBotNameHasPrefix(botName))
+            continue;
+
         if (ObjectMgr::CheckPlayerName(botName) == CHAR_NAME_SUCCESS)  // Checks for reservation & profanity, too
         {
             CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
@@ -333,6 +338,9 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
 
         // Capitalize first letter
         botName[0] -= 32;
+
+        // CoA operation: even the conlang fallback carries the 时光 prefix, so no bot is ever created without it.
+        botName = CoaBotPrefixedName(botName);
 
         if (ObjectMgr::CheckPlayerName(botName) != CHAR_NAME_SUCCESS) // Checks for reservation & profanity, too
         {
@@ -882,6 +890,9 @@ void RandomPlayerbotFactory::CreateRandomBots()
             {
                 Field* fields = result->Fetch();
                 std::string name = fields[0].Get<std::string>();
+                if (!CoaBotNameHasPrefix(name))
+                    continue;
+
                 NameRaceAndGender raceAndGender = static_cast<NameRaceAndGender>(fields[1].Get<uint8>());
                 if (sObjectMgr->CheckPlayerName(name) == CHAR_NAME_SUCCESS)
                 {

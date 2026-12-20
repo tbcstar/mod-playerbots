@@ -7,6 +7,8 @@
 #ifndef PLAYERBOTS_COASURNAMERULES_H
 #define PLAYERBOTS_COASURNAMERULES_H
 
+#include "CoaBotNamePrefix.h"
+
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -134,11 +136,11 @@ inline std::string CoaWantedBotName(std::string const& name, uint32_t mode, uint
     switch (mode)
     {
         case COA_SURNAME_NONE:
-            return first;
+            return CoaBotPrefixedName(first);
         case COA_SURNAME_FAMILY:
-            return list.empty() ? first : first + " " + CoaSurnameFor(guid, list);
+            return CoaBotPrefixedName(list.empty() ? first : first + " " + CoaSurnameFor(guid, list));
         default:
-            return first + " Bot";
+            return CoaBotPrefixedName(first + " Bot");
     }
 }
 
