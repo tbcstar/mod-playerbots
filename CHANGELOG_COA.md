@@ -1,5 +1,23 @@
 # CoA Bots — changelog
 
+## v3.6.0 (December 2026)
+
+- **Latest CoA core**: the 33 pull requests merged into the public CoA core since 3.5.2, up to 18 December 2026.
+- **Level 60 bots run mythic dungeons**: a simulated dungeon run goes mythic when the group's mean worn item level reaches `AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel` (58). A level 60 bot runs up to `Level60RunsPerDay` (3) a day, the bots with the fewest runs first, and a share of them (`Level60AwayPercent`, 12%) is away at a time. A simulated run kills up to 12 bosses of a big dungeon (`MaxBossesPerRun`, 12; 0 = all).
+- **Evening raids**: from `AiPlayerbot.CoaWorld.RaidSim.Hour` (21), level 60 bots of each side raid Molten Core, and once a week the best geared raid Zul'Gurub. Only pieces a bot can use are given; a tier token becomes its tier piece, and a piece the bags cannot take stays with the raid (never by mail). One side's raid no longer closes the other side's evening.
+- **Bots play Akhen City Ruins, back in the random battleground**: bots wait behind their gate, take the enemy flag and carry it home, guard their own, escort their carrier and pick up the buffs. The random battleground draws Akhen City Ruins again.
+- **Healers keep their mana for heals**: a healer in a group holds attacks that cost a large share of its mana (`AiPlayerbot.CoaHealerHeavyAttackPct`, 15) until it is above 65% mana again, and skips a group member who cannot be healed.
+- **Starcaller Moon Priest**: Huntress Shot only above 65% mana, and Moon Arrow on its energy to get mana back.
+- **Stealth reveal**: CoA bots no longer cast a spell that only reveals stealth as an area attack.
+- **Ground clouds and packs**: bots step out of a ground cloud onto a spot really outside it, and grouped non-tanks back away without pulling an idle pack. A knockback stops at the ceiling above the bot.
+- **Raised in instances**: bots in a group led by a player bot wait to be raised in an instance.
+- **Guild charters**: bots offer, sign, decline and turn in charters again.
+- **Fishing**: no weapon swap loop and no wear while a fishing pole is held, and nothing for the hands counts as an upgrade then.
+- **Enchant orders**: a green piece close to the level is enchanted at level 60 too.
+- **Long uptimes**: bot values, activity checks and timers keep running after 49.7 days of uptime.
+- **IA MIND**: the bot sheet names the dungeon and the weapons the bot really wears, with weapon names as written in the game.
+- **Warcraft Reborn: Death Knight bots no longer tank**: the Blood Death Knight could not hold threat in dungeons (no Frost Presence before level 57). Death Knight bots are no longer asked to tank in groups, dungeons and the dungeon finder; a random Death Knight bot on the Blood tree moves to Frost at its next login, including the bots the dungeon and battleground queue fills bring in. Your own Blood Death Knight characters keep their talents and play as damage dealers. Warriors, Paladins and Druids still tank. Option `AiPlayerbot.CoaWcrNoTankClasses` ("6", the Death Knight; empty: as before).
+
 ## v3.5.2 (December 2026)
 
 - **Latest CoA core**: the 84 pull requests merged into the public CoA core since 3.5.1, up to 17 December 2026, among them fixes for Barbarian, Cultist, Primalist, Pyromancer, Ranger, Runemaster, Stormbringer, Venomancer and Witch Hunter, dungeon and Worldforged item fixes, and the world bosses at the Mythic stage.

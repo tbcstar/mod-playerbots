@@ -1697,6 +1697,15 @@ AiPlayerbot.CoaClassesOnly = 1
 # Default: 1 (enabled)
 AiPlayerbot.CoaWcrMysticEnchants = 1
 
+# Warcraft Reborn realms only: classes whose tank tree the bots never play, class ids separated by commas. Their
+# random bots are not given that tree (one already on it moves to a damage tree, a Blood Death Knight to Frost, and
+# takes its build at its next login), the group, dungeon and LFG roles never ask them to tank, and a player's own
+# character of that tree plays it as melee damage, its talents kept. The Death Knight tanks without Frost Presence
+# before level 57 and held a dungeon's threat badly. Read at start and by the builds' reload command.
+# Empty: every tank tree played, as before.
+# Default: "6" (Death Knight)
+AiPlayerbot.CoaWcrNoTankClasses = "6"
+
 # Gathering bots (herbalism, mining, skinning) only gather what still raises their skill: green, yellow or orange
 # for their client, never grey (100 points or more below their skill). One bot can gather everything again with the
 # chat command "nc +gather all" ("nc -gather all" to go back).
@@ -1768,6 +1777,13 @@ AiPlayerbot.CoaHealerManaReserve = 35
 # is not its job, it only has to be able to patch itself up.
 # Default: 15
 AiPlayerbot.CoaCasterManaReserve = 15
+
+# In a group with at least one other living member, a healer's attack that costs this share of its
+# maximum mana or more waits until the healer is above AiPlayerbot.HighMana again, whatever the
+# reserve above. A Moon Priest fired Huntress Shot (20% a shot) about ten full mana bars a run and the
+# group waited for it to drink. Alone, the healer keeps attacking as before. 0 disables.
+# Default: 15
+AiPlayerbot.CoaHealerHeavyAttackPct = 15
 
 # How a group of a player and bots fares in each fight, written to CoaBots.log when the fight
 # ends: time each member spent under 50% and under 25% health, deaths, who received the healing
@@ -3009,14 +3025,41 @@ AiPlayerbot.CoaWorld.DungeonSim.Announce = 1
 
 #    AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel
 #    AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel
-#        Description: a group of five level 60 bots whose worst geared member wears this mean item level
-#                     (15 pieces, an empty slot counts 0) goes heroic, then mythic: the bosses' heroic or
-#                     mythic loot of the world DB (epics of item level 61 and 64), a run 25 % or 50 % longer.
-#                     0 - never.
-#        Default:     52, 61
+#        Description: a group of five level 60 bots whose worst geared member wears HeroicMinItemLevel as
+#                     mean item level (15 pieces, an empty slot counts 0) goes heroic; and mythic when the
+#                     group's mean reaches MythicMinItemLevel: the bosses' heroic or mythic loot of the world
+#                     DB (epics of item level 61 and 64), a run 25 % or 50 % longer. The level 60 of a run
+#                     are picked by gear, the best geared together. 0 - never (HeroicMinItemLevel 0:
+#                     neither heroic nor mythic).
+#        Default:     52, 58
 
 AiPlayerbot.CoaWorld.DungeonSim.HeroicMinItemLevel = 52
-AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 61
+AiPlayerbot.CoaWorld.DungeonSim.MythicMinItemLevel = 58
+
+#    AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay
+#        Description: runs a day for each level 60 bot: beyond GroupsPerFaction, more level 60 runs a side
+#                     (at most 20 level 60 runs at once, those of GroupsPerFaction included; a start every 2
+#                     minutes) until the online level 60 get this many a day; and a level 60 does no more
+#                     than this many a day. 0 - only GroupsPerFaction.
+#        Default:     3 (at most 6)
+
+AiPlayerbot.CoaWorld.DungeonSim.Level60RunsPerDay = 3
+
+#    AiPlayerbot.CoaWorld.DungeonSim.Level60AwayPercent
+#        Description: at most this share of a side's level 60 bots online away in a simulated dungeon at
+#                     once (Level60RunsPerDay's extra runs): the world keeps its level 60. The level 60 with
+#                     the fewest runs of the day go first. Kept across a restart: the runs of the day.
+#        Default:     12 (0 to 25)
+
+AiPlayerbot.CoaWorld.DungeonSim.Level60AwayPercent = 12
+
+#    AiPlayerbot.CoaWorld.DungeonSim.MaxBossesPerRun
+#        Description: a simulated run of a big dungeon kills 4 to this many of its bosses (a small one: all),
+#                     each with its own loot table (about one green or better piece per boss at level 60).
+#                     0 - all of them, a full clear as a player group does (4 to 30).
+#        Default:     12
+
+AiPlayerbot.CoaWorld.DungeonSim.MaxBossesPerRun = 12
 
 #    AiPlayerbot.CoaWorld.DungeonSim.Reputation
 #        Description: the bots of a simulated run get the reputation its bosses give on kill
@@ -3824,6 +3867,36 @@ AiPlayerbot.CoaWorld.Guilds.PlayerGuildProfessions = 1
 
 AiPlayerbot.CoaWorld.Guilds.PlayerGuildTeach = 1
 AiPlayerbot.CoaWorld.Events.Addon = 1
+
+#    AiPlayerbot.CoaWorld.RaidSim.Enable
+#        Description: the evening raids of the level 60 bots. From RaidSim.Hour, a few level 60 bots of each
+#                     side were in Molten Core with the raid each evening, and once a week the best geared were
+#                     in Zul'Gurub: the bosses' own loot tables rolled once for the raid, the bots' share for
+#                     their seats in it (10 of 40, 10 of 20), each piece to one it is an upgrade for. A bot is
+#                     locked to a raid for its week (from Monday), no gold is given, nobody leaves the world.
+#                     Only a raid the realm's release stage has opened.
+#        Default:     1 - on
+#                     0 - off
+
+AiPlayerbot.CoaWorld.RaidSim.Enable = 1
+
+#    AiPlayerbot.CoaWorld.RaidSim.Hour
+#    AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots
+#    AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday
+#    AiPlayerbot.CoaWorld.RaidSim.MinItemLevel
+#        Description: the realm's hour of the raids (0-23); the bots of a side each evening in Molten Core
+#                     (0-20, 0: none) and once a week in Zul'Gurub (0-10, 0: none, the best geared first);
+#                     the day of Zul'Gurub (0 Monday ... 6 Sunday); the mean worn item level (15 pieces) a bot
+#                     needs to go (50 to 300). The realm's local hour: a realm down all evening has no raid.
+#                     A piece goes only to a bot that can wear it; one its bags cannot take stays with the raid.
+#        Default:     21, 10, 10, 5, 58
+
+AiPlayerbot.CoaWorld.RaidSim.Hour = 21
+AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots = 10
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
+AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
+AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
 
 # Quality a looted item must reach to be written to the "playerbots.loot" logger:
 # 3 rare (blue), 4 epic, 5 legendary. Nothing is written unless worldserver.conf
@@ -4993,6 +5066,15 @@ AiPlayerbot.CoaMind.Actions = 1
 #                     done together, a resurrection, a duel, an order delivered.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaMind.Events = 1
+
+#    AiPlayerbot.CoaLive.RetreatPullGuard
+#        Description: In a group, a healer or damage dealer backing away from its target (flee) no longer takes a step
+#                     whose path crosses the aggro radius of an idle hostile mob, so it stops pulling a second pack
+#                     while kiting the first. If every step would cross one, it takes the one that reaches least deep.
+#                     Tanks, bots out of a group and the other moves are not affected. Independent of
+#                     AiPlayerbot.CoaBodyPullGuard.
+#        Default:     1 (enabled)
+AiPlayerbot.CoaLive.RetreatPullGuard = 1
 
 # Bots' minimum and maximum level when teleporting in and out of a zone, according to the new RPG strategy
 # Format: AiPlayerbot.ZoneBracket.zoneID = minLevel,maxLevel
@@ -6689,9 +6771,9 @@ AiPlayerbot.CoaEconomy.SelfStudy.Log = 0
 
 # Enchantment orders (3.3.1): a random bot without Enchanting, resting in a city or an inn (alone or back from a group
 # with a player), now and then has an enchanter bot put an enchantment on one piece it wears: its best piece with no
-# permanent enchantment, an epic one first, then a rare one (below HighLevel, a green one close to its level too; never
-# a ring, which only its enchanter may enchant), and the best enchantment for it that an enchanter bot online of its
-# faction knows (one in the same zone first). It pays in real gold: the reagents at their price (a vendor's, else the
+# permanent enchantment, an epic one first, then a rare one, then a green one close to its level (3.5.3: at 60 too;
+# never a ring, which only its enchanter may enchant), and the best enchantment for it that an enchanter bot online of
+# its faction knows (one in the same zone first). It pays in real gold: the reagents at their price (a vendor's, else the
 # market's) plus the enchanter's fee (FeePercent of the reagents, at least MinFeePerLevel copper per level), given to
 # that enchanter; never more than MaxGoldPercent of its gold nor MaxCopperPerLevel times its level. One piece per order,
 # at most one order per IntervalHours (half that from HighLevel on). A piece that already carries an enchantment (the

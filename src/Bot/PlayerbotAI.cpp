@@ -23,6 +23,7 @@
 #include "CoaClassicBags.h"
 #include "CoaQuestNotice.h"
 #include "CoaFishingGear.h"
+#include "CoaKnockbackCeilingRules.h"
 #include "CoaSafeMoveRules.h"
 #include "CoaBotWhy.h"
 #include "CoaStranded.h"
@@ -1827,6 +1828,27 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
             if (horizontalSpeed <= 0.1f)
                 horizontalSpeed = 0.11f;
             verticalSpeed = -verticalSpeed;
+
+            // A client stops at a ceiling; a bot's spline has no collision and went through it, up to the floor
+            // above. The rise is kept under the first model straight above the bot's head (static and dynamic trees).
+            if (verticalSpeed > 0.0f && bot->GetMap())
+            {
+                float const gravity = float(Movement::gravity);
+                float const x = bot->GetPositionX();
+                float const y = bot->GetPositionY();
+                float const headZ = bot->GetPositionZ() + bot->GetCollisionHeight();
+                float const topZ = headZ + CoaKnockbackCeiling::FreeRise(verticalSpeed, gravity);
+                float ceilingZ = topZ;
+                float hitX, hitY, hitZ;
+                MapCollisionData& collision = bot->GetMap()->GetMapCollisionData();
+                if (collision.GetStaticTree().GetObjectHitPos(x, y, headZ, x, y, topZ, hitX, hitY, hitZ, 0.0f))
+                    ceilingZ = std::min(ceilingZ, hitZ);
+                if (collision.GetDynamicTree().GetObjectHitPos(bot->GetPhaseMask(), x, y, headZ, x, y, topZ, hitX, hitY,
+                                                               hitZ, 0.0f))
+                    ceilingZ = std::min(ceilingZ, hitZ);
+                if (ceilingZ < topZ)
+                    verticalSpeed = CoaKnockbackCeiling::CappedVerticalSpeed(verticalSpeed, gravity, ceilingZ - headZ);
+            }
 
             bot->CastStop();
             bot->StopMoving();
@@ -5931,7 +5953,7 @@ bool PlayerbotAI::AllowActivity(ActivityType activityType, bool checkNow)
     // 4500ms base + 0–499ms per-bot offset = 4500–4999ms, capping at just under 5 seconds
     uint32 offset = bot->GetGUID().GetCounter() % 500;
 
-    if (!checkNow && getMSTime() < (allowActiveCheckTimer[activityIndex] + 4500 + offset))
+    if (!checkNow && getMSTimeDiff(allowActiveCheckTimer[activityIndex], getMSTime()) < 4500 + offset)
         return allowActive[activityIndex];
 
     const bool allowed = AllowActive(activityType);
