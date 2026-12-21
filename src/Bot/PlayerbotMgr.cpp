@@ -229,6 +229,15 @@ std::string PlayerbotHolder::AddPlayerBotRefusal(ObjectGuid playerGuid, uint32 m
     WorldSession* masterSession = masterAccountId ? sWorldSessionMgr->FindSession(masterAccountId) : nullptr;
     Player* masterPlayer = masterSession ? masterSession->GetPlayer() : nullptr;
 
+    // Hard rule, never relaxed: a character of a real player account never runs as a bot. This check comes
+    // before the same-account, guild and trusted-account gates, so no configuration can hand a player
+    // character to the bot AI; only the accounts this module creates (rndbot + digits) pass.
+    if (accountId && !CoaBotAccountGuard::IsBotAccount(accountId))
+    {
+        CoaBotAccountGuard::Refuse("add player bot", masterPlayer);
+        return "真实玩家账号的角色不能作为机器人运行，只允许机器人账号（rndbot）的角色";
+    }
+
     bool const isRndbot = !masterAccountId;
     bool const sameAccount = sPlayerbotAIConfig.allowAccountBots && accountId == masterAccountId;
     Guild* guild = masterPlayer ? sGuildMgr->GetGuildById(masterPlayer->GetGuildId()) : nullptr;
