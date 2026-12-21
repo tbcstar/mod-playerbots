@@ -128,29 +128,42 @@ public:
 void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId)
 {
     if (botLoading.find(playerGuid) != botLoading.end())
+    {
+        LOG_ERROR("playerbots", "AddPlayerBot skipped {}: login already in progress", playerGuid.GetCounter());
         return;
+    }
 
     // has bot already been added?
     Player* bot = ObjectAccessor::FindConnectedPlayer(playerGuid);
     if (bot && bot->IsInWorld())
+    {
+        LOG_ERROR("playerbots", "AddPlayerBot skipped {}: already in world", playerGuid.GetCounter());
         return;
+    }
 
     uint32 accountId = sCharacterCache->GetCharacterAccountIdByGuid(playerGuid);
     if (!accountId)
+    {
+        LOG_ERROR("playerbots", "AddPlayerBot skipped {}: no account in the character cache", playerGuid.GetCounter());
         return;
+    }
 
     if (!masterAccountId)
     {
         CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByGuid(playerGuid);
         if (!character || !CoaBotRaces::Allowed(character->Race))
+        {
+            LOG_ERROR("playerbots", "AddPlayerBot skipped {}: race {} not allowed for random bots",
+                      playerGuid.GetCounter(), character ? uint32(character->Race) : uint32(0));
             return;
+        }
     }
 
     WorldSession* masterSession = masterAccountId ? sWorldSessionMgr->FindSession(masterAccountId) : nullptr;
     Player* masterPlayer = masterSession ? masterSession->GetPlayer() : nullptr;
     if (masterAccountId && masterPlayer && !GET_PLAYERBOT_MGR(masterPlayer))
     {
-        LOG_DEBUG("playerbots", "PlayerbotMgr not found for master player with GUID: {}", masterPlayer->GetGUID().GetRawValue());
+        LOG_ERROR("playerbots", "PlayerbotMgr not found for master player with GUID: {}", masterPlayer->GetGUID().GetRawValue());
         return;
     }
 
@@ -168,6 +181,8 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
         std::make_shared<PlayerbotLoginQueryHolder>(masterAccountId, accountId, playerGuid);
     if (!holder->Initialize())
     {
+        LOG_ERROR("playerbots", "AddPlayerBot skipped {}: login query holder failed to initialize",
+                  playerGuid.GetCounter());
         return;
     }
 
@@ -262,6 +277,8 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
         CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByGuid(holder.GetGuid());
         if (!character || !CoaBotRaces::Allowed(character->Race))
         {
+            LOG_ERROR("playerbots", "Login callback refused {}: race {} not allowed for random bots",
+                      holder.GetGuid().GetCounter(), character ? uint32(character->Race) : uint32(0));
             PlayerbotHolder::botLoading.erase(holder.GetGuid());
             return;
         }
@@ -279,8 +296,8 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
     Player* bot = botSession->GetPlayer();
     if (!bot)
     {
-        // Debug log
-        LOG_DEBUG("mod-playerbots", "Bot player could not be loaded for account ID: {}", botAccountId);
+        LOG_ERROR("playerbots", "Bot player could not be loaded for account ID: {} (guid {}), login failed",
+                  botAccountId, holder.GetGuid().GetCounter());
         botSession->LogoutPlayer(true);
         delete botSession;
         PlayerbotHolder::botLoading.erase(holder.GetGuid());
@@ -300,6 +317,8 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
     }
 
     sRandomPlayerbotMgr.OnPlayerLogin(bot);
+    LOG_INFO("playerbots", "Bot {} (guid {}) reached the world thread queue for its login",
+             bot->GetName(), bot->GetGUID().GetCounter());
     auto op = std::make_unique<OnBotLoginOperation>(bot->GetGUID(), masterAccountId);
     PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(op));
 
