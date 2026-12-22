@@ -19,16 +19,21 @@
 #include <string>
 #include <unordered_map>
 
-// Hard account boundary of the CoA operation (2026-12-04).
+// Account boundary of the CoA operation (2026-12-04), with the host gate of 2026-12-22.
 //
 // Only accounts this module creates itself may hold a bot: RandomPlayerbotFactory::CreateAccount writes
 // <AiPlayerbot.RandomBotAccountPrefix><number> ("rndbot0", "rndbot17", ...), so a bot account is a
-// prefix followed by digits and nothing else. Player accounts never become bots, and no configuration
-// value may open the console, command-server or sentence-order gates: PlayerControlAllowed() and
-// SelfBotAllowed() answer false for every configuration, so a configuration can only ever make the server
-// stricter, never looser. The one deliberate exception is the SquidBots Lite addon protocol
-// (2026-12-22): AiPlayerbot.CoaPlayerAddonControl lets a real player command its own bots, or the bots of
-// its group, through the addon whispers and the group "WHO?" — see PlayerAddonControlAllowed().
+// prefix followed by digits and nothing else. Player accounts never become bots.
+//
+// AiPlayerbot.CoaHostBotControl = 0 (the default) keeps the hard rule of 2026-12-04: no configuration
+// value opens the console, command-server or sentence-order gates there, so a configuration can only ever
+// make the server stricter, never looser. Set to 1, it reopens them on purpose, for an operator who wants
+// the GM chat, the console and SOAP to command bots as well: PlayerControlAllowed() then answers true and
+// sPlayerbotAIConfig.playerControl follows. SelfBotAllowed() still answers false.
+//
+// The addon exception stays: AiPlayerbot.CoaPlayerAddonControl lets a real player command its own bots, or
+// the bots of its group, through the SquidBots Lite addon whispers and the group "WHO?" — see
+// PlayerAddonControlAllowed().
 //
 // This is the only copy of the rule. mod-playerbots-immersion used to keep a second header of the same name
 // that compared the prefix case-sensitively: the bot accounts in the field are RNDBOT0, RNDBOT1, ... while
@@ -99,14 +104,16 @@ namespace CoaBotAccountGuard
     // A player (any session) can be handed to the bot AI only when its account is a bot account.
     inline bool CanBeManagedAsBot(Player* player) { return IsBotAccount(AccountIdOf(player)); }
 
-    // Hard operating rules: always false, whatever AiPlayerbot.PlayerControl / AiPlayerbot.SelfBotLevel say.
-    inline bool PlayerControlAllowed() { return false; }
+    // AiPlayerbot.CoaHostBotControl: the host gate (players, GM chat, console, SOAP, command server).
+    inline bool PlayerControlAllowed()
+    {
+        return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaHostBotControl", false);
+    }
     inline bool SelfBotAllowed() { return false; }
 
     // AiPlayerbot.CoaPlayerAddonControl: the SquidBots Lite addon protocol (SQBA whispers, the group "WHO?")
     // may reach a real player's own bots, or the bots of its group, when the operation turns this on. Everything
-    // else stays closed: the console, the TCP command server and the sentence orders keep asking
-    // PlayerControlAllowed(), which never yields.
+    // else stays closed unless AiPlayerbot.CoaHostBotControl opens the host gate.
     inline bool PlayerAddonControlAllowed()
     {
         return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaPlayerAddonControl", false);

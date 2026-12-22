@@ -15,6 +15,7 @@
 #include "CoaBotAccountGuard.h"
 #include "GroupMgr.h"
 #include "GuildTaskMgr.h"
+#include "ObjectAccessor.h"
 #include "PerfMonitor.h"
 #include "PlayerbotFactory.h"
 #include "PlayerbotMgr.h"
@@ -84,7 +85,8 @@ public:
     // (version, pmon) do not call this.
     static bool RefusedByPlayerControl(ChatHandler* handler)
     {
-        handler->SendSysMessage("运营设置：GM 控制台与 SOAP 不接受机器人控制指令（机器人只按 AI 自动运行）。");
+        handler->SendSysMessage("运营设置：机器人控制命令未开启（AiPlayerbot.CoaHostBotControl = 0）。"
+                                "要让玩家、GM 控制台与 SOAP 指挥机器人，把它设为 1 并重启。");
         CoaBotAccountGuard::Refuse(".playerbots bot control command",
                                    handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr);
         return true;
@@ -98,11 +100,14 @@ public:
         return PlayerbotMgr::HandlePlayerbotMgrCommand(handler, args);
     }
 
-    // .playerbots coa tank|heal|dps [class] : recruit a Conquest of Azeroth bot for that role, of
-    // that class when one is named (".playerbots coa heal sun cleric").
+    // .playerbots coa tank|heal|dps [class] : recruit a Conquest of Azeroth bot for that role into the
+    // player's group, of that class when one is named (".playerbots coa heal sun cleric"). Players recruit
+    // one bot that way, without a cooldown; the bot itself is held by the group.
     // .playerbots coa raid [size] [tanks] [healers] : fills a raid with bots (25: 2 tanks, 4 healers).
     // Players may build a raid too, within AiPlayerbot.CoaRaidPlayerMax raids at a time on the realm and one
-    // every AiPlayerbot.CoaRaidPlayerCooldown minutes each; game masters have no limit and alone recruit one role.
+    // every AiPlayerbot.CoaRaidPlayerCooldown minutes each; game masters have no limit.
+    // From the console or SOAP the last word may name the player whose bots are recruited
+    // (".playerbots coa raid 25 <player>"); without one only regear runs there.
     // .playerbots coa regear [level] : game masters only, gears again the random bots online of that level or
     // above (60 by default) to the quality the config gives them now.
     // .playerbots coa wcr [spec <0-2>|reload] : game masters only, the Warcraft Reborn tree of the selected bot, moved to
@@ -113,16 +118,32 @@ public:
             return true;
 
         Player* master = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
-        std::string const line = args ? args : "";
+        std::string line = args ? args : "";
+
+        // The server console and SOAP have no player: the last word may name the player whose bots they
+        // command (".playerbots coa raid 25 <player>", ".playerbots coa tank sun cleric <player>").
+        if (!master)
+        {
+            std::size_t const lastSpace = line.find_last_of(' ');
+            std::string const candidate = lastSpace == std::string::npos ? line : line.substr(lastSpace + 1);
+            if (Player* named = ObjectAccessor::FindPlayerByName(candidate))
+            {
+                master = named;
+                line = lastSpace == std::string::npos ? std::string() : line.substr(0, lastSpace);
+            }
+        }
+
         std::size_t const space = line.find(' ');
         std::string const wanted = line.substr(0, space);
         std::string const className = space == std::string::npos ? "" : line.substr(space + 1);
 
-        // The server console (and SOAP) may regear the bots, nothing else: the rest needs a player to group with.
+        // The server console (and SOAP) may regear the bots; the rest needs a player to group with, named
+        // as the last word when the command comes from there.
         bool const console = !handler->GetSession();
-        if (console && wanted != "regear")
+        if (console && !master && wanted != "regear")
         {
-            handler->SendSysMessage("控制台只能执行：.playerbots coa regear [等级]。");
+            handler->SendSysMessage("控制台只能执行：.playerbots coa regear [等级]，或为指定玩家执行："
+                                    ".playerbots coa raid 25 <玩家名>。");
             return true;
         }
         bool const gameMaster = console || handler->GetSession()->GetSecurity() >= SEC_GAMEMASTER;
@@ -214,13 +235,6 @@ public:
         if (wanted == "wcr" && gameMaster)
         {
             HandleCoaWcr(handler, className);
-            return true;
-        }
-
-        if (!gameMaster)
-        {
-            handler->SendSysMessage("用法：.playerbots coa raid [规模] [坦克数] [治疗数]，例如 .playerbots coa raid 25。 "
-                                    "若只想找一名坦克或治疗，在频道里说 \"lfg bot tank\" 或 \"lfg bot heal\"。");
             return true;
         }
 

@@ -916,16 +916,19 @@ bool PlayerbotAIConfig::Initialize()
     missionsRiskMailEvery = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailEvery", 20, false);
     missionsRiskMailMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailMinutes", 15, false);
     altChatToAddon = sConfigMgr->GetOption<bool>("AiPlayerbot.AltChatToAddon", true, false);
-    // Hard CoA rule (2026-12-04): a client never commands a bot. The configuration may keep the gates
-    // closed, it can no longer open them: CoaBotAccountGuard::PlayerControlAllowed() answers false whatever
-    // this value says, and playerControl is forced off so no path of the module can re-open itself.
+    // 2026-12-22: AiPlayerbot.CoaHostBotControl reopens the host gates on purpose (players, the GM chat, the
+    // console, SOAP and the TCP command server); off by default, so the rule of 2026-12-04 stays the default.
+    // AiPlayerbot.PlayerControl is the older name of the same intent, read for an operator coming from it.
     {
-        bool const configuredPlayerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.PlayerControl", false, false);
-        playerControl = false;
-        if (configuredPlayerControl)
+        bool const legacyPlayerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.PlayerControl", false, false);
+        playerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaHostBotControl", false, false);
+        if (legacyPlayerControl && !playerControl)
             LOG_ERROR("playerbots",
-                      "AiPlayerbot.PlayerControl = 1 ignored: players, addons, the console and SOAP never command "
-                      "bots (hard CoA rule)");
+                      "AiPlayerbot.PlayerControl = 1 has no effect: set AiPlayerbot.CoaHostBotControl = 1 to let "
+                      "players, the GM chat, the console and SOAP command bots");
+        if (playerControl)
+            LOG_INFO("playerbots", "AiPlayerbot.CoaHostBotControl = 1: players, the GM chat, the console and SOAP "
+                                   "may command bots");
     }
     catchUpQuestChains = sConfigMgr->GetOption<bool>("AiPlayerbot.CatchUpQuestChains", true, false);
     altDisenchant = sConfigMgr->GetOption<bool>("AiPlayerbot.AltDisenchant", true, false);
