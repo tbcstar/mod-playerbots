@@ -349,7 +349,7 @@ AiPlayerbot.AutoEquipUpgradeLoot = 1
 AiPlayerbot.EquipUpgradeThreshold = 1.1
 
 # 两轮装备初始化以创建更合适的装备
-AiPlayerbot.TwoRoundsGearInit = 1
+AiPlayerbot.TwoRoundsGearInit = 0
 
 #
 #
@@ -897,7 +897,7 @@ AiPlayerbot.AutoGearBisCommand = 0
 
 # Equipment quality limitation for autogear command (1 = normal, 2 = uncommon, 3 = rare, 4 = epic, 5 = legendary)
 # Default: 3 (rare)
-AiPlayerbot.AutoGearQualityLimit = 3
+AiPlayerbot.AutoGearQualityLimit = 4
 
 # Equipment item level (not gearscore) limitation for autogear command (0 = no limit)
 # Classic
@@ -1164,17 +1164,17 @@ AiPlayerbot.LevelBrackets.Enabled = 1
 
 # The frequency (in seconds) at which the bot level distribution check is performed.
 # Default: 300
-AiPlayerbot.LevelBrackets.CheckFrequency = 300
+AiPlayerbot.LevelBrackets.CheckFrequency = 600
 
 # The frequency (in seconds) at which pending level resets are processed for safe bots and flagged
 # bots that failed safety checks initially.
 # Default: 15
-AiPlayerbot.LevelBrackets.CheckFlaggedFrequency = 15
+AiPlayerbot.LevelBrackets.CheckFlaggedFrequency = 30
 
 # Maximum number of flagged bots to process per pending level change step.
 # 0 = unlimited (process all flagged bots each step)
 # Default: 5
-AiPlayerbot.LevelBrackets.FlaggedProcessLimit = 5
+AiPlayerbot.LevelBrackets.FlaggedProcessLimit = 3
 
 # When enabled, bots in a guild led by a real (non-bot) player are excluded from bot bracket
 # calculations and will not be level changed or flagged. Backed by the shared PlayerbotGuildMgr
@@ -1296,28 +1296,28 @@ AiPlayerbot.LevelBrackets.Dynamic.SyncFactions = 0
 #
 AiPlayerbot.LevelBrackets.Alliance.Range1.Lower = 1
 AiPlayerbot.LevelBrackets.Alliance.Range1.Upper = 9
-AiPlayerbot.LevelBrackets.Alliance.Range1.Pct   = 2
+AiPlayerbot.LevelBrackets.Alliance.Range1.Pct   = 7
 AiPlayerbot.LevelBrackets.Alliance.Range2.Lower = 10
 AiPlayerbot.LevelBrackets.Alliance.Range2.Upper = 19
-AiPlayerbot.LevelBrackets.Alliance.Range2.Pct   = 12
+AiPlayerbot.LevelBrackets.Alliance.Range2.Pct   = 10
 AiPlayerbot.LevelBrackets.Alliance.Range3.Lower = 20
 AiPlayerbot.LevelBrackets.Alliance.Range3.Upper = 29
-AiPlayerbot.LevelBrackets.Alliance.Range3.Pct   = 15
+AiPlayerbot.LevelBrackets.Alliance.Range3.Pct   = 10
 AiPlayerbot.LevelBrackets.Alliance.Range4.Lower = 30
 AiPlayerbot.LevelBrackets.Alliance.Range4.Upper = 39
-AiPlayerbot.LevelBrackets.Alliance.Range4.Pct   = 16
+AiPlayerbot.LevelBrackets.Alliance.Range4.Pct   = 11
 AiPlayerbot.LevelBrackets.Alliance.Range5.Lower = 40
 AiPlayerbot.LevelBrackets.Alliance.Range5.Upper = 49
-AiPlayerbot.LevelBrackets.Alliance.Range5.Pct   = 16
+AiPlayerbot.LevelBrackets.Alliance.Range5.Pct   = 11
 AiPlayerbot.LevelBrackets.Alliance.Range6.Lower = 50
 AiPlayerbot.LevelBrackets.Alliance.Range6.Upper = 54
-AiPlayerbot.LevelBrackets.Alliance.Range6.Pct   = 15
+AiPlayerbot.LevelBrackets.Alliance.Range6.Pct   = 9
 AiPlayerbot.LevelBrackets.Alliance.Range7.Lower = 55
 AiPlayerbot.LevelBrackets.Alliance.Range7.Upper = 59
-AiPlayerbot.LevelBrackets.Alliance.Range7.Pct   = 14
+AiPlayerbot.LevelBrackets.Alliance.Range7.Pct   = 10
 AiPlayerbot.LevelBrackets.Alliance.Range8.Lower = 60
 AiPlayerbot.LevelBrackets.Alliance.Range8.Upper = 60
-AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 10
+AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 32
 ##############################################
 # Horde Level Brackets Configuration
 ##############################################
@@ -1344,28 +1344,28 @@ AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 10
 #
 AiPlayerbot.LevelBrackets.Horde.Range1.Lower = 1
 AiPlayerbot.LevelBrackets.Horde.Range1.Upper = 9
-AiPlayerbot.LevelBrackets.Horde.Range1.Pct   = 2
+AiPlayerbot.LevelBrackets.Horde.Range1.Pct   = 7
 AiPlayerbot.LevelBrackets.Horde.Range2.Lower = 10
 AiPlayerbot.LevelBrackets.Horde.Range2.Upper = 19
-AiPlayerbot.LevelBrackets.Horde.Range2.Pct   = 12
+AiPlayerbot.LevelBrackets.Horde.Range2.Pct   = 10
 AiPlayerbot.LevelBrackets.Horde.Range3.Lower = 20
 AiPlayerbot.LevelBrackets.Horde.Range3.Upper = 29
-AiPlayerbot.LevelBrackets.Horde.Range3.Pct   = 15
+AiPlayerbot.LevelBrackets.Horde.Range3.Pct   = 10
 AiPlayerbot.LevelBrackets.Horde.Range4.Lower = 30
 AiPlayerbot.LevelBrackets.Horde.Range4.Upper = 39
-AiPlayerbot.LevelBrackets.Horde.Range4.Pct   = 16
+AiPlayerbot.LevelBrackets.Horde.Range4.Pct   = 11
 AiPlayerbot.LevelBrackets.Horde.Range5.Lower = 40
 AiPlayerbot.LevelBrackets.Horde.Range5.Upper = 49
-AiPlayerbot.LevelBrackets.Horde.Range5.Pct   = 16
+AiPlayerbot.LevelBrackets.Horde.Range5.Pct   = 11
 AiPlayerbot.LevelBrackets.Horde.Range6.Lower = 50
 AiPlayerbot.LevelBrackets.Horde.Range6.Upper = 54
-AiPlayerbot.LevelBrackets.Horde.Range6.Pct   = 15
+AiPlayerbot.LevelBrackets.Horde.Range6.Pct   = 9
 AiPlayerbot.LevelBrackets.Horde.Range7.Lower = 55
 AiPlayerbot.LevelBrackets.Horde.Range7.Upper = 59
-AiPlayerbot.LevelBrackets.Horde.Range7.Pct   = 14
+AiPlayerbot.LevelBrackets.Horde.Range7.Pct   = 10
 AiPlayerbot.LevelBrackets.Horde.Range8.Lower = 60
 AiPlayerbot.LevelBrackets.Horde.Range8.Upper = 60
-AiPlayerbot.LevelBrackets.Horde.Range8.Pct   = 10
+AiPlayerbot.LevelBrackets.Horde.Range8.Pct   = 32
 ##############################################
 # Level Reset
 ##############################################
@@ -5386,7 +5386,7 @@ AiPlayerbot.FastReactInBG = 1
 
 # How often (in seconds) the randombot manager runs its main update loop
 # Default: 20
-AiPlayerbot.RandomBotUpdateInterval = 20
+AiPlayerbot.RandomBotUpdateInterval = 30
 
 # Minimum and maximum seconds before the manager re-evaluates and adjusts total randombot count
 # Defaults: 1800 (min), 7200 (max)
@@ -5413,7 +5413,7 @@ AiPlayerbot.MaxRandomBotRandomizeTime = 1209600
 # 60 -> 12：登录仍分批，但每轮 12 只、约 10 秒一轮，120 只两分钟内到齐。
 # 原来 60 会让几十秒内上百个账号同时初始化（那串 [1213] Deadlock），而 4 又慢到
 # 战场要等十几分钟才有人；死锁已在表结构上根治（唯一键 + upsert），这里取中间值。
-AiPlayerbot.RandomBotsPerInterval = 12
+AiPlayerbot.RandomBotsPerInterval = 8
 
 # Interval (in seconds) between periodic random bot statistics dumps in the log
 # (online count, level/race/class distribution, roles, status). Set to 0 to disable.
@@ -7199,7 +7199,7 @@ AiPlayerbot.CoaCombat.AhnQiraj.Enable = 1
 #     Default:     10 (since 3.1.6; 0: any upgrade is a Need)
 
 # 本服：0 = 任何升级都算需求（不再卡 10% 门槛），让机器人积极点需求、由 roll 决定归属。
-AiPlayerbot.CoaCombat.LootNeedMinUpgradePct = 0
+AiPlayerbot.CoaCombat.LootNeedMinUpgradePct = 10
 
 #
 # AiPlayerbot.CoaCombat.LootNeedEpicOnly

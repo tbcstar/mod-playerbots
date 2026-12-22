@@ -881,6 +881,21 @@ bool CoaHardContent(Player* master)
     return CoaTankDifficulty::HardContent(group && group->isRaidGroup(), uint8(master->GetDungeonDifficulty()));
 }
 
+// A borrowed bot is only taken where the instance scales its creatures to the player's own level: an ordinary
+// five-player dungeon. A raid, a heroic or a mythic dungeon takes only bots of the master's own band.
+static bool CoaBorrowAllowed(Player* master)
+{
+    if (!master)
+        return false;
+    Group* group = master->GetGroup();
+    if (group && group->isRaidGroup())
+        return false;
+    Map* map = master->GetMap();
+    if (!map || !map->Instanceable() || map->IsBattlegroundOrArena() || CoaHardContent(master))
+        return false;
+    return true;
+}
+
 bool CoaTankNormalDungeonOnly(Player* bot)
 {
     return bot && IsAscensionCustomClassId(bot->getClass()) && GetCoaRole(bot) == CoaRole::Tank &&
@@ -918,11 +933,47 @@ static bool CoaRecruitKeepsLevel(Player* master, Player* bot)
     return CoaRecruitKeepsLevels(master) || PlayerbotFactory::IsSelfFoundBot(bot);
 }
 
+namespace
+{
+std::mutex CoaBorrowLock;
+std::unordered_map<ObjectGuid, ObjectGuid> CoaBorrowedBots;  // bot -> master
+}  // namespace
+
+void CoaBorrowMark(ObjectGuid bot, ObjectGuid master)
+{
+    std::lock_guard<std::mutex> guard(CoaBorrowLock);
+    CoaBorrowedBots[bot] = master;
+}
+
+void CoaBorrowClearBot(ObjectGuid bot)
+{
+    std::lock_guard<std::mutex> guard(CoaBorrowLock);
+    CoaBorrowedBots.erase(bot);
+}
+
+void CoaBorrowClearMaster(ObjectGuid master)
+{
+    std::lock_guard<std::mutex> guard(CoaBorrowLock);
+    for (auto itr = CoaBorrowedBots.begin(); itr != CoaBorrowedBots.end();)
+        itr = itr->second == master ? CoaBorrowedBots.erase(itr) : std::next(itr);
+}
+
+bool CoaBorrowIsBorrowed(ObjectGuid bot)
+{
+    std::lock_guard<std::mutex> guard(CoaBorrowLock);
+    return CoaBorrowedBots.count(bot) != 0;
+}
+
 static char const* CoaKeptLevelMode() { return sPlayerbotAIConfig.coaFreshStartEnable ? "本服" : "自给自足模式"; }
 
 // A recruit this far from the master's level is rebuilt at it by PrepareCoaRecruit.
-static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTolerance)
+static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTolerance,
+                                   CoaRecruitScope scope = CoaRecruitScope::Any)
 {
+    if (scope == CoaRecruitScope::SameBand)
+        return !CoaFinderLevelRules::SameBand(master->GetLevel(), bot->GetLevel());
+    if (scope == CoaRecruitScope::AdjacentBorrow)
+        return false;
     bool const blocksFinder = CoaFinderLevelRules::BlocksFinder(master->GetLevel(), bot->GetLevel(),
                                                                  sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL));
     // Self-found: a bot is never raised to the master's level, so one up to 2 levels away is taken as it is.
@@ -932,7 +983,7 @@ static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTole
 }
 
 Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<ObjectGuid> const& skip, bool& chosenFits,
-                       uint32 levelTolerance, uint32 onlyGuildId, bool noInstance)
+                       uint32 levelTolerance, uint32 onlyGuildId, bool noInstance, CoaRecruitScope scope)
 {
     // A free random bot whose class can fill the role, preferably on the master's map (a
     // dungeon instance has none, so any map will do), then one that already holds a
@@ -966,6 +1017,9 @@ Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<Obj
         if (RandomBotLevelMgr::IsHeld(bot->GetGUID()))
             continue;
 
+        if (CoaBorrowIsBorrowed(bot->GetGUID()))
+            continue;
+
         // The bot is added to the group directly, past the invitation checks, so the faction rule
         // has to be applied here: an Alliance player was handed a Forsaken healer, whom the first
         // city guard outside the dungeon would have attacked. A realm that allows cross-faction
@@ -979,8 +1033,14 @@ Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<Obj
         if (classId && bot->getClass() != classId)
             continue;
 
+        if (scope == CoaRecruitScope::SameBand && !CoaFinderLevelRules::SameBand(master->GetLevel(), bot->GetLevel()))
+            continue;
+        if (scope == CoaRecruitScope::AdjacentBorrow &&
+            (!CoaFinderLevelRules::CanBorrowAdjacent(master->GetLevel(), bot->GetLevel()) || !FitsRole(bot, role, hard)))
+            continue;
+
         // Self-found: no bot is rebuilt at the master's level, only one already near it is taken.
-        if (CoaRecruitKeepsLevel(master, bot) && CoaRecruitNeedsRebuild(master, bot, levelTolerance))
+        if (CoaRecruitKeepsLevel(master, bot) && CoaRecruitNeedsRebuild(master, bot, levelTolerance, scope))
             continue;
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
@@ -1049,7 +1109,7 @@ void CoaRestoreAncestralCombat(Player* bot)
 }
 
 bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosenFits, uint32 levelTolerance,
-                       std::string& message)
+                       std::string& message, CoaRecruitScope scope)
 {
     // At the master's level, down as well as up. CoA scales every creature to the highest level
     // player in its sight, so a level 42 tank beside a level 22 player turns every pull into a
@@ -1086,7 +1146,19 @@ bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosen
     }
     bool rebuilt = false;
 
-    if (CoaRecruitNeedsRebuild(master, chosen, levelTolerance))
+    if (scope != CoaRecruitScope::Any)
+    {
+        bool const withinScope = scope == CoaRecruitScope::SameBand
+            ? CoaFinderLevelRules::SameBand(master->GetLevel(), chosen->GetLevel())
+            : CoaFinderLevelRules::CanBorrowAdjacent(master->GetLevel(), chosen->GetLevel());
+        if (!withinScope)
+        {
+            message = "这个机器人不在你的等级段内，不会跨段招募，也不会改它的等级。";
+            return false;
+        }
+    }
+
+    if (CoaRecruitNeedsRebuild(master, chosen, levelTolerance, scope))
     {
         if (CoaRecruitKeepsLevel(master, chosen))
         {
@@ -1276,7 +1348,13 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
     }
 
     bool chosenFits = false;
-    Player* chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance);
+    CoaRecruitScope chosenScope = CoaRecruitScope::SameBand;
+    Player* chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance, chosenScope);
+    if (!chosen && CoaBorrowAllowed(master))
+    {
+        chosenScope = CoaRecruitScope::AdjacentBorrow;
+        chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance, chosenScope);
+    }
     if (!chosen)
     {
         if (CoaRecruitKeepsLevels(master))
@@ -1289,8 +1367,11 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
         return false;
     }
 
-    if (!PrepareCoaRecruit(master, chosen, role, chosenFits, 0, message))
+    if (!PrepareCoaRecruit(master, chosen, role, chosenFits, 0, message, chosenScope))
         return false;
+
+    if (chosenScope == CoaRecruitScope::AdjacentBorrow)
+        CoaBorrowMark(chosen->GetGUID(), master->GetGUID());
 
     if (!group)
     {

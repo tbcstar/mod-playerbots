@@ -10,6 +10,7 @@
 
 #include "RandomBotLevelMgr.h"
 #include "CoaMoveAudit.h"
+#include "CoaSpecialization.h"
 #include "ArenaTeamMgr.h"
 #include "CharacterCache.h"
 #include "Group.h"
@@ -18,9 +19,11 @@
 #include "DatabaseEnv.h"
 #include "LFGMgr.h"
 #include "Log.h"
+#include "Map.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "PlayerScript.h"
 #include "PlayerbotFactory.h"
 #include "Playerbots.h"
 #include "QueryResult.h"
@@ -167,6 +170,9 @@ static bool IsBotSafeForLevelReset(Player* bot)
         return false;
 
     if (RandomBotLevelMgr::IsHeld(bot->GetGUID()) || PlayerbotFactory::IsSelfFoundBot(bot))
+        return false;
+
+    if (CoaBorrowIsBorrowed(bot->GetGUID()))
         return false;
 
     if (!bot->IsInWorld())
@@ -1244,6 +1250,8 @@ void RandomBotLevelMgr::OnPlayerLogout(Player* player)
     // Level brackets: drop the bot from the pending-reset queue. Safe to run even when the
     // brackets sub-feature is disabled, since the queue is then always empty.
     ObjectGuid guid = player->GetGUID();
+    if (!GET_PLAYERBOT_AI(player))
+        CoaBorrowClearMaster(guid);
     _pendingLevelResets.erase(
         std::remove_if(_pendingLevelResets.begin(), _pendingLevelResets.end(),
             [guid](PendingResetEntry const& entry) { return entry.botGuid == guid; }),
@@ -1297,7 +1305,7 @@ class RandomBotLevelPlayerScript : public PlayerScript
 public:
     RandomBotLevelPlayerScript()
         : PlayerScript("RandomBotLevelPlayerScript",
-              { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_LEVEL_CHANGED, PLAYERHOOK_ON_LOGOUT })
+              { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_LEVEL_CHANGED, PLAYERHOOK_ON_LOGOUT, PLAYERHOOK_ON_MAP_CHANGED })
     {
     }
 
@@ -1319,6 +1327,12 @@ public:
     {
         if (sPlayerbotAIConfig.enabled)
             RandomBotLevelMgr::instance().OnPlayerLogout(player);
+    }
+
+    void OnPlayerMapChanged(Player* player) override
+    {
+        if (player && !GET_PLAYERBOT_AI(player) && (!player->GetMap() || !player->GetMap()->Instanceable()))
+            CoaBorrowClearMaster(player->GetGUID());
     }
 };
 

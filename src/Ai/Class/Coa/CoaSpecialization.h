@@ -184,6 +184,17 @@ bool CoaTankNormalDungeonOnly(Player* bot);
 // mount), with AiPlayerbot.CoaCursedFormUpkeep.
 void CoaKeepCursedForm(PlayerbotAI* botAI, Player* bot);
 
+// How far a recruit may stand from the master's level. SameBand: the eight CoA level bands, a single level at
+// the cap, taken as it is (never rebuilt at the master's level). AdjacentBorrow: the neighbouring band, at most
+// three levels away and never across the cap, taken as it is and only in an ordinary five-player dungeon, where
+// the instance scales its creatures to the player's own level. Any: the caller's own level tolerance decides.
+enum class CoaRecruitScope
+{
+    Any,
+    SameBand,
+    AdjacentBorrow
+};
+
 // Recruits a free random bot for the role, of that class when classId is not 0.
 // onlyGuildId: only a bot of that guild (0: any); noInstance: never a bot standing in a dungeon, raid or battleground.
 bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 classId = 0, uint32 onlyGuildId = 0,
@@ -233,12 +244,20 @@ bool CoaQueueMainTankSync(Player* bot);
 // tells whether it already holds a specialization of the role.
 // With AiPlayerbot.CoaSelfFound, only a bot within levelTolerance of the master's level is taken.
 Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<ObjectGuid> const& skip, bool& chosenFits,
-                       uint32 levelTolerance = 0, uint32 onlyGuildId = 0, bool noInstance = false);
+                       uint32 levelTolerance = 0, uint32 onlyGuildId = 0, bool noInstance = false,
+                       CoaRecruitScope scope = CoaRecruitScope::Any);
 
 // Makes the chosen bot ready to play `role` beside `master`: rebuilt at the master's level when more
 // than levelTolerance levels away, given a specialization of the role and its gear, talents spent.
 bool PrepareCoaRecruit(Player* master, Player* chosen, CoaRole role, bool chosenFits, uint32 levelTolerance,
-                       std::string& message);
+                       std::string& message, CoaRecruitScope scope = CoaRecruitScope::Any);
+
+// Bots taken outside the master's own band, kept as they are: never rebuilt, kept out of the level-bracket
+// resets, and released when they leave the group, the group disbands, the master logs out or leaves the instance.
+void CoaBorrowMark(ObjectGuid bot, ObjectGuid master);
+void CoaBorrowClearBot(ObjectGuid bot);
+void CoaBorrowClearMaster(ObjectGuid master);
+bool CoaBorrowIsBorrowed(ObjectGuid bot);
 
 // Whether the bot's class has a specialization of `role` it could switch to (a Wildcard Hero never does here).
 bool CoaCanSwitchRole(Player* bot, CoaRole role);

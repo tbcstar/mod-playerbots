@@ -16,6 +16,46 @@
 // SquidBots bar are rebuilt at the player's level before they join (PrepareCoaRecruit); one invited by hand was not.
 namespace CoaFinderLevelRules
 {
+struct CoaLevelBand
+{
+    uint32_t lower;
+    uint32_t upper;
+};
+
+inline CoaLevelBand GetCoaBand(uint32_t level)
+{
+    if (level <= 9)
+        return {1, 9};
+    if (level <= 19)
+        return {10, 19};
+    if (level <= 29)
+        return {20, 29};
+    if (level <= 39)
+        return {30, 39};
+    if (level <= 49)
+        return {40, 49};
+    if (level <= 54)
+        return {50, 54};
+    if (level <= 59)
+        return {55, 59};
+    return {60, 60};
+}
+
+inline bool SameBand(uint32_t a, uint32_t b) { return GetCoaBand(a).lower == GetCoaBand(b).lower; }
+
+inline bool CanBorrowAdjacent(uint32_t playerLevel, uint32_t botLevel)
+{
+    if (playerLevel >= 60 || botLevel >= 60)
+        return false;
+    long bandGap = long(GetCoaBand(playerLevel).lower) - long(GetCoaBand(botLevel).lower);
+    long levelGap = long(playerLevel) - long(botLevel);
+    if (bandGap < 0)
+        bandGap = -bandGap;
+    if (levelGap < 0)
+        levelGap = -levelGap;
+    return bandGap <= 1 && levelGap <= 3;
+}
+
 constexpr uint32_t FINDER_MIN_LEVEL = 15;
 
 inline bool BlocksFinder(uint32_t playerLevel, uint32_t botLevel, uint32_t maxLevel)

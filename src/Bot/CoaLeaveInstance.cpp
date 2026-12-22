@@ -6,6 +6,7 @@
 #include "CoaLeaveInstance.h"
 
 #include "CoaMissionMgr.h"
+#include "CoaSpecialization.h"
 #include "GameTime.h"
 #include "Group.h"
 #include "GroupMgr.h"
@@ -278,14 +279,22 @@ void CoaLeaveInstance::OnUpdate(Player* player)
 class CoaLeaveInstanceGroupScript : public GroupScript
 {
 public:
-    CoaLeaveInstanceGroupScript() : GroupScript("CoaLeaveInstanceGroupScript", {GROUPHOOK_ON_REMOVE_MEMBER}) {}
+    CoaLeaveInstanceGroupScript()
+        : GroupScript("CoaLeaveInstanceGroupScript", {GROUPHOOK_ON_REMOVE_MEMBER, GROUPHOOK_ON_DISBAND})
+    {
+    }
 
     void OnRemoveMember(Group* group, ObjectGuid guid, RemoveMethod /*method*/, ObjectGuid /*kicker*/,
                         char const* /*reason*/) override
     {
-        if (!group || !group->isLFGGroup())
+        if (!group)
             return;
+        CoaBorrowClearBot(guid);
         Player* player = ObjectAccessor::FindConnectedPlayer(guid);
+        if (player && !GET_PLAYERBOT_AI(player))
+            CoaBorrowClearMaster(guid);
+        if (!group->isLFGGroup())
+            return;
         if (!player || GET_PLAYERBOT_AI(player))
             return;
 
@@ -299,6 +308,21 @@ public:
                 regroup.bots.push_back(bot->GetGUID());
         }
         Schedule(guid, std::move(regroup));
+    }
+
+    void OnDisband(Group* group) override
+    {
+        if (!group)
+            return;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member)
+                continue;
+            CoaBorrowClearBot(member->GetGUID());
+            if (!GET_PLAYERBOT_AI(member))
+                CoaBorrowClearMaster(member->GetGUID());
+        }
     }
 };
 
