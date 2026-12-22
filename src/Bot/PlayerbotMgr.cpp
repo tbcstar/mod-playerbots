@@ -21,6 +21,7 @@
 #include "ObjectAccessor.h"
 #include "ObjectGuid.h"
 #include "ObjectMgr.h"
+#include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
 #include "CoaAltAddon.h"
@@ -314,6 +315,13 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
             PlayerbotHolder::botLoading.erase(holder.GetGuid());
             return;
         }
+    }
+
+    if (!holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_FROM))
+    {
+        LOG_ERROR("playerbots", "Login callback skipped {}: the character row is absent", holder.GetGuid().GetCounter());
+        PlayerbotHolder::botLoading.erase(holder.GetGuid());
+        return;
     }
 
     uint32 botAccountId = holder.GetAccountId();
