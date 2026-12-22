@@ -383,7 +383,11 @@ bool OnAddonWhisper(Player* from, Player* receiver, std::string const& msg)
     }
 
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(receiver);
-    if (!botAI || botAI->GetMaster() != from)
+    if (!botAI)
+        return true;
+    bool const owned = botAI->GetMaster() == from;
+    bool const mate = from->GetGroup() && receiver->GetGroup() == from->GetGroup();
+    if (!owned && !mate)
         return true;
 
     std::string command = msg.substr(5);
@@ -396,20 +400,25 @@ bool OnAddonWhisper(Player* from, Player* receiver, std::string const& msg)
         return true;
     }
     // The key spells bar too (contract of 14/11), and its quick asks Heal / CC / Taunt please (15/11).
-    // And the Info tab's trust and the Mute button, for any bot of the player (3.1.6).
     if (command == "keyspells" || command.rfind("keyspells ", 0) == 0 || command.rfind("keepcd ", 0) == 0 ||
-        command == "qastate" || command.rfind("qa ", 0) == 0 || command == "trust" || command == "mute" ||
-        command.rfind("mute ", 0) == 0)
+        command == "qastate" || command.rfind("qa ", 0) == 0)
     {
         MarkSeen(from);
         CoaAltBags::Enqueue(botAI, command);
         return true;
     }
-    if (!botAI->IsAltBot())
+    // The Info tab's trust and the Mute button talk only to the player's own bots (3.1.6).
+    if (owned && (command == "trust" || command == "mute" || command.rfind("mute ", 0) == 0))
+    {
+        MarkSeen(from);
+        CoaAltBags::Enqueue(botAI, command);
+        return true;
+    }
+    if (command.rfind("HELLO", 0) == 0)
+        MarkSeen(from);
+    if (!botAI->IsAltBot() || !owned)
     {
         // A player with no alt (a raid of random bots) announces the addon to any bot of the group.
-        if (command.rfind("HELLO", 0) == 0)
-            MarkSeen(from);
         return true;
     }
 
