@@ -199,8 +199,10 @@ public:
     // thousands of bots.
     void OnPlayerSave(Player* player) override
     {
-        uint32 const interval =
-            std::min<uint32>(sPlayerbotAIConfig.randomBotSaveInterval, UINT32_MAX / IN_MILLISECONDS) * IN_MILLISECONDS;
+        // A random bot is periodic-saved even when the option is 0: PlayerSaveInterval is 15 minutes for players,
+        // and a bot that drops between saves restarts at its last saved position.
+        uint32 const seconds = sPlayerbotAIConfig.randomBotSaveInterval ? sPlayerbotAIConfig.randomBotSaveInterval : 120;
+        uint32 const interval = std::min<uint32>(seconds, UINT32_MAX / IN_MILLISECONDS) * IN_MILLISECONDS;
         if (interval <= player->GetSaveTimer() || !player->GetSession() || !player->GetSession()->IsBot() ||
             !sRandomPlayerbotMgr.IsRandomBot(player))
             return;

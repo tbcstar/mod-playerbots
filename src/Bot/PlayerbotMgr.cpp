@@ -127,10 +127,33 @@ public:
 
 void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId)
 {
+    // A random-bot login loads the whole character on the world thread, so a burst of them stalls every player
+    // in the world. A stalled login must not hold its slot forever either.
+    constexpr size_t CoaBotLoginsConcurrent = 8;
+    constexpr uint32 CoaBotLoginsPerSecond = 5;
+    static time_t coaLoginWindow = 0;
+    static uint32 coaLoginsStarted = 0;
+    time_t const now = time(nullptr);
+
+    for (auto it = botLoading.begin(); it != botLoading.end();)
+        it = now - it->second.since >= BotLoginStallSeconds ? botLoading.erase(it) : std::next(it);
+
     if (botLoading.find(playerGuid) != botLoading.end())
     {
         LOG_ERROR("playerbots", "AddPlayerBot skipped {}: login already in progress", playerGuid.GetCounter());
         return;
+    }
+
+    if (!masterAccountId)
+    {
+        if (now != coaLoginWindow)
+        {
+            coaLoginWindow = now;
+            coaLoginsStarted = 0;
+        }
+        if (coaLoginsStarted >= CoaBotLoginsPerSecond || botLoading.size() >= CoaBotLoginsConcurrent)
+            return;
+        ++coaLoginsStarted;
     }
 
     // has bot already been added?

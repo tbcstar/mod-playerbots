@@ -144,7 +144,7 @@ AiPlayerbot.DisabledWithoutRealPlayerLogoutDelay = 300
 # 只会拉长它们的自动保存间隔：机器人在登出、关服以及代码有意保存
 # 它们时仍会保存。主人是真实玩家的 randombot 会从下一次保存起恢复为
 # 正常间隔。短于 PlayerSaveInterval 的值会被忽略。
-AiPlayerbot.RandomBotSaveInterval = 0
+AiPlayerbot.RandomBotSaveInterval = 120
 
 ####################################################################################################
 
