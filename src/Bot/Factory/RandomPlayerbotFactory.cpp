@@ -287,105 +287,47 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
         }
     }
 
-    // CONLANG NAME GENERATION
-    LOG_ERROR("playerbots", "No more names left for random bots. Attempting conlang name generation.");
-    const std::string groupCategory = "SCVKRU";
-    const std::string groupFormStart[2][4] = {{"SV", "SV", "VK", "RV"}, {"V", "SU", "VS", "RV"}};
-    const std::string groupFormMid[2][6] = {{"CV", "CVC", "CVC", "CVK", "VC", "VK"},
-                                            {"CV", "CVC", "CVK", "KVC", "VC", "KV"}};
-    const std::string groupFormEnd[2][4] = {{"CV", "VC", "VK", "CV"}, {"RU", "UR", "VR", "V"}};
-    const std::string groupLetter[2][6] = {
-        // S           C                            V               K           R         U
-        {"dtspkThfS", "bcCdfghjkmnNqqrrlsStTvwxyz", "aaeeiouA", "ppttkkbdg", "lmmnrr", "AEO"},
-        {"dtskThfS", "bcCdfghjkmmnNqrrlssStTvwyz", "aaaeeiiuAAEIO", "ppttkbbdg", "lmmnrrr", "AEOy"}};
-    const std::string replaceRule[2][17] = {
-        {"ST", "ka", "ko", "ku", "kr", "S", "T", "C", "N", "jj", "AA", "AI", "A", "E", "O", "I", "aa"},
-        {"sth", "ca", "co", "cu", "cr", "sh", "th", "ch", "ng", "dg", "A", "ayu", "ai", "ei", "ou", "iu", "ae"}};
-
-    const auto gender = static_cast<uint8>(raceAndGender) % 2;
-
+    // CHINESE NAME GENERATION: the pool ran dry, so build a 时光 name from Chinese characters only.
+    LOG_ERROR("playerbots", "No more names left for random bots. Generating a Chinese name.");
+    static std::vector<std::string_view> const syllables = {
+        "阿", "安", "白", "百", "柏", "邦", "宝", "北", "本", "必", "冰", "波", "博", "布", "财", "彩",
+        "灿", "苍", "昌", "长", "常", "超", "朝", "晨", "成", "程", "诚", "川", "春", "纯", "慈", "达",
+        "大", "丹", "道", "德", "登", "迪", "典", "东", "冬", "都", "恩", "尔", "发", "方", "芳", "飞",
+        "菲", "丰", "风", "峰", "锋", "福", "富", "刚", "高", "格", "古", "谷", "冠", "光", "广", "贵",
+        "国", "海", "汉", "豪", "浩", "和", "恒", "宏", "洪", "鸿", "厚", "华", "怀", "欢", "辉", "会",
+        "慧", "吉", "纪", "嘉", "佳", "建", "剑", "健", "江", "杰", "金", "津", "锦", "京", "经", "晶",
+        "景", "敬", "静", "久", "巨", "军", "君", "俊", "开", "凯", "康", "可", "克", "坤", "昆", "来",
+        "兰", "蓝", "朗", "乐", "雷", "磊", "礼", "李", "力", "立", "利", "良", "梁", "林", "灵", "凌",
+        "刘", "龙", "隆", "卢", "陆", "路", "伦", "罗", "洛", "马", "曼", "茂", "梅", "美", "孟", "米",
+        "民", "敏", "明", "铭", "木", "慕", "穆", "纳", "南", "宁", "牛", "诺", "欧", "培", "佩", "鹏",
+        "平", "朴", "奇", "齐", "千", "强", "乔", "秦", "青", "清", "秋", "全", "泉", "群", "仁", "任",
+        "日", "荣", "容", "如", "瑞", "若", "三", "森", "沙", "山", "善", "尚", "少", "申", "深", "生",
+        "圣", "盛", "师", "施", "石", "时", "士", "世", "守", "寿", "书", "帅", "双", "顺", "思", "松",
+        "苏", "素", "孙", "索", "塔", "太", "泰", "唐", "涛", "天", "田", "铁", "庭", "同", "童", "图",
+        "团", "托", "万", "王", "旺", "威", "伟", "卫", "文", "武", "西", "希", "锡", "夏", "先", "贤",
+        "祥", "向", "项", "肖", "谢", "新", "星", "兴", "雄", "秀", "徐", "许", "旭", "学", "雪", "迅",
+        "亚", "严", "岩", "阳", "杨", "洋", "耀", "野", "叶", "一", "伊", "衣", "以", "义", "亦", "意",
+        "毅", "银", "英", "鹰", "迎", "营", "永", "勇", "优", "尤", "友", "宇", "羽", "雨", "玉", "元",
+        "原", "远", "月", "岳", "云", "允", "泽", "增", "展", "张", "章", "昭", "赵", "哲", "振", "正",
+        "政", "之", "志", "智", "中", "忠", "众", "舟", "周", "洲", "竹", "主", "祝", "庄", "卓", "子",
+        "宗", "祖", "佐", "作",
+    };
     tries = 10;
     while (--tries)
     {
-        botName.clear();
-        // Build name from groupForms
-        // Pick random start group
-        botName = groupFormStart[gender][rand() % 4];
-        // Pick up to 2 and then up to 1 additional middle group
-        for (int i = 0; i < rand() % 3 + rand() % 2; i++)
-        {
-            botName += groupFormMid[gender][rand() % 6];
-        }
-        // Pick up to 1 end group
-        botName += rand() % 2 ? groupFormEnd[gender][rand() % 4] : "";
-        // If name is single letter add random end group
-        botName += (botName.size() < 2) ? groupFormEnd[gender][rand() % 4] : "";
+        std::string chineseName(COA_BOT_NAME_PREFIX);
+        for (uint8 part = 0; part < 2 + rand() % 2; ++part)
+            chineseName += syllables[urand(0, static_cast<uint32>(syllables.size()) - 1)];
 
-        // Replace Catagory value with random Letter from that Catagory's Letter string for a given bot gender
-        for (size_t i = 0; i < botName.size(); i++)
-        {
-            botName[i] = groupLetter[gender][groupCategory.find(botName[i])]
-                                    [rand() % groupLetter[gender][groupCategory.find(botName[i])].size()];
-        }
-
-        // Itterate over replace rules
-        for (int i = 0; i < 17; i++)
-        {
-            int j = botName.find(replaceRule[0][i]);
-            while (j > -1)
-            {
-                botName.replace(j, replaceRule[0][i].size(), replaceRule[1][i]);
-                j = botName.find(replaceRule[0][i]);
-            }
-        }
-
-        // Capitalize first letter
-        botName[0] -= 32;
-
-        // CoA operation: even the conlang fallback carries the 时光 prefix, so no bot is ever created without it.
-        botName = CoaBotPrefixedName(botName);
-
-        // Same tolerance as the pooled path above: the prefixed conlang name is mixed-script by construction.
-        if (ObjectMgr::CheckPlayerName(botName) != CHAR_NAME_SUCCESS && !CoaBotNameHasPrefix(botName))
-        {
-            botName.clear();
+        if (ObjectMgr::CheckPlayerName(chineseName) != CHAR_NAME_SUCCESS)
             continue;
-        }
         CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
-        stmt->SetData(0, botName);
-
+        stmt->SetData(0, chineseName);
         if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
-        {
-            botName.clear();
             continue;
-        }
-        return botName;
+        return chineseName;
     }
 
-    // TRUE RANDOM NAME GENERATION
-    LOG_ERROR("playerbots", "Con​lang name generation failed. True random name fallback.");
-    tries = 10;
-    while (--tries)
-    {
-        for (uint8 i = 0; i < 10; i++)
-        {
-            botName += (i == 0 ? 'A' : 'a') + rand() % 26;
-        }
-        if (ObjectMgr::CheckPlayerName(botName) != CHAR_NAME_SUCCESS)  // Checks for reservation & profanity, too
-        {
-            botName.clear();
-            continue;
-        }
-        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
-        stmt->SetData(0, botName);
-
-        if (PreparedQueryResult result = CharacterDatabase.Query(stmt))
-        {
-            botName.clear();
-            continue;
-        }
-        return botName;
-    }
     LOG_ERROR("playerbots", "Random name generation failed.");
     botName.clear();
     return botName;
