@@ -90,7 +90,8 @@ uint8 GuidManageAction::GetRankId(Player* member)
 
 bool GuildInviteAction::isUseful()
 {
-    return bot->GetGuildId() && sGuildMgr->GetGuildById(bot->GetGuildId())->HasRankRight(bot, GR_RIGHT_INVITE);
+    // Server rule: bots never invite anyone into a guild.
+    return false;
 }
 
 bool GuildInviteAction::PlayerIsValid(Player* member)

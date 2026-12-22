@@ -216,7 +216,7 @@ AiPlayerbot.AllowTrustedAccountBots = 0
 AiPlayerbot.RandomBotGuildNearby = 0
 
 # 随机机器人创建的公会数量
-# 默认值：0（禁用）。启用 CoA 新人公会时保持 0，避免随机机器人被拉进独立的机器人公会。
+# 默认值：0（禁用）。本服为 0：不再自动把随机机器人分配/拉进任何公会。
 AiPlayerbot.RandomBotGuildCount = 0
 
 # 随机机器人公会的最大成员数（最小值硬编码为 10）
@@ -3306,7 +3306,7 @@ AiPlayerbot.CoaWorld.Guilds.Balance = 1
 AiPlayerbot.CoaWorld.Guilds.Motd = 1
 AiPlayerbot.CoaWorld.Guilds.Chat = 1
 AiPlayerbot.CoaWorld.Guilds.RecruitMinutes = 45
-AiPlayerbot.CoaWorld.Guilds.Help = 1
+AiPlayerbot.CoaWorld.Guilds.Help = 0
 AiPlayerbot.CoaWorld.Guilds.GiftHours = 168
 
 #    AiPlayerbot.CoaWorld.Guilds.Orders
@@ -3317,7 +3317,7 @@ AiPlayerbot.CoaWorld.Guilds.GiftHours = 168
 #                     delivery at the price it paid. Nothing while Guilds.Enable is 0.
 #        Default:     1 - on (under Guilds.Enable)
 
-AiPlayerbot.CoaWorld.Guilds.Orders = 1
+AiPlayerbot.CoaWorld.Guilds.Orders = 0
 
 #    AiPlayerbot.CoaWorld.Guilds.OrdersPerDay
 #        Description: Orders a player may place a day (0 none, 50 at most).
@@ -3350,7 +3350,7 @@ AiPlayerbot.CoaWorld.Guilds.OrderCombined = 1
 #                     rank's rights and daily withdrawals (the bank's log shows it) and mails them free.
 #        Default:     1 (enabled)
 
-AiPlayerbot.CoaWorld.Guilds.OrderGuildBank = 1
+AiPlayerbot.CoaWorld.Guilds.OrderGuildBank = 0
 
 #    AiPlayerbot.CoaWorld.Guilds.OrderPersonalBank
 #        Description: The guildmates' own banks count with their bags for an order (with
@@ -3365,7 +3365,7 @@ AiPlayerbot.CoaWorld.Guilds.OrderPersonalBank = 1
 #                     One every GearDays at most. Nothing while Guilds.Enable is 0.
 #        Default:     1 - on (under Guilds.Enable)
 
-AiPlayerbot.CoaWorld.Guilds.Gear = 1
+AiPlayerbot.CoaWorld.Guilds.Gear = 0
 
 #    AiPlayerbot.CoaWorld.Guilds.GearDays
 #        Description: Days between two gifts of gear to the same player (1 to 60).
@@ -3712,7 +3712,7 @@ AiPlayerbot.CoaWorld.Guilds.Addon = 1
 #        Description: Minutes between two bot charters of a side.
 #        Default:     60
 
-# 本服机器人只进新人公会（CoA.StarterGuild），关闭机器人自建公会与签公会章程。
+# 本服机器人不自动加入任何公会（不再强制进新人公会）：关闭机器人自建公会与签公会章程。
 AiPlayerbot.CoaWorld.Guilds.Charters = 0
 AiPlayerbot.CoaWorld.Guilds.UnguildedPercent = 30
 AiPlayerbot.CoaWorld.Guilds.CharterMinutes = 60
@@ -3739,7 +3739,7 @@ AiPlayerbot.CoaWorld.Guilds.Greetings = 1
 #        Description: With AnswerAsk on: minutes before the same player's ask is answered again.
 #        Default:     30
 
-AiPlayerbot.CoaWorld.Guilds.AnswerAsk = 1
+AiPlayerbot.CoaWorld.Guilds.AnswerAsk = 0
 AiPlayerbot.CoaWorld.Guilds.AnswerAskMinutes = 30
 
 #    AiPlayerbot.CoaWorld.Chatter.BgEnd

@@ -95,6 +95,11 @@ std::string PlayerbotGuildMgr::AssignToGuild(Player* player)
     if (!player)
         return "";
 
+    // Server rule: RandomBotGuildCount = 0 disables automatic guild assignment entirely
+    // (no new bot guild and no joining an existing bot guild).
+    if (sPlayerbotAIConfig.randomBotGuildCount == 0)
+        return "";
+
     // CoA World (Guilds.UnguildedPercent): some bots stay without a guild, for players to meet and sign with.
     if (!CoaWorldGuildMayJoin())
         return "";

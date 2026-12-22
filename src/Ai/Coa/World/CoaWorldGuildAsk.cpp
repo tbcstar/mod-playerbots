@@ -56,6 +56,8 @@ using namespace CoaWorld;
 using namespace CoaWorldGuildAskRules;
 
 constexpr char const* PREFIX = "AiPlayerbot.CoaWorld.Guilds.";
+// Server rule: bots never invite players into any guild.
+constexpr bool BOT_GUILD_INVITES_ALLOWED = false;
 constexpr uint32 UPDATE_MS = 1 * IN_MILLISECONDS;
 constexpr float NEAR_YARDS = 30.0f;  // the officer answers aloud within this, else by whisper
 
@@ -265,7 +267,8 @@ private:
 void LoadSettings()
 {
     auto key = [](char const* name) { return std::string(PREFIX) + name; };
-    settings.enabled = sConfigMgr->GetOption<bool>(key("Enable"), true, false) &&
+    settings.enabled = BOT_GUILD_INVITES_ALLOWED &&
+                       sConfigMgr->GetOption<bool>(key("Enable"), true, false) &&
                        sConfigMgr->GetOption<bool>(key("AnswerAsk"), ANSWER_ASK_DEFAULT, false);
     settings.restSeconds = std::max<uint32>(1, sConfigMgr->GetOption<uint32>(key("AnswerAskMinutes"), 30, false)) * MINUTE;
 }
@@ -350,7 +353,7 @@ public:
 };
 }  // namespace
 
-Guild* CoaWorldGuildAsk::InvitingGuild(Player* bot) { return OfficerGuild(bot); }
+Guild* CoaWorldGuildAsk::InvitingGuild(Player* /*bot*/) { return nullptr; }
 
 void CoaWorldGuildAsk::RecruitCall(Player* bot)
 {
