@@ -229,21 +229,6 @@ public:
             PlayerbotsMgr::instance().AddPlayerbotData(player, false);
             sRandomPlayerbotMgr.OnPlayerLogin(player);
 
-            // Before modifying the following messages, please make sure it does not violate the GNU GPLv2
-            // license especially if you are distributing a repack or hosting a public server
-            // e.g. you can replace the URL with your own repository,
-            // but it should be publicly accessible and include all modifications you've made
-            if (sPlayerbotAIConfig.enabled)
-            {
-                ChatHandler(player->GetSession()).SendSysMessage(
-                    "|cffff0000机器人不接受玩家、插件、GM 控制台或 SOAP 的指令（运营设置，配置无法打开）。|r "
-                    "|cffcccccc无需安装任何机器人控制插件。|r");
-                // The source of this build (mod-playerbots and every CoA change) stays linked here.
-                ChatHandler(player->GetSession()).SendSysMessage(
-                    std::string("|cff00ff00CoA 机器人|r |cff00ccffv") + COA_BOTS_VERSION +
-                    "|r (|cff00ccffmod-playerbots|r) |cffcccccchttps://github.com/Zyth45/mod-playerbots|r");
-            }
-
             if (sPlayerbotAIConfig.enabled || sPlayerbotAIConfig.randomBotAutologin)
             {
                 std::string maxAllowedBotCount = std::to_string(sRandomPlayerbotMgr.GetMaxAllowedBotCount());

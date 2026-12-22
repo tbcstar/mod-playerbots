@@ -84,7 +84,7 @@ public:
     // (version, pmon) do not call this.
     static bool RefusedByPlayerControl(ChatHandler* handler)
     {
-        handler->SendSysMessage("运营设置：机器人不接受玩家、插件、GM 控制台或 SOAP 的指令（硬约束，配置无法打开）。");
+        handler->SendSysMessage("运营设置：GM 控制台与 SOAP 不接受机器人控制指令（机器人只按 AI 自动运行）。");
         CoaBotAccountGuard::Refuse(".playerbots bot control command",
                                    handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr);
         return true;
