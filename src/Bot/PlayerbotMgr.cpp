@@ -1076,7 +1076,7 @@ bool PlayerbotMgr::HandlePlayerbotMgrCommand(ChatHandler* handler, char const* a
     // Hard CoA rule (2026-12-04): .playerbots never runs a bot command, whoever sends it.
     if (!CoaBotAccountGuard::PlayerControlAllowed())
     {
-        handler->PSendSysMessage("|cffff0000运营设置：机器人不接受玩家、插件、GM 控制台或 SOAP 的指令（硬约束，配置无法打开）。|r");
+        handler->PSendSysMessage("|cffff0000运营设置：GM 控制台与 SOAP 不接受机器人指令；玩家插件控制见 AiPlayerbot.CoaPlayerAddonControl。|r");
         return false;
     }
 

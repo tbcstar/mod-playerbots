@@ -1365,7 +1365,13 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
     if (!CoaBotAccountGuard::PlayerControlAllowed() && fromPlayer && !GET_PLAYERBOT_AI(fromPlayer))
-        return;
+    {
+        bool const ownAddon = CoaBotAccountGuard::PlayerAddonControlAllowed() &&
+                              (GetMaster() == fromPlayer ||
+                               (bot->GetGroup() && fromPlayer->GetGroup() == bot->GetGroup()));
+        if (!ownAddon)
+            return;
+    }
 
     if (!GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, type != CHAT_MSG_WHISPER, fromPlayer))
         return;

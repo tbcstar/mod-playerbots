@@ -24,8 +24,11 @@
 // Only accounts this module creates itself may hold a bot: RandomPlayerbotFactory::CreateAccount writes
 // <AiPlayerbot.RandomBotAccountPrefix><number> ("rndbot0", "rndbot17", ...), so a bot account is a
 // prefix followed by digits and nothing else. Player accounts never become bots, and no configuration
-// value may open the player control gates again: PlayerControlAllowed() and SelfBotAllowed() answer false
-// for every configuration, so a configuration can only ever make the server stricter, never looser.
+// value may open the console, command-server or sentence-order gates: PlayerControlAllowed() and
+// SelfBotAllowed() answer false for every configuration, so a configuration can only ever make the server
+// stricter, never looser. The one deliberate exception is the SquidBots Lite addon protocol
+// (2026-12-22): AiPlayerbot.CoaPlayerAddonControl lets a real player command its own bots, or the bots of
+// its group, through the addon whispers and the group "WHO?" — see PlayerAddonControlAllowed().
 //
 // This is the only copy of the rule. mod-playerbots-immersion used to keep a second header of the same name
 // that compared the prefix case-sensitively: the bot accounts in the field are RNDBOT0, RNDBOT1, ... while
@@ -99,6 +102,15 @@ namespace CoaBotAccountGuard
     // Hard operating rules: always false, whatever AiPlayerbot.PlayerControl / AiPlayerbot.SelfBotLevel say.
     inline bool PlayerControlAllowed() { return false; }
     inline bool SelfBotAllowed() { return false; }
+
+    // AiPlayerbot.CoaPlayerAddonControl: the SquidBots Lite addon protocol (SQBA whispers, the group "WHO?")
+    // may reach a real player's own bots, or the bots of its group, when the operation turns this on. Everything
+    // else stays closed: the console, the TCP command server and the sentence orders keep asking
+    // PlayerControlAllowed(), which never yields.
+    inline bool PlayerAddonControlAllowed()
+    {
+        return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaPlayerAddonControl", false);
+    }
 
     // One warning per (entry point, actor) every 60 s: a hostile client cannot flood the log.
     inline void Refuse(char const* entry, Player* actor)

@@ -375,9 +375,12 @@ public:
 
         if (lang == LANG_ADDON)
         {
-            // AiPlayerbot.PlayerControl = 0: no addon traffic reaches a bot (the SquidBots Lite protocol is a command
-            // channel, whoever owns the client). A bot's own addon traffic is the module's business and still goes on.
-            if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
+            // AiPlayerbot.CoaPlayerAddonControl: the SquidBots Lite protocol reaches the player's own bots and the
+            // bots of its group. Without it no addon traffic from a real player reaches a bot (it is a command
+            // channel, whoever owns the client); a bot's own addon traffic is the module's business and still goes on.
+            if (!CoaBotAccountGuard::PlayerControlAllowed() && !CoaBotAccountGuard::PlayerAddonControlAllowed() &&
+                !GET_PLAYERBOT_AI(player))
+                return true;
                 return true;
 
             CoaAltAddon::OnAddonWhisper(player, receiver, msg);
@@ -416,7 +419,8 @@ public:
         // Only the SquidBots Lite "WHO?" gets an answer from the bots of the group (CoaBotIdentify).
         if (lang == LANG_ADDON)
         {
-            if (!CoaBotAccountGuard::PlayerControlAllowed() && !GET_PLAYERBOT_AI(player))
+            if (!CoaBotAccountGuard::PlayerControlAllowed() && !CoaBotAccountGuard::PlayerAddonControlAllowed() &&
+                !GET_PLAYERBOT_AI(player))
                 return true;
 
             CoaBotIdentify::OnGroupAddonMessage(player, type, msg, group);

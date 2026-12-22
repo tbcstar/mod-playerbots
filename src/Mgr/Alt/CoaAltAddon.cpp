@@ -366,12 +366,20 @@ bool OnAddonWhisper(Player* from, Player* receiver, std::string const& msg)
     if (!from || !receiver || msg.compare(0, 5, "SQBA\t") != 0)
         return false;
 
-    // Hard CoA rule: the SQBA/SQBW protocol never commands a bot from a client, whatever AiPlayerbot.PlayerControl
-    // says; only the module's own bot speech (a bot as `from`) passes this point.
+    // AiPlayerbot.CoaPlayerAddonControl: a real player's SQBA commands its own bots (master is that player) and the
+    // bots of its group; without it only the module's own bot speech (a bot as `from`) passes this point.
     if (!GET_PLAYERBOT_AI(from))
     {
-        CoaBotAccountGuard::Refuse("SQBA addon command", from);
-        return false;
+        PlayerbotAI* const receiverAI = GET_PLAYERBOT_AI(receiver);
+        bool const open = CoaBotAccountGuard::PlayerAddonControlAllowed() && receiverAI &&
+                          (receiverAI->GetMaster() == from ||
+                           (from->GetGroup() && receiver->GetGroup() &&
+                            receiver->GetGroup() == from->GetGroup()));
+        if (!open)
+        {
+            CoaBotAccountGuard::Refuse("SQBA addon command", from);
+            return false;
+        }
     }
 
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(receiver);
