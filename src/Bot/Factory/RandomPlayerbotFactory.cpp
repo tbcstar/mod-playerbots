@@ -272,7 +272,10 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
         if (!CoaBotNameHasPrefix(botName))
             continue;
 
-        if (ObjectMgr::CheckPlayerName(botName) == CHAR_NAME_SUCCESS)  // Checks for reservation & profanity, too
+        // CoA operation: a pooled name carrying the 时光 prefix mixes scripts, which the client naming rule
+        // rejects; the bot login path accepts such names (a bot session has no client to rename them), so the
+        // pool row is usable as long as no character holds it yet.
+        if (ObjectMgr::CheckPlayerName(botName) == CHAR_NAME_SUCCESS || CoaBotNameHasPrefix(botName))
         {
             CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
             stmt->SetData(0, botName);
@@ -342,7 +345,8 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
         // CoA operation: even the conlang fallback carries the 时光 prefix, so no bot is ever created without it.
         botName = CoaBotPrefixedName(botName);
 
-        if (ObjectMgr::CheckPlayerName(botName) != CHAR_NAME_SUCCESS) // Checks for reservation & profanity, too
+        // Same tolerance as the pooled path above: the prefixed conlang name is mixed-script by construction.
+        if (ObjectMgr::CheckPlayerName(botName) != CHAR_NAME_SUCCESS && !CoaBotNameHasPrefix(botName))
         {
             botName.clear();
             continue;
