@@ -916,12 +916,13 @@ bool PlayerbotAIConfig::Initialize()
     missionsRiskMailEvery = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailEvery", 20, false);
     missionsRiskMailMinutes = sConfigMgr->GetOption<uint32>("AiPlayerbot.Missions.RiskMailMinutes", 15, false);
     altChatToAddon = sConfigMgr->GetOption<bool>("AiPlayerbot.AltChatToAddon", true, false);
-    // 2026-12-22: AiPlayerbot.CoaHostBotControl reopens the host gates on purpose (players, the GM chat, the
-    // console, SOAP and the TCP command server); off by default, so the rule of 2026-12-04 stays the default.
+    // 2026-12-22: AiPlayerbot.CoaHostBotControl opens the host gates (players, the GM chat, the console, SOAP
+    // and the TCP command server). Default on: plugin recruitment sends .playerbots coa, and a missing key in
+    // an older or reset config must not silently disable it. Set it to 0 explicitly to close the host gates.
     // AiPlayerbot.PlayerControl is the older name of the same intent, read for an operator coming from it.
     {
         bool const legacyPlayerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.PlayerControl", false, false);
-        playerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaHostBotControl", false, false);
+        playerControl = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaHostBotControl", true, false);
         if (legacyPlayerControl && !playerControl)
             LOG_ERROR("playerbots",
                       "AiPlayerbot.PlayerControl = 1 has no effect: set AiPlayerbot.CoaHostBotControl = 1 to let "

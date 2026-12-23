@@ -25,11 +25,10 @@
 // <AiPlayerbot.RandomBotAccountPrefix><number> ("rndbot0", "rndbot17", ...), so a bot account is a
 // prefix followed by digits and nothing else. Player accounts never become bots.
 //
-// AiPlayerbot.CoaHostBotControl = 0 (the default) keeps the hard rule of 2026-12-04: no configuration
-// value opens the console, command-server or sentence-order gates there, so a configuration can only ever
-// make the server stricter, never looser. Set to 1, it reopens them on purpose, for an operator who wants
-// the GM chat, the console and SOAP to command bots as well: PlayerControlAllowed() then answers true and
-// sPlayerbotAIConfig.playerControl follows. SelfBotAllowed() still answers false.
+// AiPlayerbot.CoaHostBotControl = 1 (the default) lets players, the GM chat, the console and SOAP command bots:
+// PlayerControlAllowed() then answers true and sPlayerbotAIConfig.playerControl follows. A missing key is
+// treated as 1 so an older or reset configuration does not silently disable addon recruitment; set it to 0
+// explicitly to close the host gates. SelfBotAllowed() still answers false.
 //
 // The addon exception stays: AiPlayerbot.CoaPlayerAddonControl lets a real player command its own bots, or
 // the bots of its group, through the SquidBots Lite addon whispers and the group "WHO?" — see
@@ -107,7 +106,7 @@ namespace CoaBotAccountGuard
     // AiPlayerbot.CoaHostBotControl: the host gate (players, GM chat, console, SOAP, command server).
     inline bool PlayerControlAllowed()
     {
-        return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaHostBotControl", false);
+        return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaHostBotControl", true);
     }
     inline bool SelfBotAllowed() { return false; }
 
@@ -116,7 +115,7 @@ namespace CoaBotAccountGuard
     // else stays closed unless AiPlayerbot.CoaHostBotControl opens the host gate.
     inline bool PlayerAddonControlAllowed()
     {
-        return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaPlayerAddonControl", false);
+        return sConfigMgr->GetOption<bool>("AiPlayerbot.CoaPlayerAddonControl", true);
     }
 
     // One warning per (entry point, actor) every 60 s: a hostile client cannot flood the log.

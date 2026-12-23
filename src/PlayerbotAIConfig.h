@@ -466,10 +466,10 @@ public:
     bool missionsHighRisk;
     uint32 missionsRiskMailEvery;
     uint32 missionsRiskMailMinutes;
-    // AiPlayerbot.PlayerControl: read from the configuration for the log line only, then forced off. A client, an
-    // addon, a GM, the console or SOAP never commands a bot (hard CoA rule, 2026-12-04): the gates ask
-    // CoaBotAccountGuard::PlayerControlAllowed(), which answers false whatever this value says.
-    bool playerControl = false;
+    // AiPlayerbot.CoaHostBotControl (legacy name AiPlayerbot.PlayerControl): when on (the default), players, the GM
+    // chat, the console and SOAP may command bots. The gates ask CoaBotAccountGuard::PlayerControlAllowed(), which
+    // reads the configuration and defaults to true when the key is absent.
+    bool playerControl = true;
     // Alts and the SquidBots Lite addon (CoaAltAddon).
     bool altChatToAddon;
     bool catchUpQuestChains;
