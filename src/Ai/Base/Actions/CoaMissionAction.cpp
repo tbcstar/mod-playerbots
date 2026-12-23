@@ -38,6 +38,23 @@ constexpr uint32 MISSION_HIGH_RISK_AURA = 1004019;
 // leaves the map or logs out.
 constexpr uint32 MISSION_WATCH_SPELL = 2096;
 
+// The skill names for the player: CoaMissionMgr::SkillName is also part of the addon protocol and stays English.
+std::string SkillText(uint32 skillId)
+{
+    std::string const name = CoaMissionMgr::SkillName(skillId);
+    if (name == "mining")
+        return "采矿";
+    if (name == "herbalism")
+        return "草药学";
+    if (name == "skinning")
+        return "剥皮";
+    if (name == "fishing")
+        return "钓鱼";
+    if (name == "cloth")
+        return "布料";
+    return name;
+}
+
 // The picks and knives LootObject::IsLootPossible accepts: any carried item of the tool's category.
 bool HasMiningPick(Player* bot) { return LootObject::HasGatherTool(bot, SKILL_MINING); }
 bool HasSkinningKnife(Player* bot) { return LootObject::HasGatherTool(bot, SKILL_SKINNING); }
@@ -130,14 +147,14 @@ bool CoaMissionAction::Execute(Event event)
 
     if (!sPlayerbotAIConfig.missionsEnable)
     {
-        botAI->TellMasterNoFacing("Mission refused: missions are disabled on this server.");
+        botAI->TellMasterNoFacing("任务已拒绝：本服务器未开启任务功能。");
         return true;
     }
     // Other bots of the group answer only a real request, not a status asked to the whole party.
     if (!CoaMissionMgr::IsMissionBot(bot, requester))
     {
         if (word == "gather")
-            botAI->TellMasterNoFacing("Mission refused: missions are only for your own characters, asked by you.");
+            botAI->TellMasterNoFacing("任务已拒绝：任务只能由你指挥自己的角色来发起。");
         return true;
     }
 
@@ -167,24 +184,24 @@ bool CoaMissionAction::Execute(Event event)
         }
         std::string refused;
         if (!sCoaMissionMgr.IsOnMission(bot))
-            refused = "I am not on a mission";
+            refused = "我没有在执行任务";
         else if (requester->GetMapId() != bot->GetMapId())
-            refused = "you are on another continent";
+            refused = "你在另一块大陆上";
         else if (!seen && (requester->GetViewpoint() || requester->GetVehicle() || requester->GetCharmGUID()))
-            refused = "you already see through other eyes";
+            refused = "你已经在透过其他视角观察了";
         else if (!seen)
         {
             Aura* const aura = requester->AddAura(MISSION_WATCH_SPELL, bot);
             if (!aura)
-                refused = "the view would not hold";
+                refused = "这个视角无法维持";
             else
             {
                 aura->SetMaxDuration(-1);
                 aura->SetDuration(-1);
             }
         }
-        botAI->TellMasterNoFacing(refused.empty() ? "Watch on: " + ZoneNameOf(bot->GetZoneId()) + "."
-                                                  : "Watch refused: " + refused + ".");
+        botAI->TellMasterNoFacing(refused.empty() ? "视角已开启：" + ZoneNameOf(bot->GetZoneId()) + "。"
+                                                  : "视角已拒绝：" + refused + "。");
         return true;
     }
 
@@ -221,16 +238,16 @@ bool CoaMissionAction::Execute(Event event)
 
         std::string error;
         if (!item)
-            botAI->TellMasterNoFacing("Usage: mission order <item link or id> [count] [minutes]");
+            botAI->TellMasterNoFacing("用法：mission order <item link or id> [count] [minutes]");
         else if (!Start(requester, minutes, 0, error, item, count, rest.find(" risk") != std::string::npos))
-            botAI->TellMasterNoFacing("Order refused: " + error + ".");
+            botAI->TellMasterNoFacing("订单已拒绝：" + error + "。");
         return true;
     }
 
     if (word == "stop")
     {
         if (sCoaMissionMgr.IsOnMission(bot))
-            sCoaMissionMgr.Finish(bot, "stopped by you");
+            sCoaMissionMgr.Finish(bot, "被你停下了");
         else
             botAI->TellMasterNoFacing(sCoaMissionMgr.StatusLine(bot));
         return true;
@@ -238,8 +255,8 @@ bool CoaMissionAction::Execute(Event event)
 
     if (word == "help")
     {
-        botAI->TellMasterNoFacing("Usage: mission gather [minutes] [mining|herbalism|skinning|fishing|cloth], mission order "
-                                  "<item> [count] [minutes], mission status, mission stop");
+        botAI->TellMasterNoFacing("用法：mission gather [minutes] [mining|herbalism|skinning|fishing|cloth]、mission order "
+                                  "<item> [count] [minutes]、mission status、mission stop");
         return true;
     }
 
@@ -267,7 +284,7 @@ bool CoaMissionAction::Execute(Event event)
 
     std::string error;
     if (!Start(requester, minutes, skillId, error, 0, 0, risk))
-        botAI->TellMasterNoFacing("Mission refused: " + error + ".");
+        botAI->TellMasterNoFacing("任务已拒绝：" + error + "。");
     return true;
 }
 
@@ -276,25 +293,25 @@ bool CoaMissionAction::Start(Player* requester, uint32 minutes, uint32 skillId, 
 {
     if (sCoaMissionMgr.IsOnMission(bot))
     {
-        error = "I am already on a mission (whisper \"mission stop\" first)";
+        error = "我已经在执行任务（请先密语 \"mission stop\"）";
         return false;
     }
     if (!bot->IsAlive())
-        error = "I am dead";
+        error = "我已死亡";
     else if (bot->IsInCombat())
-        error = "I am in combat";
+        error = "我正在战斗中";
     else if (bot->IsInFlight())
-        error = "I am on a flight";
+        error = "我正在飞行中";
     else if (!bot->GetMap() || bot->GetMap()->Instanceable())
-        error = "I am in an instance";
+        error = "我在副本中";
     else if (bot->InBattleground() || bot->InArena() || bot->InBattlegroundQueue())
-        error = "I am in a battleground or its queue";
+        error = "我在战场中或战场队列里";
     else if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE)
-        error = "I am in the dungeon finder";
+        error = "我在地下城查找器中";
     else if (bot->HasAura(MISSION_HIGH_RISK_AURA) && !sPlayerbotAIConfig.missionsHighRisk)
-        error = "I am in High Risk";
+        error = "我正处于高风险状态";
     else if (bot->HasAura(MISSION_HIGH_RISK_AURA) && !risk)
-        error = "I am in High Risk (add \"risk\" to accept: mission gather 60 risk)";
+        error = "我正处于高风险状态（加上 \"risk\" 以接受：mission gather 60 risk）";
     if (!error.empty())
         return false;
 
@@ -307,13 +324,13 @@ bool CoaMissionAction::Start(Player* requester, uint32 minutes, uint32 skillId, 
         orderNodes = TravelMgr::NodesYielding(orderItem, skillId, reqSkill);
         if (orderNodes.empty())
         {
-            error = asked ? "that item does not come from " + CoaMissionMgr::SkillName(asked)
-                          : "that item does not come from an ore, a herb, a beast to skin, fishing or cloth";
+            error = asked ? "这种物品不是通过" + SkillText(asked) + "获得的"
+                          : "这种物品不来自矿石、草药、可剥皮的野兽、钓鱼或布料";
             return false;
         }
         if (SkillOf(bot, skillId) && SkillOf(bot, skillId) < reqSkill)
         {
-            error = "I need " + std::to_string(reqSkill) + " in " + CoaMissionMgr::SkillName(skillId) + " for that";
+            error = "做这个需要" + SkillText(skillId) + "达到 " + std::to_string(reqSkill) + " 点";
             return false;
         }
     }
@@ -329,19 +346,19 @@ bool CoaMissionAction::Start(Player* requester, uint32 minutes, uint32 skillId, 
     uint32 const skinning = SkillOf(bot, SKILL_SKINNING);
     uint32 const fishing = FishingSpellOf(bot) ? SkillOf(bot, SKILL_FISHING) : 0;
     if (skillId == SKILL_MINING && !mining)
-        error = "I do not know mining";
+        error = "我不会采矿";
     else if (skillId == SKILL_MINING && !pick)
-        error = "I have no mining pick";
+        error = "我没有采矿镐";
     else if (skillId == SKILL_HERBALISM && !herbalism)
-        error = "I do not know herbalism";
+        error = "我不会草药学";
     else if (skillId == SKILL_SKINNING && !skinning)
-        error = "I don't know skinning";
+        error = "我不会剥皮";
     else if (skillId == SKILL_SKINNING && !knife)
-        error = "I have no skinning knife";
+        error = "我没有剥皮刀";
     else if (skillId == SKILL_FISHING && !fishing)
-        error = "I don't know fishing";
+        error = "我不会钓鱼";
     else if (skillId == SKILL_FISHING && !pole)
-        error = "I have no fishing pole";
+        error = "我没有鱼竿";
     else if (!skillId)
     {
         bool const canMine = mining && pick;
@@ -375,14 +392,14 @@ bool CoaMissionAction::Start(Player* requester, uint32 minutes, uint32 skillId, 
     }
     if (!cell && orderItem)
     {
-        error = "I know no spot for that on this continent at my level";
+        error = "在我这个等级，这片大陆上没有我知道的产地";
         return false;
     }
     if (!cell)
     {
         error = skillId == SKILL_FISHING
-                    ? "I know no fishing water for my level and skill on this continent: take me to some and ask again"
-                    : "I know no " + CoaMissionMgr::SkillName(skillId) + " spot for my level and skill on this continent";
+                    ? "在我这个等级和技能下，这片大陆上没有我知道的钓点：带我去有水的地方再问我一次"
+                    : "在我这个等级和技能下，这片大陆上没有我知道的" + SkillText(skillId) + "采集点";
         return false;
     }
 
@@ -433,14 +450,14 @@ bool CoaMissionAction::Start(Player* requester, uint32 minutes, uint32 skillId, 
     {
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(orderItem);
         botAI->TellMasterNoFacing("任务已开始：制造订单 " + std::to_string(orderCount) + " × " +
-                                  (proto ? proto->Name1 : "?") + "（" + CoaMissionMgr::SkillName(skillId) + "），地点 " +
+                                  (proto ? proto->Name1 : "?") + "（" + SkillText(skillId) + "），地点 " +
                                   ZoneNameOf(cell->zoneId) + "，最多 " + std::to_string(minutes) +
                                   " 分钟。完成后我会把它们邮寄给你。密语 \"mission status\" 或 \"mission stop\"。" +
                                   riskLine);
         return true;
     }
 
-    botAI->TellMasterNoFacing("任务已开始：" + CoaMissionMgr::SkillName(skillId) + "，地点 " +
+    botAI->TellMasterNoFacing("任务已开始：" + SkillText(skillId) + "，地点 " +
                               ZoneNameOf(cell->zoneId) + "，最多 " + std::to_string(minutes) +
                               " 分钟。采集到的东西我会邮寄给你。密语 \"mission status\" 或 \"mission stop\"。" +
                               riskLine);
@@ -501,18 +518,18 @@ bool CoaMissionUpdateAction::Execute(Event /*event*/)
     Player* master = botAI->GetMaster();
     if (!sPlayerbotAIConfig.missionsEnable)
     {
-        sCoaMissionMgr.Finish(bot, "missions are disabled on this server");
+        sCoaMissionMgr.Finish(bot, "本服务器未开启任务功能");
         return true;
     }
     if (!mission.bench &&
         (!master || !CoaMissionMgr::IsMissionBot(bot, master) || master->GetGUID().GetCounter() != mission.owner))
     {
-        sCoaMissionMgr.Finish(bot, "my owner changed");
+        sCoaMissionMgr.Finish(bot, "我的主人变了");
         return true;
     }
     if (!bot->GetMap() || bot->GetMap()->Instanceable() || bot->InBattleground() || bot->InArena())
     {
-        sCoaMissionMgr.Finish(bot, "I entered an instance");
+        sCoaMissionMgr.Finish(bot, "我进入了副本");
         return true;
     }
 
@@ -533,23 +550,23 @@ bool CoaMissionUpdateAction::Execute(Event /*event*/)
         if (mission.remainingMs <= 0)
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "the time is up";
+            mission.endReason = "时间到了";
         }
         else if (mission.orderItem && mission.items.count(mission.orderItem) &&
                  mission.items.at(mission.orderItem) >= mission.orderCount)
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "your order is ready";
+            mission.endReason = "你的订单完成了";
         }
         else if (!bot->GetFreeInventorySpace())
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "my bags are full";
+            mission.endReason = "我的背包满了";
         }
         else if (!mission.cell)
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "my gathering spot is gone";
+            mission.endReason = "我的采集点消失了";
         }
     }
 
@@ -575,14 +592,14 @@ bool CoaMissionUpdateAction::Execute(Event /*event*/)
             mission.mailed += sent;
             mission.lastMailMs = now;
             if (sent)
-                botAI->TellMasterNoFacing("Mission mail: " + std::to_string(sent) + " items sent to you (High Risk" +
-                                          (enemyNear ? ", an enemy player is near" : "") + ").");
+                botAI->TellMasterNoFacing("任务邮件：" + std::to_string(sent) + " 件物品已寄给你（高风险" +
+                                          (enemyNear ? "，附近有敌方玩家" : "") + "）。");
         }
     }
 
     if (mission.state == CoaMissionState::Deliver)
     {
-        std::string const reason = mission.endReason.empty() ? "it is over" : mission.endReason;
+        std::string const reason = mission.endReason.empty() ? "结束了" : mission.endReason;
         sCoaMissionMgr.Put(bot, mission);
         sCoaMissionMgr.Finish(bot, reason);
         return true;
@@ -619,7 +636,7 @@ void CoaMissionUpdateAction::TeleportToSpot(CoaMission const& mission)
     if (bot->GetMapId() != mission.mapId && bot->HasAura(MISSION_WATCH_SPELL))
     {
         bot->RemoveAurasDueToSpell(MISSION_WATCH_SPELL);
-        botAI->TellMasterNoFacing("Watch off: I am going to another continent.");
+        botAI->TellMasterNoFacing("视角已关闭：我要去另一块大陆了。");
     }
     bot->StopMoving();
     bot->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_TELEPORTED | AURA_INTERRUPT_FLAG_CHANGE_MAP);
@@ -637,7 +654,7 @@ bool CoaMissionUpdateAction::DoTravel(CoaMission& mission, uint32 now)
         if (!sPlayerbotAIConfig.missionsTeleportFallback)
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "my gathering spot is on another continent";
+            mission.endReason = "我的采集点位于另一块大陆";
             return false;
         }
         TeleportToSpot(mission);
@@ -674,7 +691,7 @@ bool CoaMissionUpdateAction::DoTravel(CoaMission& mission, uint32 now)
             if (++mission.travelFails >= MAX_FAILS)
             {
                 mission.state = CoaMissionState::Deliver;
-                mission.endReason = "I could not reach my gathering spot";
+                mission.endReason = "我无法到达我的采集点";
                 return false;
             }
             if (sPlayerbotAIConfig.missionsTeleportFallback)
@@ -891,7 +908,7 @@ bool CoaMissionUpdateAction::LeaveSpot(CoaMission& mission, uint32 now)
     if (lastGather && getMSTimeDiff(lastGather, now) >= NO_LOOT_END_MS)
     {
         mission.state = CoaMissionState::Deliver;
-        mission.endReason = "I found nothing more to gather";
+        mission.endReason = "我找不到更多可以采集的东西了";
         return true;
     }
     TravelMgr::GatherCell const* next =
@@ -1051,7 +1068,7 @@ bool CoaMissionUpdateAction::DoFish(CoaMission& mission, uint32 now)
     if (!spell)
     {
         mission.state = CoaMissionState::Deliver;
-        mission.endReason = "I know fishing no more";
+        mission.endReason = "我不会再钓鱼了";
         return false;
     }
 
@@ -1148,7 +1165,7 @@ bool CoaMissionUpdateAction::DoFish(CoaMission& mission, uint32 now)
         if (!pole)
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "I have no fishing pole any more";
+            mission.endReason = "我的鱼竿不见了";
             return false;
         }
         Item* const offHand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
@@ -1159,7 +1176,7 @@ bool CoaMissionUpdateAction::DoFish(CoaMission& mission, uint32 now)
         if (!IsFishingPole(bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)))
         {
             mission.state = CoaMissionState::Deliver;
-            mission.endReason = "I could not take my fishing pole in hand (are my bags full?)";
+            mission.endReason = "我无法握起鱼竿（是背包满了吗？）";
             return false;
         }
         return true;

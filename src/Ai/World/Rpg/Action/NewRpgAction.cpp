@@ -104,26 +104,26 @@ bool TellRpgStatusAction::Execute(Event event)
     if (status == RPG_IDLE)
     {
         info.ChangeToIdle();
-        WhisperStatusChange(owner, "IDLE");
+        WhisperStatusChange(owner, "空闲");
         return true;
     }
     else if (status == RPG_REST)
     {
         info.ChangeToRest();
         bot->SetStandState(UNIT_STAND_STATE_SIT);
-        WhisperStatusChange(owner, "REST");
+        WhisperStatusChange(owner, "休息");
         return true;
     }
     else if (status == RPG_WANDER_RANDOM)
     {
         info.ChangeToWanderRandom();
-        WhisperStatusChange(owner, "WANDER_RANDOM");
+        WhisperStatusChange(owner, "随机游荡");
         return true;
     }
     else if (status == RPG_WANDER_NPC)
     {
         info.ChangeToWanderNpc();
-        WhisperStatusChange(owner, "WANDER_NPC");
+        WhisperStatusChange(owner, "游荡 NPC");
         return true;
     }
     else if (status == RPG_GO_GRIND)
@@ -137,7 +137,7 @@ bool TellRpgStatusAction::Execute(Event event)
             return false;
         }
         info.ChangeToGoGrind(pos);
-        WhisperStatusChange(owner, "GO_GRIND");
+        WhisperStatusChange(owner, "前往刷怪");
         return true;
     }
     else if (status == RPG_GO_CAMP)
@@ -151,7 +151,7 @@ bool TellRpgStatusAction::Execute(Event event)
             return false;
         }
         info.ChangeToGoCamp(pos);
-        WhisperStatusChange(owner, "GO_CAMP");
+        WhisperStatusChange(owner, "前往营地");
         return true;
     }
     else if (status == RPG_TRAVEL_FLIGHT)
@@ -167,13 +167,13 @@ bool TellRpgStatusAction::Execute(Event event)
             return false;
         }
         info.ChangeToTravelFlight(flightMasterEntry, flightMasterPos, std::move(path));
-        WhisperStatusChange(owner, "TRAVEL_FLIGHT");
+        WhisperStatusChange(owner, "飞行旅行");
         return true;
     }
     else if (status == RPG_OUTDOOR_PVP)
     {
         info.ChangeToOutdoorPvp();
-        WhisperStatusChange(owner, "OUTDOOR_PVP");
+        WhisperStatusChange(owner, "户外 PVP");
         return true;
     }
     else if (status == RPG_GO_CITY)
@@ -182,7 +182,7 @@ bool TellRpgStatusAction::Execute(Event event)
         if (pos == WorldPosition())
             return false;
         info.ChangeToGoCity(pos);
-        WhisperStatusChange(owner, "GO_CITY");
+        WhisperStatusChange(owner, "前往城市");
         return true;
     }
     else if (status == RPG_DO_QUEST)
@@ -220,7 +220,7 @@ bool TellRpgStatusAction::Execute(Event event)
             return false;
         }
         info.ChangeToDoQuest(questId, quest);
-        WhisperStatusChange(owner, "DO_QUEST " + std::to_string(questId));
+        WhisperStatusChange(owner, "做任务 " + std::to_string(questId));
         return true;
     }
 

@@ -22,25 +22,25 @@ namespace
 std::string Readable(CoaAltAddon::QuestState const& state)
 {
     if (state.state == "can_take")
-        return "I can take it";
+        return "我可以接这个任务";
     if (state.state == "in_log")
-        return "already in my log";
+        return "已经在我任务日志里";
     if (state.state == "done")
-        return "already done";
+        return "已经完成";
     if (state.state == "missing_prev")
-        return std::string("earlier quests missing (") + state.detail + ")" +
-               (state.catchUp ? ", whisper \"alt catchup\" to catch up" : "");
+        return std::string("缺少前置任务（") + state.detail + "）" +
+               (state.catchUp ? "，密语 \"alt catchup\" 可以追赶进度" : "");
     if (state.state == "exclusive")
-        return "I chose another quest of this choice (" + state.detail + ")";
+        return "在这个选项中我选择了另一个任务（" + state.detail + "）";
     if (state.state == "level")
-        return "level " + state.detail;
+        return "等级 " + state.detail;
     if (state.state == "class_race")
-        return "wrong class or race";
+        return "职业或种族不符";
     if (state.state == "reputation")
-        return "reputation too low";
+        return "声望不足";
     if (state.state == "skill")
-        return "profession skill too low";
-    return "not available to me";
+        return "专业技能不足";
+    return "我无法接受";
 }
 
 // A quest link, or a plain quest id.
@@ -114,7 +114,7 @@ bool CoaAltAction::Execute(Event event)
             spellId = handler.extractSpellId(arg);
             if (!spellId)
             {
-                botAI->TellMaster("Usage: alt learn all | alt learn <spell>");
+                botAI->TellMaster("用法：alt learn all | alt learn <spell>");
                 return false;
             }
         }
@@ -124,7 +124,7 @@ bool CoaAltAction::Execute(Event event)
 
     if (command != "quest" && command != "take" && command != "catchup")
     {
-        botAI->TellMaster("Usage: alt quest|take|catchup <quest>, alt train, alt learn all|<spell>, "
+        botAI->TellMaster("用法：alt quest|take|catchup <quest>、alt train、alt learn all|<spell>、 "
                           "alt enchanter [set <name>|clear|mode mail|bank]");
         return false;
     }
@@ -132,7 +132,7 @@ bool CoaAltAction::Execute(Event event)
     Quest const* quest = QuestOf(master, arg);
     if (!quest)
     {
-        botAI->TellMaster("Unknown quest.");
+        botAI->TellMaster("未知任务。");
         return false;
     }
 
@@ -141,7 +141,7 @@ bool CoaAltAction::Execute(Event event)
         if (CoaAltAddon::AddonSeen(botAI))
             CoaAltAddon::SendQuestState(botAI, quest);
         else
-            botAI->TellMaster(chat->FormatQuest(quest) + ": " + Readable(CoaAltAddon::StateOf(bot, quest)));
+            botAI->TellMaster(chat->FormatQuest(quest) + "：" + Readable(CoaAltAddon::StateOf(bot, quest)));
         return true;
     }
 
@@ -156,7 +156,7 @@ void CoaAltAction::Refused(Quest const* quest, std::string const& state)
         CoaAltAddon::SendQuestState(botAI, quest);
         return;
     }
-    botAI->TellMaster("Can't take " + chat->FormatQuest(quest) + ": " + Readable(CoaAltAddon::StateOf(bot, quest)));
+    botAI->TellMaster("无法接受 " + chat->FormatQuest(quest) + "：" + Readable(CoaAltAddon::StateOf(bot, quest)));
 }
 
 bool CoaAltAction::Take(Quest const* quest, bool catchUp)
@@ -225,7 +225,7 @@ bool CoaAltAction::Take(Quest const* quest, bool catchUp)
             if (CoaAltAddon::AddonSeen(botAI))
                 CoaAltAddon::SendToMaster(botAI, "QR	" + std::to_string(questId) + (nearMaster ? "	too_far	" : "	no_giver	"));
             else
-                botAI->TellMaster(std::string(nearMaster ? "Bring me to the quest giver of " : "No quest giver near me for ") +
+                botAI->TellMaster(std::string(nearMaster ? "请把我带到这个任务的给予者那里：" : "我附近没有该任务的给予者：") +
                                   chat->FormatQuest(quest));
             return false;
         }
@@ -236,7 +236,7 @@ bool CoaAltAction::Take(Quest const* quest, bool catchUp)
         if (CoaAltAddon::AddonSeen(botAI))
             CoaAltAddon::SendToMaster(botAI, "QR\t" + std::to_string(questId) + "\tno_giver\t");
         else
-            botAI->TellMaster("No quest giver near me for " + chat->FormatQuest(quest));
+            botAI->TellMaster("我附近没有该任务的给予者：" + chat->FormatQuest(quest));
         return false;
     }
 
@@ -245,7 +245,7 @@ bool CoaAltAction::Take(Quest const* quest, bool catchUp)
         bool const logFull = !bot->SatisfyQuestLog(false);
         if (CoaAltAddon::AddonSeen(botAI))
             CoaAltAddon::SendToMaster(botAI, "QR\t" + std::to_string(questId) + (logFull ? "\tlog_full\t" : "\tbags_full\t"));
-        botAI->TellMaster(std::string(logFull ? "Quest log is full " : "Bags are full ") + chat->FormatQuest(quest));
+        botAI->TellMaster(std::string(logFull ? "任务日志已满：" : "背包已满：") + chat->FormatQuest(quest));
         return false;
     }
 
@@ -256,6 +256,6 @@ bool CoaAltAction::Take(Quest const* quest, bool catchUp)
     if (CoaAltAddon::AddonSeen(botAI))
         CoaAltAddon::SendToMaster(botAI, "QR\t" + std::to_string(questId) + "\ttaken\t");
     else
-        botAI->TellMaster("Accepted " + chat->FormatQuest(quest));
+        botAI->TellMaster("已接受 " + chat->FormatQuest(quest));
     return true;
 }

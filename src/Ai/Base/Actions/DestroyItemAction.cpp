@@ -55,11 +55,11 @@ void DestroyItemAction::DestroyItem(FindItemVisitor* visitor)
         ItemTemplate const* proto = item->GetTemplate();
         if (botAI->IsAltBot() && CoaAltBags::IsProfessionItem(proto->Class, proto->SubClass, proto->TotemCategory))
         {
-            botAI->TellMaster(chat->FormatItem(proto) + " is a profession tool: I keep it");
+            botAI->TellMaster(chat->FormatItem(proto) + " 是专业工具，我要留着它");
             continue;
         }
         std::ostringstream out;
-        out << chat->FormatItem(item->GetTemplate()) << " destroyed";
+        out << chat->FormatItem(item->GetTemplate()) << " 已销毁";
         botAI->TellMaster(out);
 
         bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);

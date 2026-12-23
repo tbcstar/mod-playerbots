@@ -536,11 +536,11 @@ namespace
                         {
                             if (!settings.coaLive)
                                 if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
-                                    Say(other, Acore::StringFormat("gz {}", player->GetName()), now + urand(6, 15));
+                                    Say(other, Acore::StringFormat("恭喜 {}", player->GetName()), now + urand(6, 15));
                             break;
                         }
-                        static char const* const ding[] = { "ding {}", "{}, finally", "ding! {} now", "and {}. slowly getting there" };
-                        static char const* const gz[] = { "gz", "grats!", "gz {}", "nice, gz" };
+                        static char const* const ding[] = { "升到 {} 级啦", "{}，终于升级了", "叮！现在 {} 级了", "又升到 {} 级了，慢慢来吧" };
+                        static char const* const gz[] = { "恭喜", "恭喜！", "恭喜 {}", "不错，恭喜" };
                         Say(player, Acore::StringFormat(Pick(ding), e.value), now + urand(1, 4));
                         if (!settings.coaLive)
                             if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
@@ -558,8 +558,8 @@ namespace
                             break;
                         std::string link = Acore::StringFormat("|c{:08x}|Hitem:{}:0:0:0:0:0:0:0:0:{}|h[{}]|h|r",
                             ItemQualityColors[proto->Quality], proto->ItemId, player->GetLevel(), proto->Name1);
-                        static char const* const got[] = { "finally {}", "got {} :)", "{} dropped!", "look at this, {}" };
-                        static char const* const gz[] = { "gz!", "nice drop", "grats", "jealous, gz" };
+                        static char const* const got[] = { "终于拿到 {}", "拿到了 {} :)", "掉落了 {}！", "看看这个，{}" };
+                        static char const* const gz[] = { "恭喜！", "好掉落", "恭喜", "羡慕，恭喜" };
                         Say(player, Acore::StringFormat(Pick(got), link), now + urand(2, 6));
                         if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
                             Say(other, Pick(gz), now + urand(8, 18));
@@ -662,9 +662,9 @@ namespace
             // bank's lines only when it is the bots' own.
             bool const fr = CoaLive::LocaleFor(player) == LOCALE_frFR;
             bool const bankLines = fr == BotsFrench();
-            static char const* const replyEn[] = { "hey {}", "hi {}!", "o/", "yo {}", "hey hey", "hello {}" };
+            static char const* const replyEn[] = { "嘿 {}", "嗨 {}！", "o/", "哟 {}", "嘿嘿", "你好 {}" };
             static char const* const replyFr[] = { "salut {}", "coucou {}", "yo", "slt", "bonjour {} !", "o/" };
-            static char const* const welcomeEn[] = { "hey {}", "wb {}", "re", "o/ {}" };
+            static char const* const welcomeEn[] = { "嘿 {}", "欢迎回来 {}", "回来了", "o/ {}" };
             static char const* const welcomeFr[] = { "salut {}", "re", "wb {}", "coucou {} !" };
             std::vector<time_t> delays;
             for (size_t i = 0; i < count && i < mates.size(); ++i)
@@ -725,7 +725,7 @@ namespace
             if (!bot)
                 return;
 
-            static char const* const hi[] = { "hi {}", "hey {}!", "o/ {}", "wb {}" };
+            static char const* const hi[] = { "嗨 {}", "嘿 {}！", "o/ {}", "欢迎回来 {}" };
             static char const* const hiFr[] = { "salut {}", "hey {} !", "o/ {}", "re {}" };
             if (!settings.coaLive && !settings.greetings && roll_chance_i(60))
                 Say(bot, Acore::StringFormat(BotsFrench() ? Pick(hiFr) : Pick(hi), player->GetName()), now + urand(4, 12));

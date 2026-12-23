@@ -675,10 +675,10 @@ void PlayerbotAI::UpdateAIGroupMaster()
 
                 if (botAI->GetMaster() == botAI->GetGroupLeader())
                     botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                        "hello_follow", "Hello, I follow you!", {}));
+                        "hello_follow", "你好，我会跟着你！", {}));
                 else
                     botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                        "hello", "Hello!", {}));
+                        "hello", "你好！", {}));
             }
             else
             {
@@ -1279,7 +1279,7 @@ void PlayerbotAI::Reset(bool full)
         WorldPackets::Character::LogoutCancel data = WorldPacket(CMSG_LOGOUT_CANCEL);
         bot->GetSession()->HandleLogoutCancelOpcode(data);
         TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "logout_cancel", "Logout cancelled!", {}));
+            "logout_cancel", "已取消登出！", {}));
     }
 
     currentEngine = engines[BOT_STATE_NON_COMBAT];
@@ -1497,7 +1497,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
             if (type == CHAT_MSG_WHISPER)
             {
                 std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "bot_not_your_master", "You are not my master!", {});
+                    "bot_not_your_master", "你不是我的主人！", {});
                 bot->Whisper(message, LANG_UNIVERSAL, fromPlayer);
             }
             return;
@@ -1513,7 +1513,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
             if (type == CHAT_MSG_WHISPER)
             {
                 std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "logout_start", "I'm logging out!", {});
+                    "logout_start", "我要下线了！", {});
                 TellMaster(message);
             }
 
@@ -1522,7 +1522,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         else if (type == CHAT_MSG_WHISPER)
         {
             std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "bot_rndbot_no_logout", "You can't command me to logout!", {});
+                "bot_rndbot_no_logout", "你不能命令我下线！", {});
             TellMaster(message);
         }
     }
@@ -1534,7 +1534,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         if (type == CHAT_MSG_WHISPER)
         {
             std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "logout_cancel", "Logout cancelled!", {});
+                "logout_cancel", "已取消登出！", {});
             TellMaster(message);
         }
 
@@ -4726,7 +4726,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
 
                 pet->ToggleAutocast(spellInfo, !autocast);
                 std::ostringstream out;
-                out << (autocast ? "|cffff0000|Disabling" : "|cFF00ff00|Enabling") << " pet auto-cast for ";
+                out << (autocast ? "|cffff0000|正在关闭" : "|cFF00ff00|正在开启") << " 宠物的自动施放：";
                 out << chatHelper.FormatSpell(spellInfo);
                 TellMaster(out);
                 return true;
@@ -4987,7 +4987,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
 
         pet->ToggleAutocast(spellInfo, !autocast);
         std::ostringstream out;
-        out << (autocast ? "|cffff0000|Disabling" : "|cFF00ff00|Enabling") << " pet auto-cast for ";
+        out << (autocast ? "|cffff0000|正在关闭" : "|cFF00ff00|正在开启") << " 宠物的自动施放：";
         out << chatHelper.FormatSpell(spellInfo);
         TellMaster(out);
         return true;

@@ -86,16 +86,16 @@ void Reply(PlayerbotAI* botAI, std::string const& error)
     if (!CoaAltAddon::AddonSeen(botAI))
     {
         // No addon: one plain line.
-        std::string text = error.empty() ? "" : "Not now (" + error + "). ";
-        text += "Companions:";
+        std::string text = error.empty() ? "" : "现在不行（" + error + "）。";
+        text += "伙伴：";
         bool any = false;
         for (Companion const& c : Companions())
             if (bot->HasSpell(c.spellId))
             {
-                text += std::string(any ? ", " : " ") + NameOf(c) + " (" + CategoryName(c.category) + ")";
+                text += std::string(any ? "、" : " ") + NameOf(c) + "（" + CategoryName(c.category) + "）";
                 any = true;
             }
-        botAI->TellMaster(any ? text + "." : text + " none.");
+        botAI->TellMaster(any ? text + "。" : text + " 无。");
         return;
     }
 
@@ -169,7 +169,7 @@ bool Handle(PlayerbotAI* botAI, Player* requester, std::string const& param)
         if (CoaAltAddon::AddonSeen(botAI))
             Reply(botAI, "unknown");
         else
-            botAI->TellMaster("I do not know that companion. Usage: pet list | set <loot|quest|class|craft> <spell id|0> "
+            botAI->TellMaster("我不认识那只伙伴。用法：pet list | set <loot|quest|class|craft> <spell id|0> "
                               "| use <category|spell id> | dismiss | auto on|off");
         return true;
     }

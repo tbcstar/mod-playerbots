@@ -106,7 +106,7 @@ bool TrainerAction::RunForAddon(bool learnSpells, uint32 spellId)
         if (CoaAltAddon::AddonSeen(botAI))
             CoaAltAddon::SendToMaster(botAI, "T_ERR\tno_trainer");
         else
-            botAI->TellMaster("No trainer: target one or talk to it first.");
+            botAI->TellMaster("没有训练师：请先选中一个或与其交谈。");
         return false;
     }
 
@@ -267,7 +267,7 @@ bool TrainerAction::Learn(SpellInfo const* spellInfo, uint32 cost, std::ostrings
     {
         if (AI_VALUE2(uint32, "free money for", (uint32)NeedMoneyFor::spells) < cost)
         {
-            out << " - too expensive";
+            out << " - 太贵了";
             return false;
         }
 
@@ -279,14 +279,14 @@ bool TrainerAction::Learn(SpellInfo const* spellInfo, uint32 cost, std::ostrings
     else
         bot->learnSpell(spellInfo->Id, false);
 
-    out << " - learned";
+    out << " - 已学会";
     return true;
 }
 
 void TrainerAction::TellHeader(Creature* creature)
 {
     std::ostringstream out;
-    out << "--- Can learn from " << creature->GetName() << " ---";
+    out << "--- 可向 " << creature->GetName() << " 学习 ---";
     botAI->TellMaster(out);
 }
 
@@ -295,7 +295,7 @@ void TrainerAction::TellFooter(uint32 totalCost)
     if (totalCost)
     {
         std::ostringstream out;
-        out << "Total cost: " << chat->formatMoney(totalCost);
+        out << "总花费：" << chat->formatMoney(totalCost);
         botAI->TellMaster(out);
     }
 }
@@ -304,11 +304,11 @@ bool MaintenanceAction::Execute(Event /*event*/)
 {
     if (!sPlayerbotAIConfig.maintenanceCommand)
     {
-        botAI->TellError("maintenance command is not allowed, please check the configuration.");
+        botAI->TellError("不允许使用 maintenance 命令，请检查配置。");
         return false;
     }
 
-    botAI->TellMaster("I'm maintaining");
+    botAI->TellMaster("我正在维护中");
     PlayerbotFactory factory(bot, bot->GetLevel());
 
     if (!botAI->IsAltBot())
@@ -429,7 +429,7 @@ bool BisGearAction::Execute(Event event)
     CoaWorld::StartGearScope const startGear;  // CoA World 3.3: the auto-gear's pieces are "start" in coa_item_origin
     if (PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot))
     {
-        botAI->TellError("Self-found realm: I only wear what I find, loot or am given.");
+        botAI->TellError("自给自足模式：我只穿自己发现、拾取或获赠的装备。");
         return false;
     }
 
@@ -694,7 +694,7 @@ bool AutoGearAction::Execute(Event event)
 {
     if (PlayerbotFactory::SelfFoundAt(bot->GetLevel()) || PlayerbotFactory::IsSelfFoundBot(bot))
     {
-        botAI->TellError("Self-found realm: I only wear what I find, loot or am given.");
+        botAI->TellError("自给自足模式：我只穿自己发现、拾取或获赠的装备。");
         return false;
     }
 

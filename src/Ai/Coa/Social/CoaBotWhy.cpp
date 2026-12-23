@@ -64,7 +64,7 @@ namespace
 
     std::string Pos(uint32 mapId, float x, float y, float z)
     {
-        return "map " + std::to_string(mapId) + " " + Num(x) + " " + Num(y) + " " + Num(z);
+        return "地图 " + std::to_string(mapId) + " " + Num(x) + " " + Num(y) + " " + Num(z);
     }
 
     std::string ZoneName(uint32 zoneId)
@@ -103,25 +103,25 @@ namespace
             using T = std::decay_t<decltype(arg)>;
             if constexpr (std::is_same_v<T, NewRpgInfo::GoGrind>)
             {
-                goal.status = "GO_GRIND";
+                goal.status = "刷怪";
                 SetPos(goal, arg.pos);
             }
             else if constexpr (std::is_same_v<T, NewRpgInfo::GoCamp>)
             {
-                goal.status = "GO_CAMP";
+                goal.status = "营地待命";
                 SetPos(goal, arg.pos);
             }
             else if constexpr (std::is_same_v<T, NewRpgInfo::GoCity>)
             {
-                goal.status = "GO_CITY";
+                goal.status = "前往城市";
                 SetPos(goal, arg.pos);
             }
             else if constexpr (std::is_same_v<T, NewRpgInfo::WanderNpc>)
             {
-                goal.status = "WANDER_NPC";
+                goal.status = "寻找NPC";
                 if (WorldObject* object = arg.npcOrGo ? ObjectAccessor::GetWorldObject(*bot, arg.npcOrGo) : nullptr)
                 {
-                    goal.what = object->GetName() + " (entry " + std::to_string(object->GetEntry()) + ")";
+                    goal.what = object->GetName() + "（ID " + std::to_string(object->GetEntry()) + "）";
                     goal.hasPos = true;
                     goal.mapId = object->GetMapId();
                     goal.x = object->GetPositionX();
@@ -129,34 +129,34 @@ namespace
                     goal.z = object->GetPositionZ();
                 }
                 else if (arg.npcOrGo)
-                    goal.what = "an NPC or object out of sight (" + arg.npcOrGo.ToString() + ")";
+                    goal.what = "视野外的 NPC 或物件（" + arg.npcOrGo.ToString() + "）";
             }
             else if constexpr (std::is_same_v<T, NewRpgInfo::WanderRandom>)
-                goal.status = "WANDER_RANDOM";
+                goal.status = "随机游荡";
             else if constexpr (std::is_same_v<T, NewRpgInfo::DoQuest>)
             {
-                goal.status = "DO_QUEST";
+                goal.status = "做任务";
                 Quest const* quest = sObjectMgr->GetQuestTemplate(arg.questId);
-                goal.what = "quest " + std::to_string(arg.questId) + (quest ? " \"" + quest->GetTitle() + "\"" : "") +
-                            ", objective " + std::to_string(arg.objectiveIdx);
+                goal.what = "任务 " + std::to_string(arg.questId) + (quest ? " \"" + quest->GetTitle() + "\"" : "") +
+                            "，目标 " + std::to_string(arg.objectiveIdx);
                 SetPos(goal, arg.pos);
             }
             else if constexpr (std::is_same_v<T, NewRpgInfo::TravelFlight>)
             {
-                goal.status = arg.inFlight ? "TRAVEL_FLIGHT (in flight)" : "TRAVEL_FLIGHT";
+                goal.status = arg.inFlight ? "飞行赶路（飞行中）" : "飞行赶路";
                 CreatureTemplate const* master = sObjectMgr->GetCreatureTemplate(arg.flightMasterEntry);
-                goal.what = "flight master " + (master ? master->Name : std::to_string(arg.flightMasterEntry));
+                goal.what = "飞行管理员 " + (master ? master->Name : std::to_string(arg.flightMasterEntry));
                 if (!arg.inFlight)
                     SetPos(goal, arg.flightMasterPos);
             }
             else if constexpr (std::is_same_v<T, NewRpgInfo::Rest>)
-                goal.status = "REST";
+                goal.status = "休息";
             else if constexpr (std::is_same_v<T, NewRpgInfo::OutdoorPvP>)
-                goal.status = "OUTDOOR_PVP";
+                goal.status = "户外PvP";
             else
-                goal.status = "IDLE";
+                goal.status = "空闲";
         }, info.data);
-        goal.status += " for " + CoaBotWhyRules::Duration(info.startT ? GetMSTimeDiffToNow(info.startT) : 0);
+        goal.status += "，持续 " + CoaBotWhyRules::Duration(info.startT ? GetMSTimeDiffToNow(info.startT) : 0);
         // A far move under way (MOVE_FAR) when the status itself has no place.
         if (!goal.hasPos && info.nearestMoveFarDis != FLT_MAX)
             SetPos(goal, info.moveFarPos);
@@ -167,17 +167,17 @@ namespace
     std::string PathTo(Player* bot, Goal const& goal)
     {
         if (!goal.hasPos)
-            return "no destination";
+            return "没有目的地";
         if (goal.mapId != bot->GetMapId())
-            return "destination on map " + std::to_string(goal.mapId);
+            return "目的地位于地图 " + std::to_string(goal.mapId);
         float const distance = bot->GetDistance(goal.x, goal.y, goal.z);
         PathGenerator path(bot);
         path.CalculatePath(goal.x, goal.y, goal.z, false);
         G3D::Vector3 const end = path.GetActualEndPosition();
         float const gap = std::sqrt((end.x - goal.x) * (end.x - goal.x) + (end.y - goal.y) * (end.y - goal.y) +
                                     (end.z - goal.z) * (end.z - goal.z));
-        return Num(distance) + " yd away, path " + CoaMoveAuditRules::PathTypeText(uint32(path.GetPathType())) + ", " +
-               std::to_string(path.GetPath().size()) + " points, ends " + Num(gap) + " yd short";
+        return "距离 " + Num(distance) + " 码，寻路 " + CoaMoveAuditRules::PathTypeText(uint32(path.GetPathType())) + "，" +
+               std::to_string(path.GetPath().size()) + " 个路径点，终点还差 " + Num(gap) + " 码";
     }
 
     std::string Stamp()
@@ -256,15 +256,15 @@ namespace
                         Pos(bot->GetMapId(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ()) +
                         (bot->isDead() ? "，已死亡" : "") + (bot->IsInCombat() ? "，战斗中" : "") +
                         (bot->IsMounted() ? "，骑乘中" : "") + (bot->IsInFlight() ? "，在飞行路线上" : ""));
-        lines.push_back("RPG " + goal.status + (goal.what.empty() ? "" : ", " + goal.what) +
-                        (goal.hasPos ? ", to " + Pos(goal.mapId, goal.x, goal.y, goal.z) : "") + "; " +
+        lines.push_back("RPG " + goal.status + (goal.what.empty() ? "" : "，" + goal.what) +
+                        (goal.hasPos ? "，前往 " + Pos(goal.mapId, goal.x, goal.y, goal.z) : "") + "；" +
                         PathTo(bot, goal) +
                         (botAI->rpgInfo.stuckAttempts ? ", " + std::to_string(botAI->rpgInfo.stuckAttempts) +
                                                             " 次卡住尝试"
                                                       : ""));
         lines.push_back(
             "最后一次移动：" +
-            (trace.moveAtMs ? trace.moveAction + " to " + Pos(trace.moveMapId, trace.moveX, trace.moveY, trace.moveZ) +
+            (trace.moveAtMs ? trace.moveAction + " 前往 " + Pos(trace.moveMapId, trace.moveX, trace.moveY, trace.moveZ) +
                                   "，" + CoaBotWhyRules::Duration(now - trace.moveAtMs) + "前"
                             : std::string("未见移动")) +
             "；最后一次动作：" + (engine ? engine->GetLastAction() : std::string("无")) + "；移动状态 " +

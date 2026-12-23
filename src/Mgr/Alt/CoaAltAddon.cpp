@@ -585,7 +585,7 @@ uint32 CatchUp(PlayerbotAI* botAI, Quest const* quest)
     LOG_INFO("playerbots", "{}: chain of quest {} caught up, {} quests marked rewarded", bot->GetName(),
              quest->GetQuestId(), plan.size());
 
-    botAI->TellMasterNoFacing("Chain caught up (" + std::to_string(plan.size()) + " quests): " +
+    botAI->TellMasterNoFacing("任务链已追平（" + std::to_string(plan.size()) + " 个任务）：" +
                               ChatHelper::FormatQuest(quest));
     if (AddonSeen(botAI))
         SendToMaster(botAI, "QR\t" + std::to_string(quest->GetQuestId()) + "\tcaught_up\t" + std::to_string(plan.size()));

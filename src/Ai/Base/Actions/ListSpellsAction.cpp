@@ -246,13 +246,13 @@ std::vector<std::pair<uint32, std::string>> ListSpellsAction::GetSpellList(std::
 
             out << " - ";
             if (SkillValue >= GrayLevel)
-                out << " |cff808080gray";
+                out << " |cff808080灰色";
             else if (SkillValue >= GreenLevel)
-                out << " |cff80be80green";
+                out << " |cff80be80绿色";
             else if (SkillValue >= YellowLevel)
-                out << " |cffffff00yellow";
+                out << " |cffffff00黄色";
             else
-                out << " |cffff8040orange";
+                out << " |cffff8040橙色";
 
             out << "|r";
         }
@@ -284,11 +284,11 @@ bool ListSpellsAction::Execute(Event event)
     if (spells.empty())
     {
         // CHANGE: Give early feedback when no spells match the filter.
-        botAI->TellMaster("No spells found.");
+        botAI->TellMaster("未找到法术。");
         return true;
     }
 
-    botAI->TellMaster("=== Spells ===");
+    botAI->TellMaster("=== 法术 ===");
 
     std::sort(spells.begin(), spells.end(), CompareSpells);
 

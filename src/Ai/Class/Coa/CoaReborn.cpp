@@ -591,17 +591,17 @@ std::string GetWcrSpecName(uint8 classId, uint8 spec)
 {
     std::shared_ptr<Builds const> const builds = CurrentBuilds();
     SpecBuild const* build = BuildOf(*builds, classId, spec);
-    return build ? build->Name : "Spec " + std::to_string(spec);
+    return build ? build->Name : "专精 " + std::to_string(spec);
 }
 
 char const* WcrRoleName(WcrRole role)
 {
     switch (role)
     {
-        case WcrRole::Tank: return "tank";
-        case WcrRole::Heal: return "heal";
-        case WcrRole::RangedDps: return "rdps";
-        default: return "mdps";
+        case WcrRole::Tank: return "坦克";
+        case WcrRole::Heal: return "治疗";
+        case WcrRole::RangedDps: return "远程输出";
+        default: return "近战输出";
     }
 }
 
@@ -689,22 +689,22 @@ bool SetWcrSpec(Player* bot, uint8 spec, std::string& error)
 {
     if (!IsRebornRealm())
     {
-        error = "not a Warcraft Reborn realm";
+        error = "不是 Warcraft Reborn 服务器";
         return false;
     }
     if (!IsRebornBot(bot))
     {
-        error = "not a Warcraft Reborn class";
+        error = "不是 Warcraft Reborn 职业";
         return false;
     }
     if (spec >= SPEC_COUNT)
     {
-        error = "spec must be 0, 1 or 2";
+        error = "专精编号必须为 0、1 或 2";
         return false;
     }
     if (BarredSpec(bot->getClass(), spec) && RandomAccountBot(bot->GetGUID().GetCounter()))
     {
-        error = "this tank tree is barred for random bots of the class (AiPlayerbot.CoaWcrNoTankClasses)";
+        error = "该职业的随机机器人禁止使用这个坦克专精（AiPlayerbot.CoaWcrNoTankClasses）";
         LOG_DEBUG("playerbots", "coa wcr: {} keeps its tree, {} refused: {}", bot->GetName(), uint32(spec), error);
         // The tree it plays (GetWcrSpec moved it) gets its build now: a bot logged in outside the rotation (Dungeon
         // Clear) has no other ApplyWcrBuild before its next login by the rotation.
@@ -714,14 +714,14 @@ bool SetWcrSpec(Player* bot, uint8 spec, std::string& error)
     }
     if (bot->IsInCombat() || !bot->IsAlive())
     {
-        error = "not now: in combat or dead";
+        error = "现在无法切换：处于战斗状态或已死亡";
         return false;
     }
     sRandomPlayerbotMgr.SetValue(bot, SPEC_VALUE, spec + 1);
     ForgetSpec(bot);
     if (!ApplyWcrBuild(bot))
     {
-        error = "spec stored, but its Character Advancement build was not applied (see the server log)";
+        error = "专精已保存，但未能应用其角色成长方案（请查看服务器日志）";
         return false;
     }
     return true;
@@ -746,12 +746,12 @@ std::vector<std::string> DescribeWcr(Player const* bot)
     uint8 const classId = bot->getClass();
     uint8 const active = GetWcrSpec(bot);
     std::vector<std::string> lines;
-    lines.push_back("WCR spec " + std::to_string(active) + ": " + GetWcrSpecName(classId, active) + " (" +
-                    WcrRoleName(PlayedRole(classId, active)) + ")");
+    lines.push_back("WCR 当前专精 " + std::to_string(active) + "：" + GetWcrSpecName(classId, active) + "（" +
+                    WcrRoleName(PlayedRole(classId, active)) + "）");
     for (uint8 spec = 0; spec < SPEC_COUNT; ++spec)
-        lines.push_back(std::string(spec == active ? ">" : "") + "spec " + std::to_string(spec) + ": " +
-                        GetWcrSpecName(classId, spec) + " (" + WcrRoleName(GetWcrSpecRole(classId, spec)) +
-                        (BarredSpec(classId, spec) ? ", barred: played as mdps" : "") + ")");
+        lines.push_back(std::string(spec == active ? ">" : "") + "专精 " + std::to_string(spec) + "：" +
+                        GetWcrSpecName(classId, spec) + "（" + WcrRoleName(GetWcrSpecRole(classId, spec)) +
+                        (BarredSpec(classId, spec) ? "，已禁用：按近战输出游玩" : "") + "）");
     return lines;
 }
 

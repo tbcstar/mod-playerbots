@@ -78,7 +78,7 @@ void ChooseTravelTargetAction::getNewTarget(TravelTarget* newTarget, TravelTarge
                 target->setTarget(dest, points.front());
                 target->setForced(true);
 
-                std::ostringstream out; out << "Traveling to " << dest->getTitle();
+                std::ostringstream out; out << "正在前往 " << dest->getTitle();
                 botAI->TellMasterNoFacing(out.str());
                 foundTarget = true;
             }
@@ -224,7 +224,7 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
     std::ostringstream out;
 
     if (newTarget->isForced())
-        out << "(Forced) ";
+        out << "（强制）";
 
     if (destination->getName() == "QuestRelationTravelDestination" ||
         destination->getName() == "QuestObjectiveTravelDestination")
@@ -235,17 +235,17 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
         std::string Sub;
 
         if (newTarget->isGroupCopy())
-            out << "Following group ";
+            out << "跟随队伍 ";
         else if (oldDestination && oldDestination == destination)
-            out << "Continuing ";
+            out << "继续 ";
         else
-            out << "Traveling ";
+            out << "正在前往 ";
 
-        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << "y";
+        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << " 码";
 
-        out << " for " << chat->FormatQuest(quest);
+        out << "，任务：" << chat->FormatQuest(quest);
 
-        out << " to " << QuestDestination->getTitle();
+        out << "，前往 " << QuestDestination->getTitle();
 
         botAI->TellMaster(out);
     }
@@ -256,24 +256,24 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
         WorldPosition botLocation(bot);
 
         if (newTarget->isGroupCopy())
-            out << "Following group ";
+            out << "跟随队伍 ";
         else if (oldDestination && oldDestination == destination)
-            out << "Continuing ";
+            out << "继续 ";
         else
-            out << "Traveling ";
+            out << "正在前往 ";
 
-        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << "y";
+        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << " 码";
 
-        out << " for ";
+        out << "，目标：";
 
         if (AI_VALUE2(bool, "group or", "should sell,can sell"))
-            out << "selling items";
+            out << "出售物品";
         else if (AI_VALUE2(bool, "group or", "should repair,can repair"))
-            out << "repairing";
+            out << "修理装备";
         else
-            out << "rpg";
+            out << "角色扮演";
 
-        out << " to " << RpgDestination->getTitle();
+        out << "，前往 " << RpgDestination->getTitle();
 
         botAI->TellMaster(out);
     }
@@ -284,17 +284,17 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
         WorldPosition botLocation(bot);
 
         if (newTarget->isGroupCopy())
-            out << "Following group ";
+            out << "跟随队伍 ";
         else if (oldDestination && oldDestination == destination)
-            out << "Continuing ";
+            out << "继续 ";
         else
-            out << "Traveling ";
+            out << "正在前往 ";
 
-        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << "y";
+        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << " 码";
 
-        out << " for exploration";
+        out << "，目标：探索";
 
-        out << " to " << ExploreDestination->getTitle();
+        out << "，前往 " << ExploreDestination->getTitle();
 
         botAI->TellMaster(out);
     }
@@ -305,17 +305,17 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
         WorldPosition botLocation(bot);
 
         if (newTarget->isGroupCopy())
-            out << "Following group ";
+            out << "跟随队伍 ";
         else if (oldDestination && oldDestination == destination)
-            out << "Continuing ";
+            out << "继续 ";
         else
-            out << "Traveling ";
+            out << "正在前往 ";
 
-        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << "y";
+        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << " 码";
 
-        out << " for grinding money";
+        out << "，目标：刷金币";
 
-        out << " to " << GrindDestination->getTitle();
+        out << "，前往 " << GrindDestination->getTitle();
 
         botAI->TellMaster(out);
     }
@@ -326,17 +326,17 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
         WorldPosition botLocation(bot);
 
         if (newTarget->isGroupCopy())
-            out << "Following group ";
+            out << "跟随队伍 ";
         else if (oldDestination && oldDestination == destination)
-            out << "Continuing ";
+            out << "继续 ";
         else
-            out << "Traveling ";
+            out << "正在前往 ";
 
-        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << "y";
+        out << round(newTarget->getDestination()->distanceTo(&botLocation)) << " 码";
 
-        out << " for good loot";
+        out << "，目标：刷好装备";
 
-        out << " to " << BossDestination->getTitle();
+        out << "，前往 " << BossDestination->getTitle();
 
         botAI->TellMaster(out);
     }
@@ -344,7 +344,7 @@ void ChooseTravelTargetAction::ReportTravelTarget(TravelTarget* newTarget, Trave
     {
         if (!oldTarget->getDestination() || oldTarget->getDestination()->getName() != "NullTravelDestination")
         {
-            botAI->TellMaster("No where to travel. Idling a bit.");
+            botAI->TellMaster("没有可前往的地点，先稍作休息。");
         }
     }
 }
@@ -519,7 +519,7 @@ bool ChooseTravelTargetAction::SetQuestTarget(TravelTarget* target, bool /*onlyC
         activeDestinations = TravelMgr::instance().getQuestTravelDestinations(bot, -1, true, false); //If we really don't find any new quests look futher away.
 
     if (botAI->HasStrategy("debug travel", BotState::BOT_STATE_NON_COMBAT))
-        botAI->TellMasterNoFacing(std::to_string(activeDestinations.size()) + " quest destinations found.");
+        botAI->TellMasterNoFacing("找到 " + std::to_string(activeDestinations.size()) + " 个任务目的地。");
 
     if (!getBestDestination(&activeDestinations, &activePoints))
         return false;

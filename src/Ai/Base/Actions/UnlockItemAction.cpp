@@ -33,9 +33,9 @@ void UnlockItemAction::UnlockItem(Item* item)
     if (botAI->CastSpell(PICK_LOCK_SPELL_ID, bot, item))
     {
         std::ostringstream out;
-        out << "Used Pick Lock on: " << item->GetTemplate()->Name1;
+        out << "已对以下目标使用开锁：" << item->GetTemplate()->Name1;
         botAI->TellMaster(out.str());
     }
     else
-        botAI->TellError("Failed to cast Pick Lock.");
+        botAI->TellError("施放开锁失败。");
 }

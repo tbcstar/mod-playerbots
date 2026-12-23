@@ -23,14 +23,14 @@ bool TellItemCountAction::Execute(Event event)
         soulbound[proto->ItemId] = item->IsSoulBound();
     }
 
-    botAI->TellMaster("=== Inventory ===");
+    botAI->TellMaster("=== 背包 ===");
     for (std::map<uint32, uint32>::iterator i = itemMap.begin(); i != itemMap.end(); ++i)
     {
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(i->first);
         TellItem(proto, i->second, soulbound[i->first]);
     }
     // The end of the list, as for Mounts and Talents: SquidBots Lite closes it at once instead of waiting.
-    botAI->TellMaster("Items: " + std::to_string(itemMap.size()));
+    botAI->TellMaster("物品数量：" + std::to_string(itemMap.size()));
 
     return true;
 }

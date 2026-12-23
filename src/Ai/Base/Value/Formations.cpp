@@ -849,7 +849,7 @@ bool SetFormationAction::Execute(Event event)
     if (formation == "?" || formation.empty())
     {
         std::ostringstream str;
-        str << "Formation: |cff00ff00" << value->Get()->getName();
+        str << "阵型：|cff00ff00" << value->Get()->getName();
         botAI->TellMaster(str);
         return true;
     }
@@ -866,15 +866,15 @@ bool SetFormationAction::Execute(Event event)
     if (!value->Load(formation))
     {
         std::ostringstream str;
-        str << "Invalid formation: |cffff0000" << formation;
+        str << "无效阵型：|cffff0000" << formation;
         botAI->TellMaster(str);
         botAI->TellMaster(
-            "Please set to any of:|cffffffff chaos (default), near, queue, circle, line, shield, arrow, melee, far");
+            "请设置为以下任意值：|cffffffff chaos（默认）、near、queue、circle、line、shield、arrow、melee、far");
         return false;
     }
 
     std::ostringstream str;
-    str << "Formation set to: " << formation;
+    str << "阵型已设置为：" << formation;
     botAI->TellMaster(str);
     return true;
 }

@@ -25,7 +25,7 @@ bool BankAction::Execute(Event event)
     }
 
     botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "bank_no_banker_nearby_error", "Cannot find banker nearby", {}));
+        "bank_no_banker_nearby_error", "附近找不到银行职员", {}));
     return false;
 }
 
@@ -82,7 +82,7 @@ bool BankAction::Withdraw(uint32 itemid)
     }
 
     std::ostringstream out;
-    out << "got " << chat->FormatItem(pItem->GetTemplate(), pItem->GetCount()) << " from bank";
+    out << "从银行取出 " << chat->FormatItem(pItem->GetTemplate(), pItem->GetCount());
 
     bot->RemoveItem(pItem->GetBagSlot(), pItem->GetSlot(), true);
     bot->StoreItem(dest, pItem, true);
@@ -102,7 +102,7 @@ bool BankAction::Deposit(Item* pItem)
     }
 
     std::ostringstream out;
-    out << "put " << chat->FormatItem(pItem->GetTemplate(), pItem->GetCount()) << " to bank";
+    out << "把 " << chat->FormatItem(pItem->GetTemplate(), pItem->GetCount()) << " 存入银行";
 
     bot->RemoveItem(pItem->GetBagSlot(), pItem->GetSlot(), true);
     bot->BankItem(dest, pItem, true);
@@ -113,7 +113,7 @@ bool BankAction::Deposit(Item* pItem)
 
 void BankAction::ListItems()
 {
-    botAI->TellMaster("=== Bank ===");
+    botAI->TellMaster("=== 银行 ===");
 
     std::map<uint32, uint32> items;
     std::map<uint32, bool> soulbound;
@@ -137,7 +137,7 @@ void BankAction::ListItems()
                         }
 
     TellItems(items, soulbound);
-    botAI->TellMaster("Items: " + std::to_string(items.size()));
+    botAI->TellMaster("物品：" + std::to_string(items.size()));
 }
 
 Item* BankAction::FindItemInBank(uint32 ItemId)

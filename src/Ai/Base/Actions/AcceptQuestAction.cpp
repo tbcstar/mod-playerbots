@@ -26,7 +26,7 @@ bool AcceptAllQuestsAction::ProcessQuest(Quest const* quest, Object* questGiver)
         LOG_INFO("playerbots", "{} => Quest [{}] accepted", bot->GetName(), quest->GetTitle());
         std::string text = PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "quest_accept_debug",
-            "Quest [%quest] accepted",
+            "任务 [%quest] 已接受",
             {{"%quest", text_quest}});
         bot->Say(text, LANG_UNIVERSAL);
     }
@@ -90,14 +90,14 @@ bool AcceptQuestAction::Execute(Event event)
     // these should too.
     if (!quest || !guid)
     {
-        botAI->TellMaster("No quest giver or quest id in the request.");
+        botAI->TellMaster("请求中没有任务发布者或任务 ID。");
         return false;
     }
 
     Quest const* qInfo = sObjectMgr->GetQuestTemplate(quest);
     if (!qInfo)
     {
-        botAI->TellMaster("Quest " + std::to_string(quest) + " has no template.");
+        botAI->TellMaster("任务 " + std::to_string(quest) + " 没有模板。");
         return false;
     }
 
@@ -183,7 +183,7 @@ bool AcceptQuestShareAction::Execute(Event event)
     {
         bot->SetDivider(ObjectGuid::Empty);
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "quest_already_have_error", "I have this quest", {}));
+            "quest_already_have_error", "我已经有这个任务了", {}));
         return false;
     }
 
@@ -202,7 +202,7 @@ bool AcceptQuestShareAction::Execute(Event event)
             return false;
         }
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "quest_cant_take_error", "I can't take this quest", {}));
+            "quest_cant_take_error", "我无法接受这个任务", {}));
 
         return false;
     }
@@ -238,7 +238,7 @@ bool AcceptQuestShareAction::Execute(Event event)
         CoaLive::QuestShared(bot, sharer);  // a word in party chat (AiPlayerbot.CoaLive.PlayerReplies.Enable)
         if (!CoaAltAddon::ToAddon(botAI))
             botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "quest_accept", "Quest accepted", {}));
+                "quest_accept", "任务已接受", {}));
         return true;
     }
 

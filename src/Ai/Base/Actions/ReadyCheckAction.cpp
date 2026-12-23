@@ -60,7 +60,7 @@ public:
         return AI_VALUE2(uint8, "health", "self target") > sPlayerbotAIConfig.almostFullHealth;
     }
 
-    std::string const getName() override { return "HP"; }
+    std::string const getName() override { return "生命"; }
 };
 
 class ManaChecker : public ReadyChecker
@@ -72,7 +72,7 @@ public:
                AI_VALUE2(uint8, "mana", "self target") > sPlayerbotAIConfig.mediumHealth;
     }
 
-    std::string const getName() override { return "MP"; }
+    std::string const getName() override { return "法力"; }
 };
 
 class DistanceChecker : public ReadyChecker
@@ -94,7 +94,7 @@ public:
     }
 
     bool PrintAlways() override { return false; }
-    std::string const getName() override { return "Far away"; }
+    std::string const getName() override { return "距离过远"; }
 };
 
 class HunterChecker : public ReadyChecker
@@ -107,19 +107,19 @@ public:
         {
             if (!bot->GetUInt32Value(PLAYER_AMMO_ID))
             {
-                botAI->TellError("Out of ammo!");
+                botAI->TellError("弹药不足！");
                 return false;
             }
 
             if (!bot->GetPet())
             {
-                botAI->TellError("No pet!");
+                botAI->TellError("没有宠物！");
                 return false;
             }
 
             if (bot->GetPet()->GetHappinessState() == UNHAPPY)
             {
-                botAI->TellError("Pet is unhappy!");
+                botAI->TellError("宠物心情低落！");
                 return false;
             }
         }
@@ -128,7 +128,7 @@ public:
     }
 
     bool PrintAlways() override { return false; }
-    std::string const getName() override { return "Far away"; }
+    std::string const getName() override { return "距离过远"; }
 };
 
 class ItemCountChecker : public ReadyChecker
@@ -196,10 +196,10 @@ void ReadyCheckAction::ReportReadinessToMaster()
             ReadyChecker::checkers.emplace_back(std::make_unique<DistanceChecker>());
             ReadyChecker::checkers.emplace_back(std::make_unique<HunterChecker>());
 
-            ReadyChecker::checkers.emplace_back(std::make_unique<ItemCountChecker>("food", "Food"));
-            ReadyChecker::checkers.emplace_back(std::make_unique<ManaPotionChecker>("drink", "Water"));
-            ReadyChecker::checkers.emplace_back(std::make_unique<ItemCountChecker>("healing potion", "Hpot"));
-            ReadyChecker::checkers.emplace_back(std::make_unique<ManaPotionChecker>("mana potion", "Mpot"));
+            ReadyChecker::checkers.emplace_back(std::make_unique<ItemCountChecker>("food", "食物"));
+            ReadyChecker::checkers.emplace_back(std::make_unique<ManaPotionChecker>("drink", "水"));
+            ReadyChecker::checkers.emplace_back(std::make_unique<ItemCountChecker>("healing potion", "治疗药水"));
+            ReadyChecker::checkers.emplace_back(std::make_unique<ManaPotionChecker>("mana potion", "法力药水"));
         });
 
     bool result = true;
@@ -215,21 +215,21 @@ void ReadyCheckAction::ReportReadinessToMaster()
     std::ostringstream out;
 
     uint32 hp = AI_VALUE2(uint32, "item count", "healing potion");
-    out << formatPercent("Hp", hp, 100.0 * hp / 5);
+    out << formatPercent("生命", hp, 100.0 * hp / 5);
 
     out << ", ";
     uint32 food = AI_VALUE2(uint32, "item count", "food");
-    out << formatPercent("Food", food, 100.0 * food / 20);
+    out << formatPercent("食物", food, 100.0 * food / 20);
 
     if (AI_VALUE2(bool, "has mana", "self target"))
     {
         out << ", ";
         uint32 mp = AI_VALUE2(uint32, "item count", "mana potion");
-        out << formatPercent("Mp", mp, 100.0 * mp / 5);
+        out << formatPercent("法力", mp, 100.0 * mp / 5);
 
         out << ", ";
         uint32 water = AI_VALUE2(uint32, "item count", "water");
-        out << formatPercent("Water", water, 100.0 * water / 20);
+        out << formatPercent("水", water, 100.0 * water / 20);
     }
 
     botAI->TellMaster(out);

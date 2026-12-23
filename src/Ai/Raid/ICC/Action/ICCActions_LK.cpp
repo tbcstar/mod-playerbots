@@ -3561,7 +3561,7 @@ bool IccLichKingAddsAction::HandleDefileMechanics(Unit* boss, Difficulty diff)
     uint32& lastYellMs = IcecrownHelpers::IccState(bot->GetInstanceId()).lkLastYellMs;
     if (botAI->IsMainTank(bot) && info.castTime != lastYellMs)
     {
-        botAI->Yell("Defile on " + target->GetName() + " - move to the edge!");
+        botAI->Yell("污染之泉在 " + target->GetName() + " 身上 - 快去边缘！");
         lastYellMs = info.castTime;
     }
 

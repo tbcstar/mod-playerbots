@@ -124,7 +124,7 @@ public:
         uint8 const tab = uint8(configured - 1);
         if (!guild->MemberHasTabRights(bot->GetGUID(), tab, GUILD_BANK_RIGHT_VIEW_TAB))
         {
-            std::string const line = "Guild bank: my rank cannot see tab " + std::to_string(configured) + ".";
+            std::string const line = "公会银行：我的职阶无法查看第 " + std::to_string(configured) + " 页。";
             LOG_INFO("playerbots", "Enchanter {} (guild {}): {}", bot->GetName(), guild->GetName(), line);
             botAI->TellMasterNoFacing(line);
             return false;
@@ -169,10 +169,10 @@ public:
 
         std::ostringstream out;
         if (taken)
-            out << "Guild bank: took out " << taken << (taken == 1 ? " item" : " items") << " to disenchant.";
+            out << "公会银行：取出了 " << taken << " 件物品用于分解。";
         if (refused)
-            out << (taken ? " " : "") << "Guild bank: my rank may not take items out of tab " << configured
-                << " (withdraw right or daily limit).";
+            out << (taken ? " " : "") << "公会银行：我的职阶无法从第 " << configured << " 页取出物品"
+                << "（取出权限或每日限额不足）。";
         if (refused)
             LOG_INFO("playerbots", "Enchanter {} (guild {}): {}", bot->GetName(), guild->GetName(), out.str());
         if (!out.str().empty())
@@ -237,8 +237,8 @@ bool CoaEnchanterAction::Execute(Event /*event*/)
         {
             LOG_INFO("playerbots", "Enchanter team of {}: bank mode without AiPlayerbot.GuildBankDeposit.Tab, by mail",
                      master->GetName());
-            botAI->TellMasterNoFacing("Enchanter of the team: the guild bank mode needs a tab set on the server "
-                                      "(AiPlayerbot.GuildBankDeposit.Tab); the greens go by mail meanwhile.");
+            botAI->TellMasterNoFacing("团队附魔师：公会银行模式需要在服务端设置寄存页 "
+                                      "(AiPlayerbot.GuildBankDeposit.Tab)；在此期间绿装改由邮件寄送。");
         }
     }
 
@@ -252,14 +252,14 @@ bool CoaEnchanterAction::Execute(Event /*event*/)
     {
         std::string missing;
         if (!sPlayerbotAIConfig.guildBankDepositEnable)
-            missing = "the guild bank deposits are off on this server (AiPlayerbot.GuildBankDeposit.Enable)";
+            missing = "本服务器的公会银行寄存功能已关闭（AiPlayerbot.GuildBankDeposit.Enable）";
         else if (!CanDepositSomewhere(bot, guild))
-            missing = "my rank may not put items in the guild bank";
+            missing = "我的职阶无法将物品存入公会银行";
         if (!missing.empty())
         {
             rightsToldAt = now;
             LOG_INFO("playerbots", "Enchanter team of {}: {} ({})", master->GetName(), missing, bot->GetName());
-            botAI->TellMasterNoFacing("Enchanter of the team: " + missing + ".");
+            botAI->TellMasterNoFacing("团队附魔师：" + missing + "。");
         }
     }
 
@@ -291,10 +291,10 @@ bool CoaEnchanterAction::Execute(Event /*event*/)
                 return false;
             nextMail = now + MAIL_SECONDS;
             if (uint32 const sent = CoaEnchanter::MailItems(bot, master->GetGUID().GetCounter(), materials,
-                                                             "Enchanting materials", "What I got from disenchanting."))
+                                                             "附魔材料", "这是我分解换来的东西。"))
             {
-                botAI->TellMasterNoFacing("Enchanter of the team: " + std::to_string(sent) +
-                                          " enchanting materials sent to you by mail.");
+                botAI->TellMasterNoFacing("团队附魔师：" + std::to_string(sent) +
+                                          " 份附魔材料已通过邮件寄给你。");
                 return true;
             }
         }
@@ -312,8 +312,8 @@ bool CoaEnchanterAction::Execute(Event /*event*/)
     for (Item* item : BagItems(bot))
         if (!item->IsSoulBound() && CoaEnchanter::IsJunkToDisenchant(botAI, item, skill))
             greens.push_back(item);
-    uint32 const sent = CoaEnchanter::MailItems(bot, team.enchanter, greens, "To disenchant",
-                                                 "Gear nobody of the team wears, to disenchant.");
+    uint32 const sent = CoaEnchanter::MailItems(bot, team.enchanter, greens, "待分解",
+                                                 "队伍里没人穿的装备，用来分解。");
     if (sent)
         LOG_DEBUG("playerbots", "{} mailed {} items to the enchanter {}", bot->GetName(), sent, team.name);
     return sent > 0;

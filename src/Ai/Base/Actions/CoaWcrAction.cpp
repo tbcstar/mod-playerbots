@@ -31,12 +31,12 @@ bool CoaWcrAction::Execute(Event event)
             first = told.insert(bot->GetGUID().GetCounter()).second;
         }
         if (first)  // told after the lock (issue #3: a lock held while sending)
-            botAI->TellMaster("not a Warcraft Reborn realm");
+            botAI->TellMaster("这里不是《魔兽重生》服务器。");
         return true;
     }
     if (!IsRebornBot(bot))
     {
-        botAI->TellMaster("not a Warcraft Reborn class");
+        botAI->TellMaster("这个职业不属于《魔兽重生》。");
         return true;
     }
 
@@ -47,7 +47,7 @@ bool CoaWcrAction::Execute(Event event)
     {
         if (number.size() != 1 || number[0] < '0' || number[0] > '2')
         {
-            botAI->TellMaster("Usage: wcr spec <0-2>");
+            botAI->TellMaster("用法：wcr spec <0-2>");
             return true;
         }
 
@@ -55,7 +55,7 @@ bool CoaWcrAction::Execute(Event event)
         std::string error;
         if (!SetWcrSpec(bot, uint8(number[0] - '0'), error))
         {
-            botAI->TellMaster("WCR spec " + number + ": " + error);
+            botAI->TellMaster("魔兽重生专精 " + number + "：" + error);
             if (GetWcrSpec(bot) != uint8(number[0] - '0'))
                 return true;
         }

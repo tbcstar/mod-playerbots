@@ -70,11 +70,41 @@ namespace CoaWorld
     namespace
     {
 
+    // Display names for the real player's zhCN client (DB lines keep %place / %zone slots).
+    std::string SiteText(Player* reader, std::string const& name)
+    {
+        if (!reader || !reader->GetSession() || reader->GetSession()->GetSessionDbLocaleIndex() != LOCALE_zhCN)
+            return name;
+        static std::unordered_map<std::string, char const*> const zh = {
+            { "Stormwind", "暴风城" }, { "Orgrimmar", "奥格瑞玛" }, { "Gadgetzan", "加基森" },
+            { "Everlook", "永望镇" }, { "Cenarion Hold", "塞纳里奥要塞" }, { "Nethergarde Keep", "守望堡" },
+            { "Light's Hope Chapel", "圣光之愿礼拜堂" }, { "the Scarab Wall", "甲虫之墙" },
+            { "Elwynn Forest", "艾尔文森林" }, { "Durotar", "杜隆塔尔" }, { "Tanaris", "塔纳利斯" },
+            { "Winterspring", "冬泉谷" }, { "Silithus", "希利苏斯" }, { "the Blasted Lands", "诅咒之地" },
+            { "the Eastern Plaguelands", "东瘟疫之地" },
+        };
+        auto const itr = zh.find(name);
+        return itr == zh.end() ? name : std::string(itr->second);
+    }
+
     // The invaders' yells in the bots' language (AiPlayerbot.BotTextLocale).
     std::string YellText(char const* en)
     {
         if (!BotsFrench())
-            return en;
+        {
+            static std::unordered_map<std::string, char const*> const zh = {
+                { "Burn them! Burn them all!", "烧死他们！全部烧死！" },
+                { "The Lich King sends his regards. This city will join his army!",
+                  "巫妖王向你们问好。这座城市将加入他的大军！" },
+                { "Your world is ripe for conquest. The Legion has come to harvest it!",
+                  "你们的世界正是征服的好时机。军团已前来收割它！" },
+                { "Kneel before the Burning Legion! Every one of you will burn!",
+                  "向燃烧军团下跪！你们所有人都将被烧尽！" },
+                { "The Qiraji will not be denied. Crush them!", "其拉虫族不会被阻挡。碾碎他们！" },
+            };
+            auto const itr = zh.find(en);
+            return itr == zh.end() ? std::string(en) : std::string(itr->second);
+        }
         static std::unordered_map<std::string, char const*> const fr = {
             { "Burn them! Burn them all!", "Br\u00fblez-les ! Br\u00fblez-les tous !" },
             { "The Lich King sends his regards. This city will join his army!",
@@ -149,6 +179,28 @@ namespace CoaWorld
                 case State::Running: return "running";
             }
             return "?";
+        }
+
+        char const* StateText(State state)
+        {
+            switch (state)
+            {
+                case State::Idle:    return "等待中";
+                case State::Warning: return "已预告";
+                case State::Running: return "进行中";
+            }
+            return "?";
+        }
+
+        std::string PlanText(InvasionPlan const& plan)
+        {
+            if (plan.key == std::string("scourge"))
+                return "天灾入侵";
+            if (plan.key == std::string("legion"))
+                return "军团入侵";
+            if (plan.key == std::string("aq"))
+                return "安其拉之门";
+            return plan.name;
         }
 
         std::string FormatMinutes(int64 ms)
@@ -383,17 +435,17 @@ namespace CoaWorld
             {
                 if (slot.state == State::Running)
                 {
-                    error = "it's already running";
+                    error = "它已经在进行中";
                     return false;
                 }
                 if (slot.state == State::Idle && !Prepare(slot, gm))
                 {
-                    error = "it couldn't pick a place to happen";
+                    error = "找不到合适的地点";
                     return false;
                 }
                 if (!Begin(slot))
                 {
-                    error = "nothing could be spawned";
+                    error = "无法生成任何内容";
                     return false;
                 }
                 return true;
@@ -503,11 +555,11 @@ namespace CoaWorld
                 slot.state = State::Warning;
                 slot.timer = int64(settings.warning) * MINUTE_MS;
                 AddonPush(slot, "warn");
-                std::string text = Acore::StringFormat(slot.plan->warningText, slot.Site().name, slot.Site().zone,
+                std::string text = Acore::StringFormat(slot.plan->warningText, SiteText(nullptr, slot.Site().name), SiteText(nullptr, slot.Site().zone),
                     settings.warning);
                 for (Player* player : Eligible(slot, slot.Site().team))
                     Tell(player, WorldLine(player, "sys_inv_warning", { { "event", EventName(player, slot.plan->key) },
-                        { "place", slot.Site().name }, { "zone", slot.Site().zone },
+                        { "place", SiteText(player, slot.Site().name) }, { "zone", SiteText(player, slot.Site().zone) },
                         { "minutes", std::to_string(settings.warning) } }, text), true);
 
                 LOG_INFO("playerbots.coa", "CoA World: {} announced at {} (level {}), in {} minutes", slot.plan->name,
@@ -690,10 +742,10 @@ namespace CoaWorld
                 AddonPush(slot, "on");
                 slot.botBudget = BotBudget(settings.botsPct, settings.botsMax);
 
-                std::string text = Acore::StringFormat(slot.plan->startText, site.name, site.zone);
+                std::string text = Acore::StringFormat(slot.plan->startText, SiteText(nullptr, site.name), SiteText(nullptr, site.zone));
                 for (Player* player : Eligible(slot, site.team))
                     Tell(player, WorldLine(player, "sys_inv_start", { { "event", EventName(player, slot.plan->key) },
-                        { "place", site.name }, { "zone", site.zone } }, text), true);
+                        { "place", SiteText(player, site.name) }, { "zone", SiteText(player, site.zone) } }, text), true);
 
                 RecruitBots(slot);
                 LOG_INFO("playerbots.coa", "CoA World: {} started at {} (level {}, {} bots budget)", slot.plan->name, site.name,
@@ -792,11 +844,11 @@ namespace CoaWorld
                     if (won)
                         Reward(slot);
 
-                    std::string text = Acore::StringFormat(won ? slot.plan->wonText : slot.plan->lostText, slot.Site().name);
+                    std::string text = Acore::StringFormat(won ? slot.plan->wonText : slot.plan->lostText, SiteText(nullptr, slot.Site().name));
                     for (Player* player : Eligible(slot, slot.Site().team))
                         Tell(player, WorldLine(player, won ? "sys_inv_won" : "sys_inv_lost",
-                            { { "event", EventName(player, slot.plan->key) }, { "place", slot.Site().name },
-                              { "zone", slot.Site().zone } }, text), true);
+                            { { "event", EventName(player, slot.plan->key) }, { "place", SiteText(player, slot.Site().name) },
+                              { "zone", SiteText(player, slot.Site().zone) } }, text), true);
                     if (won)
                         BorrowedSay(slot.Owner(), 0, "inv_won", { { "city", slot.Site().name } }, 2);
                 }
@@ -895,7 +947,7 @@ namespace CoaWorld
                 MailDraft draft(BotsFrench() ? (plan.key == std::string("scourge") ? "Invasion du Fl\u00e9au"
                                                  : plan.key == std::string("legion") ? "Incursion de la L\u00e9gion"
                                                                                      : "Portes d'Ahn'Qiraj")
-                                               : plan.name,
+                                               : PlanText(plan),
                                 Tr("这是你那一份战利品。你的背包太满，装不下它。",
                                    "Ta part du butin. Tes sacs \u00e9taient trop pleins pour la porter."));
                 if (Item* item = Item::CreateItem(itemId, count, player))
@@ -1151,18 +1203,18 @@ public:
             switch (slot.state)
             {
                 case State::Running:
-                    handler->PSendSysMessage("{}正在{}（{}）进行。", slot.plan->name, slot.Site().name,
+                    handler->PSendSysMessage("{}正在{}（{}）进行。", PlanText(*slot.plan), slot.Site().name,
                         slot.Site().zone);
                     break;
                 case State::Warning:
-                    handler->PSendSysMessage("{} 将在 {}开始，还有 {}。", slot.plan->name, slot.Site().name, FormatMinutes(slot.timer));
+                    handler->PSendSysMessage("{} 将在 {}开始，还有 {}。", PlanText(*slot.plan), slot.Site().name, FormatMinutes(slot.timer));
                     break;
                 case State::Idle:
                     if (!settings.autoStart)
-                        handler->PSendSysMessage("{}：目前没有；GM 可以开启（从 {} 级起）。", slot.plan->name,
+                        handler->PSendSysMessage("{}：目前没有；GM 可以开启（从 {} 级起）。", PlanText(*slot.plan),
                             slot.Conf().minLevel);
                     else
-                        handler->PSendSysMessage("{}：下次机会大约在 {} 之后（从 {} 级起）。", slot.plan->name,
+                        handler->PSendSysMessage("{}：下次机会大约在 {} 之后（从 {} 级起）。", PlanText(*slot.plan),
                             FormatMinutes(slot.timer), slot.Conf().minLevel);
                     break;
             }
@@ -1177,12 +1229,12 @@ public:
             // Invasions.Auto = 0: an idle invasion never starts by itself (TryAnnounce only rearms its timer).
             if (slot.state == State::Idle && (!settings.autoStart || !Mgr().IsAvailable(slot)))
             {
-                handler->PSendSysMessage("{} ({}): {}", slot.plan->name, slot.plan->key,
+                handler->PSendSysMessage("{} ({}): {}", PlanText(*slot.plan), slot.plan->key,
                     Mgr().IsAvailable(slot) ? "空闲（只能手动开启）" : "空闲（已关闭）");
                 continue;
             }
             handler->PSendSysMessage("{} ({}): {}{}，下一步在 {} 后，等级 {}，地点 {}，借出 {} 个机器人，{} 个生物",
-                slot.plan->name, slot.plan->key, StateName(slot.state), Mgr().IsAvailable(slot) ? "" : "（已关闭）",
+                PlanText(*slot.plan).c_str(), slot.plan->key, StateText(slot.state), Mgr().IsAvailable(slot) ? "" : "（已关闭）",
                 FormatMinutes(slot.timer), slot.level, slot.state == State::Idle ? "-" : slot.Site().name,
                 BorrowedCount(slot.Owner()), slot.summons.size());
         }
@@ -1209,7 +1261,7 @@ public:
         if (!Mgr().IsAvailable(*slot))
         {
             handler->PSendSysMessage("{}已关闭（AiPlayerbot.CoaWorld.Invasions.Enable 或 .{}.Enable）。",
-                slot->plan->name, slot->plan->configName);
+                PlanText(*slot->plan).c_str(), slot->plan->configName);
             handler->SetSentErrorMessage(true);
             return false;
         }
@@ -1217,12 +1269,12 @@ public:
         std::string error;
         if (!Mgr().ForceStart(*slot, handler->GetPlayer(), error))
         {
-            handler->PSendSysMessage("{}未能开始：{}。", slot->plan->name, error);
+            handler->PSendSysMessage("{}未能开始：{}。", PlanText(*slot->plan), error);
             handler->SetSentErrorMessage(true);
             return false;
         }
 
-        handler->PSendSysMessage("{}已在{}开始（等级 {}）。", slot->plan->name, slot->Site().name, slot->level);
+        handler->PSendSysMessage("{}已在{}开始（等级 {}）。", PlanText(*slot->plan), slot->Site().name, slot->level);
         return true;
     }
 
@@ -1233,7 +1285,7 @@ public:
             return false;
 
         Mgr().ForceStop(*slot);
-        handler->PSendSysMessage("{}已停止。", slot->plan->name);
+        handler->PSendSysMessage("{}已停止。", PlanText(*slot->plan));
         return true;
     }
 };

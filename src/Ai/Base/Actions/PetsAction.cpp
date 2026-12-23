@@ -405,7 +405,7 @@ bool TogglePetSpellAutoCastAction::Execute(Event /*event*/)
 
     // Debug message if pet spells have been toggled and debug is enabled
     if (toggled && sPlayerbotAIConfig.petChatCommandDebug == 1)
-        botAI->TellMaster("Pet autocast spells have been toggled.");
+        botAI->TellMaster("已切换宠物自动施放法术。");
 
     return toggled;
 }
@@ -479,26 +479,26 @@ bool SetPetStanceAction::Execute(Event /*event*/)
     // Get the default pet stance from the configuration
     int32 stance = sPlayerbotAIConfig.defaultPetStance;
     ReactStates react = REACT_DEFENSIVE;
-    std::string stanceText = "defensive (from config, fallback)";
+    std::string stanceText = "防御（来自配置，回退）";
 
     // Map the config stance integer to a ReactStates value and a message
     switch (stance)
     {
         case 0:
             react = REACT_PASSIVE;
-            stanceText = "passive (from config)";
+            stanceText = "被动（来自配置）";
             break;
         case 1:
             react = REACT_DEFENSIVE;
-            stanceText = "defensive (from config)";
+            stanceText = "防御（来自配置）";
             break;
         case 2:
             react = REACT_AGGRESSIVE;
-            stanceText = "aggressive (from config)";
+            stanceText = "攻击（来自配置）";
             break;
         default:
             react = REACT_DEFENSIVE;
-            stanceText = "defensive (from config, fallback)";
+            stanceText = "防御（来自配置，回退）";
             break;
     }
 
@@ -518,7 +518,7 @@ bool SetPetStanceAction::Execute(Event /*event*/)
 
     // If debug is enabled in config, inform the master of the new stance
     if (sPlayerbotAIConfig.petChatCommandDebug == 1)
-        botAI->TellMaster("Pet stance set to " + stanceText + " (applied to all pets/guardians).");
+        botAI->TellMaster("宠物姿态已设置为 " + stanceText + "（已应用于所有宠物/守护者）。");
 
     return true;
 }

@@ -90,6 +90,7 @@ struct CityDef
 {
     char const* key;
     char const* name;  // as the invasions' site
+    char const* nameZh;
     char const* nameFr;
     char const* king;
     char const* kingFr;
@@ -102,14 +103,14 @@ struct CityDef
 
 // Spots from the CoA world DB (coa-local): the kings' spawns, the keep's guards, the invasions' gate spots.
 std::vector<CityDef> const CITIES = {
-    { "stormwind", "Stormwind", "Hurlevent", "瓦里安·乌瑞恩国王", "le roi Varian Wrynn", 0, TEAM_ALLIANCE, 29611,
+    { "stormwind", "Stormwind", "暴风城", "Hurlevent", "瓦里安·乌瑞恩国王", "le roi Varian Wrynn", 0, TEAM_ALLIANCE, 29611,
       { { -9200.0f, 330.0f, 84.0f, 0.75f },           // Elwynn road, outside the gate
         { -8888.2f, 566.2f, 93.3f, 2.20f },           // inside the main gate
         { -8533.0f, 456.9f, 105.1f, 0.0f },           // the keep's steps (Royal Guards)
         { -8408.4f, 300.0f, 147.0f, 0.0f },           // the keep's hall
         { -8370.0f, 240.0f, 155.5f, 0.0f } },         // before King Varian Wrynn (-8364.7, 230.9, 157)
       3 },
-    { "orgrimmar", "Orgrimmar", "Orgrimmar", "萨尔", "Thrall", 1, TEAM_HORDE, 4949,
+    { "orgrimmar", "Orgrimmar", "奥格瑞玛", "Orgrimmar", "萨尔", "Thrall", 1, TEAM_HORDE, 4949,
       { { 1310.0f, -4385.0f, 26.5f, 0.0f },           // Durotar, outside the gate
         { 1629.9f, -4373.6f, 31.6f, 3.70f },          // inside the main gate
         { 1930.5f, -4238.3f, 42.3f, 0.0f },           // Grommash Hold's door (Kor'kron Elite)
@@ -160,7 +161,7 @@ void TellAll(char const* situation, char const* en, char const* fr, CityDef cons
         bool const f = French(player);
         bool const horde = Attacker(city) == TEAM_HORDE;
         std::string const side = f ? (horde ? "la Horde" : "l'Alliance") : (horde ? "部落" : "联盟");
-        std::string const place = f ? city.nameFr : city.name;
+        std::string const place = f ? city.nameFr : city.nameZh;
         std::string const king = f ? city.kingFr : city.king;
         std::string text = Acore::StringFormat(f ? fr : en, side, place, king, minutes);
         if (!text.empty())
@@ -260,7 +261,7 @@ void Finish(bool attackersWon, char const* why)
                 player->ModifyMoney(int32(settings.rewardSilverPerLevel * player->GetLevel() * SILVER));
 
     BorrowedSay(attackersWon ? BOT_OWNER_RAID_ATTACK : BOT_OWNER_RAID_DEFEND, 0, "craid_victory",
-                { { "city", city.name } }, 2);
+                { { "city", city.nameZh } }, 2);
     ReleaseBots(BOT_OWNER_RAID_ATTACK, true);
     ReleaseBots(BOT_OWNER_RAID_DEFEND, true);
     if (Creature* king = King())
@@ -279,12 +280,12 @@ bool Start(CityDef const& city, std::string& error)
 {
     if (g_raid.phase != Phase::Idle)
     {
-        error = Acore::StringFormat("对{}的首都突袭已经开始了。", g_raid.city->name);
+        error = Acore::StringFormat("对{}的首都突袭已经开始了。", g_raid.city->nameZh);
         return false;
     }
     if (CoaWorldInvasionAt(city.name))
     {
-        error = Acore::StringFormat("{} 目前正被入侵占据。", city.name);
+        error = Acore::StringFormat("{} 目前正被入侵占据。", city.nameZh);
         return false;
     }
     Map* map = sMapMgr->CreateBaseMap(city.mapId);
@@ -366,7 +367,7 @@ bool Start(CityDef const& city, std::string& error)
     uint32 const minutes = std::max<uint32>(1, (settings.gatherSeconds + 59) / 60);
     TellAll("sys_craid_warning", "{0}正在{1}城外集结，准备进军{2}！突袭将在 {3} 分钟后开始。",
             "{0} se rassemble aux portes de {1} pour marcher sur {2} ! L'assaut commence dans {3} minutes.", city, minutes);
-    BorrowedSay(BOT_OWNER_RAID_ATTACK, 0, "craid_rally", { { "city", city.name } }, 3);
+    BorrowedSay(BOT_OWNER_RAID_ATTACK, 0, "craid_rally", { { "city", city.nameZh } }, 3);
     Push("warn", g_raid.assaultAt);
     LogEvent("capitalraid", "", Acore::StringFormat("{} attackers and {} defenders for a raid on {}", attackers, defenders, city.name));
     LOG_INFO("playerbots.coa", "CoA World: capital raid on {}: {} attackers, {} defenders, level {}+", city.name, attackers, defenders,
@@ -639,7 +640,7 @@ public:
             handler->SetSentErrorMessage(true);
             return false;
         }
-        handler->PSendSysMessage("对{}的首都突袭正在集结：{} 个进攻者，{} 个防守者。", city->name,
+        handler->PSendSysMessage("对{}的首都突袭正在集结：{} 个进攻者，{} 个防守者。", city->nameZh,
                                  BorrowedCount(BOT_OWNER_RAID_ATTACK), BorrowedCount(BOT_OWNER_RAID_DEFEND));
         return true;
     }

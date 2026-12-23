@@ -494,10 +494,10 @@ namespace
             if (!botAI)
                 return;
             static std::vector<char const*> const lines = {
-                "LFM {}, got tank and heal, meeting at the stone",
-                "{} run forming, all roles in, heading there now",
-                "anyone up for {}? group's full, going in a few",
-                "{} with a full group, see you inside",
+                "{} 来坦来奶，集合石集合",
+                "{} 队伍组建中，各职责都有，马上出发",
+                "有人打 {} 吗？队伍已满，准备进了",
+                "{} 满员队伍，里面见",
             };
             static std::vector<char const*> const linesFr = {
                 "LFM {}, on a tank et heal, rdv \u00e0 la pierre",
@@ -924,10 +924,10 @@ namespace
                     if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId))
                         goodDrop |= proto->Quality >= ITEM_QUALITY_RARE;
 
-            static std::vector<char const*> const happy = { "finally a drop from {}", "gg, {} was generous today",
-                "{} done, and a blue at last", "good {} run, ty all" };
-            static std::vector<char const*> const plain = { "gg", "{} done, gg all", "ty for the {} run",
-                "{} cleared, nothing for me again", "gg, that was a long {}" };
+            static std::vector<char const*> const happy = { "{} 终于掉东西了", "gg，今天 {} 很慷慨",
+                "{} 打完了，总算出了件蓝装", "{} 打得不错，谢谢大家" };
+            static std::vector<char const*> const plain = { "gg", "{} 打完了，大家 gg", "谢谢 {} 的车",
+                "{} 通关了，我又什么都没拿到", "gg，这趟 {} 可真长" };
             static std::vector<char const*> const happyFr = { "enfin un drop sur {}", "gg, {} a \u00e9t\u00e9 g\u00e9n\u00e9reux aujourd'hui",
                 "{} fini, et enfin un bleu", "bon run {}, merci \u00e0 tous" };
             static std::vector<char const*> const plainFr = { "gg", "{} fini, gg \u00e0 tous", "merci pour le run {}",

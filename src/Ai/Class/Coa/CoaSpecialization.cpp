@@ -489,23 +489,23 @@ CoaPoints PointsOf(Player* bot)
 std::string RefusalFor(Player* bot, AscensionCompatData::CoATalentEntry const& entry, uint32 rank)
 {
     if (!CoaEntryOffered(bot, entry))
-        return "not a talent of my class or of my active specialization";
+        return "不是我的职业或当前专精的天赋";
     if (rank > entry.SpellCount)
-        return "already at its highest rank";
+        return "已达到最高等级";
     if (bot->GetLevel() < entry.RequiredLevel)
-        return "requires level " + std::to_string(uint32(entry.RequiredLevel));
+        return "需要等级 " + std::to_string(uint32(entry.RequiredLevel));
     for (uint32 const required : entry.RequiredEntryIds)
         if (required && !GetAscensionTalentRank(bot, required))
         {
             AscensionCompatData::CoATalentEntry const* before = FindCoaEntry(required);
             SpellInfo const* info = before && before->SpellIds[0] ? sSpellMgr->GetSpellInfo(before->SpellIds[0]) : nullptr;
-            return "requires " + (info ? std::string(info->SpellName[0]) : std::to_string(required));
+            return "需要先学习 " + (info ? std::string(info->SpellName[0]) : std::to_string(required));
         }
     CoaPoints const points = PointsOf(bot);
     bool const classTree = !entry.SpecId;
     uint32 const cost = classTree ? entry.AECost : entry.TECost;
     if ((classTree ? points.classSpent : points.specSpent) + cost > (classTree ? points.classBudget : points.specBudget))
-        return std::string("not enough ") + (classTree ? "class" : "specialization") + " points";
+        return (classTree ? "职业" : "专精") + std::string("点数不足");
     return "";
 }
 

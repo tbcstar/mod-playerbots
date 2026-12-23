@@ -50,7 +50,7 @@ MountKind KindOf(SpellInfo const* info)
 
 char const* KindName(MountKind kind)
 {
-    return kind == MOUNT_BOTH ? "both" : kind == MOUNT_FLYING ? "flying" : "ground";
+    return kind == MOUNT_BOTH ? "通用" : kind == MOUNT_FLYING ? "飞行" : "地面";
 }
 
 bool Known(Player* bot, uint32 spellId)
@@ -89,12 +89,12 @@ bool PreferredMountAction::Execute(Event event)
             bool const preferred = std::find(ground.begin(), ground.end(), spellId) != ground.end() ||
                                    std::find(flying.begin(), flying.end(), spellId) != flying.end();
             std::ostringstream out;
-            out << "Mount: " << chat->FormatSpell(info) << " " << KindName(KindOf(info));
+            out << "坐骑：" << chat->FormatSpell(info) << " " << KindName(KindOf(info));
             if (preferred)
-                out << " (preferred)";
+                out << "（首选）";
             botAI->TellMaster(out.str());
         }
-        botAI->TellMaster("Mounts: " + std::to_string(mounts.size()));
+        botAI->TellMaster("坐骑数量：" + std::to_string(mounts.size()));
         return true;
     }
 
@@ -104,7 +104,7 @@ bool PreferredMountAction::Execute(Event event)
         std::string const which = rest == std::string::npos ? "" : param.substr(rest);
         int8 const type = which == "ground" ? MOUNT_GROUND : which == "flying" ? MOUNT_FLYING : -1;
         CheckMountStateAction::ClearPreferredMount(guid, type);
-        botAI->TellMaster("Preferred mount cleared");
+        botAI->TellMaster("已清除首选坐骑");
         return true;
     }
 
@@ -114,19 +114,19 @@ bool PreferredMountAction::Execute(Event event)
     SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
     if (!info)
     {
-        botAI->TellMaster("Unknown spell: " + param);
+        botAI->TellMaster("未知法术：" + param);
         return false;
     }
 
     MountKind const kind = KindOf(info);
     if (kind == MOUNT_NONE)
     {
-        botAI->TellMaster("Not a mount: " + chat->FormatSpell(info));
+        botAI->TellMaster("不是坐骑：" + chat->FormatSpell(info));
         return false;
     }
     if (!Known(bot, spellId))
     {
-        botAI->TellMaster("Mount not known: " + chat->FormatSpell(info));
+        botAI->TellMaster("尚未学会该坐骑：" + chat->FormatSpell(info));
         return false;
     }
 
@@ -134,6 +134,6 @@ bool PreferredMountAction::Execute(Event event)
         CheckMountStateAction::SetPreferredMount(guid, MOUNT_GROUND, spellId);
     if (kind != MOUNT_GROUND)
         CheckMountStateAction::SetPreferredMount(guid, MOUNT_FLYING, spellId);
-    botAI->TellMaster("Preferred mount set: " + chat->FormatSpell(info));
+    botAI->TellMaster("已设置首选坐骑：" + chat->FormatSpell(info));
     return true;
 }

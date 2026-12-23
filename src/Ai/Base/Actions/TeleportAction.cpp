@@ -82,7 +82,7 @@ bool TeleportAction::Execute(Event /*event*/)
             continue;
 
         std::ostringstream out;
-        out << "Teleporting using " << goInfo->name;
+        out << "正在使用 " << goInfo->name << " 传送";
         botAI->TellMasterNoFacing(out.str());
 
         botAI->ChangeStrategy("-follow,+stay", BOT_STATE_NON_COMBAT);
@@ -109,6 +109,6 @@ bool TeleportAction::Execute(Event /*event*/)
     }
 
     // If no teleport option is found
-    botAI->TellError("Cannot find any portal to teleport");
+    botAI->TellError("找不到可用于传送的传送门");
     return false;
 }

@@ -153,13 +153,13 @@ bool CoaMissionMgr::Begin(Player* bot, CoaMission const& mission, std::string& e
     std::lock_guard<std::mutex> guard(lock);
     if (missions.find(bot->GetGUID().GetCounter()) != missions.end())
     {
-        error = "I am already on a mission";
+        error = "我已经在执行任务";
         return false;
     }
     if (!mission.bench && sPlayerbotAIConfig.missionsMaxPerPlayer &&
         CountForOwner(mission.owner) >= sPlayerbotAIConfig.missionsMaxPerPlayer)
     {
-        error = "you already have " + std::to_string(sPlayerbotAIConfig.missionsMaxPerPlayer) + " characters on a mission";
+        error = "你已经有 " + std::to_string(sPlayerbotAIConfig.missionsMaxPerPlayer) + " 个角色在执行任务";
         return false;
     }
     CoaMission& added = missions[bot->GetGUID().GetCounter()];
@@ -427,6 +427,40 @@ private:
     std::string m_subject;
     std::string m_body;
 };
+
+// Skill names and end reasons for the player: the protocol keeps SkillName and the internal reason codes.
+std::string SkillText(uint32 skillId)
+{
+    std::string const name = CoaMissionMgr::SkillName(skillId);
+    if (name == "mining")
+        return "采矿";
+    if (name == "herbalism")
+        return "草药学";
+    if (name == "skinning")
+        return "剥皮";
+    if (name == "fishing")
+        return "钓鱼";
+    if (name == "cloth")
+        return "布料";
+    return name;
+}
+
+std::string ReasonText(std::string const& reason)
+{
+    if (reason == "missions are disabled on this server")
+        return "本服务器未开启任务功能";
+    if (reason == "the time was up")
+        return "时间到了";
+    if (reason == "it was over")
+        return "任务结束了";
+    if (reason == "my gathering spot is gone")
+        return "我的采集点消失了";
+    if (reason == "logged out")
+        return "下线了";
+    if (reason == "bench stopped")
+        return "测试任务被停止了";
+    return reason;
+}
 }  // namespace
 
 uint32 CoaMissionMgr::MailItems(Player* bot, ObjectGuid::LowType to, std::map<uint32, uint32> const& items,
@@ -456,7 +490,7 @@ uint32 CoaMissionMgr::MailItems(Player* bot, ObjectGuid::LowType to, std::map<ui
 
 uint32 CoaMissionMgr::Deliver(Player* bot, ObjectGuid::LowType owner, std::map<uint32, uint32> const& items)
 {
-    return MailItems(bot, owner, items, "Mission: what I gathered", "Here is what I gathered on my mission.");
+    return MailItems(bot, owner, items, "任务：我采集的东西", "这是我执行任务时采集到的东西。");
 }
 
 void CoaMissionMgr::RestoreStrategiesAndGroup(Player* bot, uint32 prevFlags)
@@ -501,8 +535,8 @@ void CoaMissionMgr::RestoreStrategiesAndGroup(Player* bot, uint32 prevFlags)
     botAI->ChangeStrategy(change, BOT_STATE_NON_COMBAT);
 
     if ((prevFlags & FLAG_FOLLOW) && !follow)
-        botAI->TellMasterNoFacing("I wait for you in " + ZoneName(bot->GetZoneId()) +
-                                  ": summon me, or whisper \"follow\".");
+        botAI->TellMasterNoFacing("我在 " + ZoneName(bot->GetZoneId()) +
+                                  " 等你：召唤我，或密语 \"follow\"。");
 }
 
 void CoaMissionMgr::Finish(Player* bot, std::string const& reason)
@@ -557,11 +591,11 @@ void CoaMissionMgr::Finish(Player* bot, std::string const& reason)
     if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot))
     {
         std::ostringstream out;
-        out << "Mission done: " << reason << ". ";
+        out << "任务完成：" << ReasonText(reason) << "。";
         if (sent)
-            out << sent << " items sent to you by mail.";
+            out << "已通过邮件寄给你 " << sent << " 件物品。";
         else
-            out << "Nothing gathered.";
+            out << "什么都没有采集到。";
         botAI->TellMasterNoFacing(out.str());
     }
     RestoreStrategiesAndGroup(bot, mission.prevFlags);
@@ -653,9 +687,9 @@ void CoaMissionMgr::OnDied(Player* bot)
         CoaMission& mission = it->second;
         ++mission.deaths;
         if (mission.risk && mission.state != CoaMissionState::Deliver)
-            endReason = "I died in High Risk";
+            endReason = "我在高风险状态中死亡";
         else if (mission.deaths >= sPlayerbotAIConfig.missionsMaxDeaths && mission.state != CoaMissionState::Deliver)
-            endReason = "I died " + std::to_string(mission.deaths) + " times";
+            endReason = "我死了 " + std::to_string(mission.deaths) + " 次";
     }
     // Ended here: a dead bot runs no mission step to end it.
     if (!endReason.empty())
@@ -777,13 +811,13 @@ void CoaMissionMgr::OnBotLogin(Player* bot)
         cell = sTravelMgr.AddFishingCell(mission.mapId, mission.zoneId, mission.x, mission.y, mission.z);
     std::string reason;
     if (!sPlayerbotAIConfig.missionsEnable)
-        reason = "missions are disabled on this server";
+        reason = "本服务器未开启任务功能";
     else if (mission.remainingMs <= 0)
-        reason = "the time was up";
+        reason = "时间到了";
     else if (mission.state == CoaMissionState::Deliver)
-        reason = "it was over";
+        reason = "任务结束了";
     else if (!cell)
-        reason = "my gathering spot is gone";
+        reason = "我的采集点消失了";
 
     if (!reason.empty())
     {
@@ -797,8 +831,8 @@ void CoaMissionMgr::OnBotLogin(Player* bot)
         change += (mission.prevFlags & FLAG_GATHER_ALL) ? "" : ",-gather all";
         change += ",-use bobber";
         botAI->ChangeStrategy(change, BOT_STATE_NON_COMBAT);
-        botAI->TellMasterNoFacing("Mission done: " + reason + ". " +
-                                  (sent ? std::to_string(sent) + " items sent to you by mail." : "Nothing gathered."));
+        botAI->TellMasterNoFacing("任务完成：" + ReasonText(reason) + "。" +
+                                  (sent ? "已通过邮件寄给你 " + std::to_string(sent) + " 件物品。" : "什么都没有采集到。"));
         return;
     }
 
@@ -813,6 +847,6 @@ void CoaMissionMgr::OnBotLogin(Player* bot)
 
     botAI->ChangeStrategy("-follow,-stay,-lfg,+loot,+gather,+gather all,+mission", BOT_STATE_NON_COMBAT);
     int32 const minutes = (mission.remainingMs + MINUTE * IN_MILLISECONDS - 1) / (MINUTE * IN_MILLISECONDS);
-    botAI->TellMasterNoFacing("Mission resumed: " + SkillName(mission.skillId) + " in " + ZoneName(mission.zoneId) +
-                              ", " + std::to_string(minutes) + " min left.");
+    botAI->TellMasterNoFacing("任务继续：" + SkillText(mission.skillId) + "，地点 " + ZoneName(mission.zoneId) +
+                              "，剩余 " + std::to_string(minutes) + " 分钟。");
 }

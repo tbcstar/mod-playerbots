@@ -134,7 +134,7 @@ bool SellAction::Execute(Event event)
     // A bot on a gathering mission keeps what it gathers for its owner: no selling.
     if (sCoaMissionMgr.IsOnMission(bot))
     {
-        botAI->TellMasterNoFacing("I do not sell during a mission.");
+        botAI->TellMasterNoFacing("任务进行期间我不会出售物品。");
         return false;
     }
 
@@ -197,7 +197,7 @@ bool SellAction::Execute(Event event)
         return true;
     }
 
-    botAI->TellError("Usage: s gray/*/junk/vendor/<quality> [all]/[item link]");
+    botAI->TellError("用法：s gray/*/junk/vendor/<品质> [all]/[物品链接]");
     return false;
 }
 
@@ -250,7 +250,7 @@ void SellAction::Sell(Item* item)
 
         if (!batch)
         {
-            out << "Selling " << chat->FormatItem(item->GetTemplate());
+            out << "正在出售 " << chat->FormatItem(item->GetTemplate());
             botAI->TellMaster(out);
         }
 
@@ -288,7 +288,7 @@ bool SellAction::WalkToMasterVendor(std::string const& text)
     if (walkedTo == vendor->GetGUID() && now <= walkedUntil)
     {
         walkedTo.Clear();
-        botAI->TellMaster("Cannot reach " + vendor->GetName() + ".");
+        botAI->TellMaster("无法到达 " + vendor->GetName() + "。");
         return true;
     }
 
@@ -304,7 +304,7 @@ bool SellAction::WalkToMasterVendor(std::string const& text)
     walkedTo = vendor->GetGUID();
     walkedUntil = now + seconds + 5;
     botAI->QueueCommandAt("s " + text, master, now + seconds);
-    botAI->TellMaster("Going to " + vendor->GetName() + " to sell.");
+    botAI->TellMaster("正前往 " + vendor->GetName() + " 出售物品。");
     return true;
 }
 
@@ -312,11 +312,11 @@ void SellAction::TellSummary()
 {
     if (!soldCount)
     {
-        botAI->TellMaster("Nothing to sell here (or no vendor next to me).");
+        botAI->TellMaster("这里没有可出售的物品（或我旁边没有商人）。");
         return;
     }
 
     std::ostringstream out;
-    out << "Sold " << soldCount << (soldCount > 1 ? " items for " : " item for ") << ChatHelper::formatMoney(soldMoney);
+    out << "已出售 " << soldCount << " 件物品，共获得 " << ChatHelper::formatMoney(soldMoney);
     botAI->TellMaster(out);
 }

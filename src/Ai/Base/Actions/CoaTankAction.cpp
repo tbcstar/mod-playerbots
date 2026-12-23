@@ -43,6 +43,16 @@ std::string Role(Player* bot)
     return PlayerbotAI::IsHeal(bot) ? "heal" : "dps";
 }
 
+std::string RoleText(Player* bot)
+{
+    std::string const role = Role(bot);
+    if (role == "tank")
+        return "坦克";
+    if (role == "heal")
+        return "治疗";
+    return "输出";
+}
+
 bool CanTank(Player* bot)
 {
     return TankNow(bot) || CoaCanSwitchRole(bot, CoaRole::Tank);
@@ -57,7 +67,7 @@ void SayOrder(PlayerbotAI* botAI, std::string const& text)
 
 std::string NameOf(Unit* target)
 {
-    return target ? target->GetName() : std::string("my target");
+    return target ? target->GetName() : std::string("我的目标");
 }
 
 bool Busy(Player* bot)
@@ -116,6 +126,29 @@ Unit* UnitOnMapOf(Player* from, ObjectGuid guid)
         return nullptr;
     return ObjectAccessor::GetUnit(*from, guid);
 }
+
+std::string ActionText(std::string const& action)
+{
+    if (action == "main")
+        return "主坦克";
+    if (action == "status")
+        return "状态";
+    if (action == "spec")
+        return "专精";
+    if (action == "clear")
+        return "清除";
+    if (action == "hold")
+        return "原地坚守";
+    if (action == "swap back")
+        return "换回";
+    if (action == "taunt")
+        return "嘲讽";
+    if (action == "target")
+        return "接住目标";
+    if (action == "swap")
+        return "换坦";
+    return action;
+}
 }  // namespace
 
 bool CoaIsTauntSpell(SpellInfo const* info) { return info && IsTaunt(info); }
@@ -129,7 +162,22 @@ void CoaTankAction::Reply(std::string const& action, std::string const& result, 
         CoaAltAddon::SendToMaster(botAI, "TK\t" + action + "\t" + result + "\t" + std::to_string(clientIcon) + "\t" + name);
         return;
     }
-    botAI->TellMaster("Tank " + action + ": " + result + (target ? " (" + name + ")" : ""));
+    std::string shown = result;
+    if (result == "not_tank")
+        shown = "我不是坦克";
+    else if (result == "cooldown")
+        shown = "技能冷却中";
+    else if (result == "out_of_range")
+        shown = "距离过远";
+    else if (result == "busy")
+        shown = "现在无法执行";
+    else if (result == "ok")
+        shown = "已执行";
+    else if (result == "no_target")
+        shown = "没有目标";
+    else if (result == "not_in_group")
+        shown = "不在同一小队";
+    botAI->TellMaster("坦克 " + ActionText(action) + "：" + shown + (target ? "（" + name + "）" : ""));
 }
 
 void CoaTankAction::SendStatus(Player* tank)
@@ -147,7 +195,7 @@ void CoaTankAction::SendStatus(Player* tank)
     if (CoaAltAddon::MasterHasAddon(botAI->GetMaster()))
         CoaAltAddon::SendToMaster(botAI, line);
     else
-        botAI->TellMaster(tank->GetName() + ": " + Role(tank) + (target ? ", on " + target->GetName() : ", free"));
+        botAI->TellMaster(tank->GetName() + "：" + RoleText(tank) + (target ? "，正在拉 " + target->GetName() : "，空闲"));
 }
 
 Unit* CoaTankAction::MasterTarget(Player* master)
@@ -244,7 +292,7 @@ bool CoaTankAction::Execute(Event event)
                 CoaAltAddon::SendToMaster(botAI, std::string("TK\tmain\tdc_running\t0\t") +
                                                      (CoaPlayerMainTank::IsSet(master) ? "on" : "off"));
             else
-                botAI->TellMaster("Dungeon Clear is running: say \"dc off\" first to lead as Main Tank.");
+                botAI->TellMaster("地下城速通正在进行：请先说 \"dc off\" 再担任主坦克。");
             return false;
         }
         if (arg == "on" || arg == "off")
@@ -254,7 +302,7 @@ bool CoaTankAction::Execute(Event event)
             CoaAltAddon::SendToMaster(botAI, std::string("TK\tmain\tok\t0\t") +
                                                  (CoaPlayerMainTank::IsSet(master) ? "on" : "off"));
         else
-            botAI->TellMaster(std::string("Main tank: ") + (CoaPlayerMainTank::IsSet(master) ? "on" : "off"));
+            botAI->TellMaster(std::string("主坦克：") + (CoaPlayerMainTank::IsSet(master) ? "开启" : "关闭"));
         return true;
     }
 
@@ -310,11 +358,11 @@ bool CoaTankAction::Execute(Event event)
         }
         bool const switched = CoaSwitchRole(bot, role);
         if (switched)
-            SayOrder(botAI, role == CoaRole::Tank ? "Switching to tank spec." : "Switching to damage spec.");
+            SayOrder(botAI, role == CoaRole::Tank ? "切换为坦克专精。" : "切换为输出专精。");
         if (CoaAltAddon::MasterHasAddon(botAI->GetMaster()))
             CoaAltAddon::SendToMaster(botAI, "TK\tspec\t" + std::string(switched ? "ok" : "busy") + "\t0\t" + Role(bot));
         else
-            botAI->TellMaster("Spec: " + Role(bot));
+            botAI->TellMaster("专精：" + RoleText(bot));
         return switched;
     }
 
@@ -323,7 +371,7 @@ bool CoaTankAction::Execute(Event event)
         CoaPlayerMainTank::Unpin(bot);
         ReleaseHold();
         Reply("clear", "ok");
-        SayOrder(botAI, "Back to assisting you.");
+        SayOrder(botAI, "恢复协助你。");
         return true;
     }
 
@@ -347,7 +395,7 @@ bool CoaTankAction::Execute(Event event)
         bot->GetMotionMaster()->MovePoint(0, master->GetPositionX(), master->GetPositionY(), master->GetPositionZ());
         CoaPlayerMainTank::SetPlacement(bot, true);
         Reply("hold", "ok");
-        SayOrder(botAI, "Holding here.");
+        SayOrder(botAI, "在此坚守。");
         return true;
     }
 
@@ -362,7 +410,7 @@ bool CoaTankAction::Execute(Event event)
         if (held)
             CoaPlayerMainTank::Release(bot, held->GetGUID());
         Reply("swap back", "ok", NoIcon, held);
-        SayOrder(botAI, "Giving you " + NameOf(held) + " back.");
+        SayOrder(botAI, "把 " + NameOf(held) + " 还给你。");
         return true;
     }
 
@@ -383,7 +431,7 @@ bool CoaTankAction::Execute(Event event)
         if (!Taunt(target, "taunt"))
             return false;
         Reply("taunt", "ok", target == own ? icon : NoIcon, target);
-        SayOrder(botAI, "Taunting " + NameOf(target) + "!");
+        SayOrder(botAI, "嘲讽 " + NameOf(target) + "！");
         return true;
     }
 
@@ -396,7 +444,7 @@ bool CoaTankAction::Execute(Event event)
     if (command == "target")
     {
         PinTarget(target, "target");
-        SayOrder(botAI, "Taking " + NameOf(target) + ".");
+        SayOrder(botAI, "接住 " + NameOf(target) + "。");
         return true;
     }
 
@@ -405,12 +453,12 @@ bool CoaTankAction::Execute(Event event)
         PinTarget(target, "swap");
         if (!Taunt(target, "swap"))
             return false;
-        SayOrder(botAI, "Swapping to " + NameOf(target) + ".");
+        SayOrder(botAI, "换坦至 " + NameOf(target) + "。");
         return true;
     }
 
-    botAI->TellMaster("Usage: tank main on|off|status, tank target, tank taunt, tank swap [back], tank hold, tank clear, "
-                      "tank status [all], tank spec tank|dps");
+    botAI->TellMaster("用法：tank main on|off|status、tank target、tank taunt、tank swap [back]、tank hold、tank clear、"
+                      "tank status [all]、tank spec tank|dps");
     return false;
 }
 
@@ -515,8 +563,8 @@ void CoaTankOrderTick(PlayerbotAI* botAI)
             }
         }
         if (name.empty())
-            name = "My target";
-        SayOrder(botAI, dead ? name + " down, back to assisting you." : "Lost " + name + ", back to assisting you.");
+            name = "我的目标";
+        SayOrder(botAI, dead ? name + " 已倒下，恢复协助你。" : "目标 " + name + " 已丢失，恢复协助你。");
         if (CoaAltAddon::MasterHasAddon(botAI->GetMaster()))
             CoaAltAddon::SendToMaster(botAI, "TK	clear	ok	0	-");
     }

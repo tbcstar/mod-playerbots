@@ -338,8 +338,8 @@ private:
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
         if (!botAI || BotLine(bot, "bgsim_queue", { { "bg", bg.name } }))
             return;
-        static char const* const lines[] = { "queueing {}, anyone?", "{} time, who's in", "off to {}, wish us luck",
-                                             "{} queue popped, brb" };
+        static char const* const lines[] = { "有人在排 {} 吗？", "{} 时间到，谁来？", "出发去 {}，祝我们好运",
+                                             "{} 排到了，马上回来" };
         static char const* const linesFr[] = { "je lance une file {}, quelqu'un ?", "c'est l'heure du {}, qui vient ?",
                                                "direction {}, souhaitez-nous bonne chance", "file {} lanc\u00e9e, brb" };
         bool const fr = BotsFrench();
@@ -396,8 +396,8 @@ private:
         bool const won = bot->GetTeamId() == match.winner;
         if (!botAI || BotLine(bot, won ? "bgsim_won" : "bgsim_lost", { { "bg", match.bg->name } }))
             return;
-        static char const* const wonLines[] = { "gg, {} won", "easy {} win", "{} done, we won" };
-        static char const* const lostLines[] = { "lost {} again", "gg, rough {}", "{} lost, next one" };
+        static char const* const wonLines[] = { "gg，{} 赢了", "{} 轻松获胜", "{} 打完了，我们赢了" };
+        static char const* const lostLines[] = { "{} 又输了", "gg，{} 打得很艰难", "{} 输了，下一把" };
         static char const* const wonFr[] = { "gg, {} gagn\u00e9", "{} gagn\u00e9 facile", "{} fini, on a gagn\u00e9" };
         static char const* const lostFr[] = { "encore perdu {}", "gg, {} difficile", "{} perdu, au suivant" };
         bool const fr = BotsFrench();

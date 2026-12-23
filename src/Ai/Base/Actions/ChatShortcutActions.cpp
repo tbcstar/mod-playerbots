@@ -91,7 +91,7 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
         {
             if (!hushed)
                 botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "following", "Following", {}));
+                    "following", "正在跟随", {}));
             return true;
         }
     }
@@ -117,7 +117,7 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
     CoaPetStay::Apply(bot, false);
     if (!hushed)
         botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "following", "Following", {}));
+            "following", "正在跟随", {}));
     return true;
 }
 
@@ -139,7 +139,7 @@ bool StayChatShortcutAction::Execute(Event /*event*/)
 
     if (!hushed)
         botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "staying", "Staying", {}));
+            "staying", "原地待命", {}));
     return true;
 }
 
@@ -155,7 +155,7 @@ bool MoveFromGroupChatShortcutAction::Execute(Event /*event*/)
     botAI->ChangeStrategy("+move from group", BOT_STATE_COMBAT);
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "move_from_group", "Moving away from group", {}));
+        "move_from_group", "正在离开队伍", {}));
     return true;
 }
 
@@ -175,12 +175,12 @@ bool FleeChatShortcutAction::Execute(Event /*event*/)
     if (bot->GetMapId() != master->GetMapId() || bot->GetDistance(master) > sPlayerbotAIConfig.sightDistance)
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "fleeing_far", "I will not flee with you - too far away", {}));
+            "fleeing_far", "你离得太远，我不会跟你一起逃跑", {}));
         return true;
     }
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "fleeing", "Fleeing", {}));
+        "fleeing", "逃跑中", {}));
     return true;
 }
 
@@ -198,7 +198,7 @@ bool GoawayChatShortcutAction::Execute(Event /*event*/)
     ResetStayPosition();
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "running_away", "Running away", {}));
+        "running_away", "正在逃跑", {}));
     return true;
 }
 
@@ -215,7 +215,7 @@ bool GrindChatShortcutAction::Execute(Event /*event*/)
     ResetStayPosition();
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "grinding", "Grinding", {}));
+        "grinding", "正在刷怪", {}));
     return true;
 }
 
@@ -236,7 +236,7 @@ bool TankAttackChatShortcutAction::Execute(Event /*event*/)
     ResetStayPosition();
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "attacking", "Attacking", {}));
+        "attacking", "正在攻击", {}));
     return true;
 }
 
@@ -252,7 +252,7 @@ bool MaxDpsChatShortcutAction::Execute(Event /*event*/)
     botAI->Reset();
 
     botAI->ChangeStrategy("-threat,-conserve mana,-cast time,+dps debuff,+boost", BOT_STATE_COMBAT);
-    botAI->TellMaster("Max DPS!");
+    botAI->TellMaster("最大输出！");
 
     return true;
 }
@@ -266,7 +266,7 @@ bool NaxxChatShortcutAction::Execute(Event /*event*/)
     botAI->Reset();
     botAI->ChangeStrategy("+naxx", BOT_STATE_NON_COMBAT);
     botAI->ChangeStrategy("+naxx", BOT_STATE_COMBAT);
-    botAI->TellMasterNoFacing("Add Naxx Strategies!");
+    botAI->TellMasterNoFacing("已添加纳克萨玛斯策略！");
     // bot->Say("Add Naxx Strategies!", LANG_UNIVERSAL);
     return true;
 }
@@ -280,6 +280,6 @@ bool BwlChatShortcutAction::Execute(Event /*event*/)
     botAI->Reset();
     botAI->ChangeStrategy("+bwl", BOT_STATE_NON_COMBAT);
     botAI->ChangeStrategy("+bwl", BOT_STATE_COMBAT);
-    botAI->TellMasterNoFacing("Add Bwl Strategies!");
+    botAI->TellMasterNoFacing("已添加黑翼之巢策略！");
     return true;
 }

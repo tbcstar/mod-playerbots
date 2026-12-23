@@ -197,7 +197,7 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
         if (masterSession)
         {
             ChatHandler ch(masterSession);
-            ch.SendSysMessage("Failure: " + refusal);
+            ch.SendSysMessage("失败：" + refusal);
         }
         return;
     }
@@ -274,7 +274,7 @@ std::string PlayerbotHolder::AddPlayerBotRefusal(ObjectGuid playerGuid, uint32 m
     {
         std::string botName;
         sCharacterCache->GetCharacterNameByGuid(playerGuid, botName);
-        out << "You are not allowed to control bot " << botName;
+        out << "你无权控制机器人 " << botName;
         return out.str();
     }
     if (masterAccountId && masterPlayer)
@@ -289,7 +289,7 @@ std::string PlayerbotHolder::AddPlayerBotRefusal(ObjectGuid playerGuid, uint32 m
             uint32 const count = mgr->GetPlayerbotsCount() + loadingForMaster;
             if (count >= uint32(PlayerbotAIConfig::instance().maxAddedBots))
             {
-                out << "You have added too many bots (more than " << sPlayerbotAIConfig.maxAddedBots << ")";
+                out << "你添加的机器人过多（超过 " << sPlayerbotAIConfig.maxAddedBots << " 个）";
                 return out.str();
             }
         }
@@ -477,7 +477,7 @@ void PlayerbotMgr::CancelLogout()
             WorldPackets::Character::LogoutCancel data = WorldPacket(CMSG_LOGOUT_CANCEL);
             bot->GetSession()->HandleLogoutCancelOpcode(data);
             botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "logout_cancel", "Logout cancelled!", {}));
+                "logout_cancel", "已取消登出！", {}));
         }
     }
 
@@ -562,7 +562,7 @@ void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid)
         // Instant logout (the only option right now)
         {
             std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "goodbye", "Goodbye!", {});
+                "goodbye", "再见！", {});
             botAI->TellMaster(message);
             CoaLive::BeforeBotLogout(bot);              // CoA Live: its goodbye to its guild, while it is whole
             RemoveFromPlayerbotsMap(guid);              // deletes bot player ptr inside this WorldSession PlayerBotMap
@@ -582,7 +582,7 @@ void PlayerbotHolder::DisablePlayerBot(ObjectGuid guid)
             return;
         }
         botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "goodbye", "Goodbye!", {}));
+            "goodbye", "再见！", {}));
         bot->StopMoving();
         bot->GetMotionMaster()->Clear();
 
@@ -714,7 +714,7 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
     botAI->SetNextCheckDelay(urand(2000, 4000));
 
     botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "hello", "Hello!", {}), PLAYERBOT_SECURITY_TALK);
+        "hello", "你好！", {}), PLAYERBOT_SECURITY_TALK);
 
     // Queue group operations for world thread
     if (!onMission && master && master->GetGroup() && !group)
@@ -910,7 +910,7 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
                                                      bool admin, uint32 masterAccountId, uint32)
 {
     if (!sPlayerbotAIConfig.enabled || guid.IsEmpty())
-        return "bot system is disabled";
+        return "机器人系统已停用";
 
     //bool isRandomBot = sRandomPlayerbotMgr.IsRandomBot(guid.GetCounter()); //not used, line marked for removal.
     //bool isRandomAccount = sPlayerbotAIConfig.IsInRandomAccountList(botAccount); //not used, shadowed, line marked for removal.
@@ -919,7 +919,7 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
     if (cmd == "add" || cmd == "addaccount" || cmd == "login")
     {
         if (ObjectAccessor::FindPlayer(guid))
-            return "player already logged in";
+            return "玩家已登录";
 
         // For addaccount command, verify it's an account name
         if (cmd == "addaccount")
@@ -927,13 +927,13 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
             uint32 accountId = sCharacterCache->GetCharacterAccountIdByGuid(guid);
             if (!accountId)
             {
-                return "character not found";
+                return "未找到角色";
             }
 
             if (!sPlayerbotAIConfig.allowAccountBots && accountId != masterAccountId &&
                 !(sPlayerbotAIConfig.allowTrustedAccountBots && IsAccountLinked(accountId, masterAccountId)))
             {
-                return "you can only add bots from your own account or linked accounts";
+                return "只能添加自己账号或关联账号中的机器人";
             }
         }
 
@@ -944,18 +944,18 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
             return refusal;
 
         AddPlayerBot(guid, masterAccountId);
-        return "ok";
+        return "成功";
     }
     else if (cmd == "remove" || cmd == "logout" || cmd == "rm")
     {
         if (!ObjectAccessor::FindPlayer(guid))
-            return "player is offline";
+            return "玩家不在线";
 
         if (!GetPlayerBot(guid))
-            return "not your bot";
+            return "不是你的机器人";
 
         LogoutPlayerBot(guid);
-        return "ok";
+        return "成功";
     }
 
     // if (admin)
@@ -965,14 +965,14 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
         bot = sRandomPlayerbotMgr.GetPlayerBot(guid);
 
     if (!bot)
-        return "bot not found";
+        return "未找到机器人";
 
     bool addClassBot = sRandomPlayerbotMgr.IsAddclassBot(guid.GetCounter());
 
     if (!addClassBot)
     {
         if (!(cmd == "refresh=raid" && sPlayerbotAIConfig.resetInstanceIdForAltBots))
-            return "ERROR: You can only use this command on addclass bots.";
+            return "错误：此命令只能用于 addclass 机器人。";
     }
 
     if (!admin)
@@ -980,7 +980,7 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
         Player* master = ObjectAccessor::FindConnectedPlayer(masterguid);
         if (master && (master->IsInCombat() || bot->IsInCombat()))
         {
-            return "ERROR: You can not use this command during combat.";
+            return "错误：战斗期间无法使用此命令。";
         }
     }
 
@@ -991,18 +991,18 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
             if (master->GetSession()->GetSecurity() <= SEC_PLAYER && sPlayerbotAIConfig.autoInitOnly &&
                 cmd != "init=auto")
             {
-                return "The command is not allowed, use init=auto instead.";
+                return "该命令不允许使用，请改用 init=auto。";
             }
 
             // Self-found: no init makes gear or levels for a bot.
             if (cmd.starts_with("init=") && PlayerbotFactory::SelfFoundAt(master->GetLevel()))
-                return "Self-found realm: init is disabled, bots only wear what they find.";
+                return "自强模式服务器：init 已禁用，机器人只能穿戴自己获得的装备。";
 
             //  Use boot guard
             BotInitGuard guard(bot->GetGUID());
             if (guard.IsLocked())
             {
-                return "Initialization already in progress, please wait.";
+                return "初始化已在进行中，请稍候。";
             }
 
             int gs;
@@ -1010,31 +1010,31 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
             {
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_NORMAL);
                 factory.Randomize(false);
-                return "ok";
+                return "成功";
             }
             else if (cmd == "init=green" || cmd == "init=uncommon")
             {
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_UNCOMMON);
                 factory.Randomize(false);
-                return "ok";
+                return "成功";
             }
             else if (cmd == "init=blue" || cmd == "init=rare")
             {
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_RARE);
                 factory.Randomize(false);
-                return "ok";
+                return "成功";
             }
             else if (cmd == "init=epic" || cmd == "init=purple")
             {
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_EPIC);
                 factory.Randomize(false);
-                return "ok";
+                return "成功";
             }
             else if (cmd == "init=legendary" || cmd == "init=yellow")
             {
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_LEGENDARY);
                 factory.Randomize(false);
-                return "ok";
+                return "成功";
             }
             else if (cmd == "init=auto")
             {
@@ -1045,14 +1045,14 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
                     mixedGearScore = 1;
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_LEGENDARY, mixedGearScore);
                 factory.Randomize(false);
-                return "ok, gear score limit: " + std::to_string(mixedGearScore / PlayerbotAI::GetItemScoreMultiplier(ItemQualities(ITEM_QUALITY_EPIC))) +
-                       "(for epic)";
+                return "成功，装等上限：" + std::to_string(mixedGearScore / PlayerbotAI::GetItemScoreMultiplier(ItemQualities(ITEM_QUALITY_EPIC))) +
+                       "（史诗）";
             }
             else if (cmd.starts_with("init=") && sscanf(cmd.c_str(), "init=%d", &gs) != -1)
             {
                 PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_LEGENDARY, gs);
                 factory.Randomize(false);
-                return "ok, gear score limit: " + std::to_string(gs / PlayerbotAI::GetItemScoreMultiplier(ItemQualities(ITEM_QUALITY_EPIC))) + "(for epic)";
+                return "成功，装等上限：" + std::to_string(gs / PlayerbotAI::GetItemScoreMultiplier(ItemQualities(ITEM_QUALITY_EPIC))) + "（史诗）";
             }
         }
 
@@ -1061,7 +1061,7 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
             // after the command is executed, the AI ​​needs to go back online or exit the raid and re-enter.
             PlayerbotFactory factory(bot, bot->GetLevel());
             factory.UnbindInstance();
-            return "ok";
+            return "成功";
         }
     }
 
@@ -1069,28 +1069,28 @@ std::string const PlayerbotHolder::ProcessBotCommand(std::string const cmd, Obje
     {
         PlayerbotFactory factory(bot, bot->GetLevel());
         factory.Randomize(true);
-        return "ok";
+        return "成功";
     }
     else if (cmd == "refresh")
     {
         PlayerbotFactory factory(bot, bot->GetLevel());
         factory.Refresh();
-        return "ok";
+        return "成功";
     }
     else if (cmd == "random")
     {
         sRandomPlayerbotMgr.Randomize(bot);
-        return "ok";
+        return "成功";
     }
     else if (cmd == "quests")
     {
         PlayerbotFactory factory(bot, bot->GetLevel());
         factory.InitInstanceQuests();
-        return "Initialization quests";
+        return "任务已初始化";
     }
     // }
 
-    return "unknown command";
+    return "未知命令";
 }
 
 // Added for gender choice : Returns the gender of an offline character: 0 = male, 1 = female.
@@ -1153,8 +1153,8 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
 
     if (!*args)
     {
-        messages.push_back("usage: list/reload/tweak/self or add/addaccount/init/remove PLAYERNAME\n");
-        messages.push_back("usage: addclass CLASSNAME [male|female|0|1]");
+        messages.push_back("用法：list/reload/tweak/self 或 add/addaccount/init/remove PLAYERNAME\n");
+        messages.push_back("用法：addclass CLASSNAME [male|female|0|1]");
         return messages;
     }
 
@@ -1175,13 +1175,13 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
 
     if (!cmd)
     {
-        messages.push_back("usage: list/reload/tweak/self or add/init/remove PLAYERNAME or addclass CLASSNAME [male|female]");
+        messages.push_back("用法：list/reload/tweak/self 或 add/init/remove PLAYERNAME 或 addclass CLASSNAME [male|female]");
         return messages;
     }
 
     if (!strncmp(cmd, "initself", 8) && PlayerbotFactory::SelfFoundAt(master->GetLevel()))
     {
-        messages.push_back("Self-found realm: initself is disabled.");
+        messages.push_back("自强模式服务器：initself 已禁用。");
         return messages;
     }
 
@@ -1192,12 +1192,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
             // OnBotLogin(master);
             PlayerbotFactory factory(master, master->GetLevel(), ITEM_QUALITY_EPIC);
             factory.Randomize(false);
-            messages.push_back("initself ok");
+            messages.push_back("initself 成功");
             return messages;
         }
         else
         {
-            messages.push_back("ERROR: Only GM can use this command.");
+            messages.push_back("错误：只有 GM 才能使用此命令。");
             return messages;
         }
     }
@@ -1211,12 +1211,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 // OnBotLogin(master);
                 PlayerbotFactory factory(master, master->GetLevel(), ITEM_QUALITY_UNCOMMON);
                 factory.Randomize(false);
-                messages.push_back("initself ok");
+                messages.push_back("initself 成功");
                 return messages;
             }
             else
             {
-                messages.push_back("ERROR: Only GM can use this command.");
+                messages.push_back("错误：只有 GM 才能使用此命令。");
                 return messages;
             }
         }
@@ -1227,12 +1227,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 // OnBotLogin(master);
                 PlayerbotFactory factory(master, master->GetLevel(), ITEM_QUALITY_RARE);
                 factory.Randomize(false);
-                messages.push_back("initself ok");
+                messages.push_back("initself 成功");
                 return messages;
             }
             else
             {
-                messages.push_back("ERROR: Only GM can use this command.");
+                messages.push_back("错误：只有 GM 才能使用此命令。");
                 return messages;
             }
         }
@@ -1243,12 +1243,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 // OnBotLogin(master);
                 PlayerbotFactory factory(master, master->GetLevel(), ITEM_QUALITY_EPIC);
                 factory.Randomize(false);
-                messages.push_back("initself ok");
+                messages.push_back("initself 成功");
                 return messages;
             }
             else
             {
-                messages.push_back("ERROR: Only GM can use this command.");
+                messages.push_back("错误：只有 GM 才能使用此命令。");
                 return messages;
             }
         }
@@ -1259,12 +1259,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 // OnBotLogin(master);
                 PlayerbotFactory factory(master, master->GetLevel(), ITEM_QUALITY_LEGENDARY);
                 factory.Randomize(false);
-                messages.push_back("initself ok");
+                messages.push_back("initself 成功");
                 return messages;
             }
             else
             {
-                messages.push_back("ERROR: Only GM can use this command.");
+                messages.push_back("错误：只有 GM 才能使用此命令。");
                 return messages;
             }
         }
@@ -1276,12 +1276,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 // OnBotLogin(master);
                 PlayerbotFactory factory(master, master->GetLevel(), ITEM_QUALITY_LEGENDARY, gs);
                 factory.Randomize(false);
-                messages.push_back("initself ok, gs = " + std::to_string(gs));
+                messages.push_back("initself 成功，gs = " + std::to_string(gs));
                 return messages;
             }
             else
             {
-                messages.push_back("ERROR: Only GM can use this command.");
+                messages.push_back("错误：只有 GM 才能使用此命令。");
                 return messages;
             }
         }
@@ -1298,12 +1298,12 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
         if (master->CanBeGameMaster())
         {
             sPlayerbotAIConfig.Initialize();
-            messages.push_back("Config reloaded.");
+            messages.push_back("配置已重新加载。");
             return messages;
         }
         else
         {
-            messages.push_back("ERROR: Only GM can use this command.");
+            messages.push_back("错误：只有 GM 才能使用此命令。");
             return messages;
         }
     }
@@ -1314,7 +1314,7 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
         if (sPlayerbotAIConfig.tweakValue > 2)
             sPlayerbotAIConfig.tweakValue = 0;
 
-        messages.push_back("Set tweakvalue to " + std::to_string(sPlayerbotAIConfig.tweakValue));
+        messages.push_back("已将 tweakvalue 设为 " + std::to_string(sPlayerbotAIConfig.tweakValue));
         return messages;
     }
 
@@ -1322,16 +1322,16 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
     {
         if (GET_PLAYERBOT_AI(master))
         {
-            messages.push_back("Disable player botAI");
+            messages.push_back("已停用玩家机器人 AI");
             delete GET_PLAYERBOT_AI(master);
         }
         else if (!CoaBotAccountGuard::SelfBotAllowed())
             messages.push_back("自控机器人已停用：只有机器人账号的角色才能由机器人 AI 运行（硬约束，配置无法打开）。");
         else if (sPlayerbotAIConfig.selfBotLevel == 1 && !master->CanBeGameMaster())
-            messages.push_back("You do not have permission to enable player botAI");
+            messages.push_back("你没有启用玩家机器人 AI 的权限");
         else
         {
-            messages.push_back("Enable player botAI");
+            messages.push_back("已启用玩家机器人 AI");
             PlayerbotsMgr::instance().AddPlayerbotData(master, true);
             GET_PLAYERBOT_AI(master)->SetMaster(master);
             PlayerbotRepository::instance().Load(GET_PLAYERBOT_AI(master));
@@ -1350,7 +1350,7 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
     {
         if (sPlayerbotAIConfig.addClassCommand == 0 && !master->CanBeGameMaster())
         {
-            messages.push_back("You do not have permission to create bot by addclass command");
+            messages.push_back("你没有通过 addclass 命令创建机器人的权限");
             return messages;
         }
         if (!charname)
@@ -1380,14 +1380,14 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 gender = GENDER_FEMALE; // 1
             else
             {
-                messages.push_back("Unknown gender : " + g + " (male/female/0/1)");
+                messages.push_back("未知性别：" + g + "（male/female/0/1）");
                 return messages;
             }
         } //end
 
         if (claz == 6 && master->GetLevel() < sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL))
         {
-            messages.push_back("Your level is too low to summon Deathknight");
+            messages.push_back("你的等级过低，无法召唤死亡骑士");
             return messages;
         }
         uint8 teamId = master->GetTeamId(true);
@@ -1405,10 +1405,10 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
             if (guildId && PlayerbotGuildMgr::instance().IsRealGuild(guildId))
                 continue;
             AddPlayerBot(guid, master->GetSession()->GetAccountId());
-            messages.push_back("Add class " + std::string(charname));
+            messages.push_back("已添加职业 " + std::string(charname));
             return messages;
         }
-        messages.push_back("Add class failed, no available characters!");
+        messages.push_back("添加职业失败，没有可用角色！");
         return messages;
     }
 
@@ -1425,7 +1425,7 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
         }
         else
         {
-            messages.push_back("usage: list/reload/tweak/self or add/init/remove PLAYERNAME");
+            messages.push_back("用法：list/reload/tweak/self 或 add/init/remove PLAYERNAME");
             return messages;
         }
     }
@@ -1442,7 +1442,7 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
         Group* group = master->GetGroup();
         if (!group)
         {
-            messages.push_back("you must be in group");
+            messages.push_back("你必须处于队伍中");
             return messages;
         }
 
@@ -1488,19 +1488,19 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
                 std::string charName = s;
                 if (!normalizePlayerName(charName))
                 {
-                    messages.push_back("Neither account nor character '" + s + "' found");
+                    messages.push_back("未找到账号或角色“" + s + "”");
                     continue;
                 }
                 ObjectGuid charGuid = sCharacterCache->GetCharacterGuidByName(charName);
                 if (!charGuid)
                 {
-                    messages.push_back("Neither account nor character '" + s + "' found");
+                    messages.push_back("未找到账号或角色“" + s + "”");
                     continue;
                 }
                 accountId = sCharacterCache->GetCharacterAccountIdByGuid(charGuid);
                 if (!accountId)
                 {
-                    messages.push_back("Could not find account for character '" + s + "'");
+                    messages.push_back("未找到角色“" + s + "”对应的账号");
                     continue;
                 }
             }
@@ -1521,13 +1521,13 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
             // For regular add command, only add the specific character
             if (!normalizePlayerName(s))
             {
-                messages.push_back("Character '" + *i + "' not found");
+                messages.push_back("未找到角色“" + *i + "”");
                 continue;
             }
             ObjectGuid charGuid = sCharacterCache->GetCharacterGuidByName(s);
             if (!charGuid)
             {
-                messages.push_back("Character '" + s + "' not found");
+                messages.push_back("未找到角色“" + s + "”");
                 continue;
             }
             bots.insert(s);
@@ -1544,7 +1544,7 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
         ObjectGuid member = sCharacterCache->GetCharacterGuidByName(bot);
         if (!member)
         {
-            out << "character not found";
+            out << "未找到角色";
         }
         else if (master && member != master->GetGUID())
         {
@@ -1590,17 +1590,17 @@ std::string const PlayerbotHolder::ListBots(Player* master)
     std::set<std::string> bots;
     std::map<uint8, std::string> classNames;
 
-    classNames[CLASS_DEATH_KNIGHT] = "Death Knight";
-    classNames[CLASS_DRUID] = "Druid";
-    classNames[CLASS_HUNTER] = "Hunter";
-    classNames[CLASS_MAGE] = "Mage";
-    classNames[CLASS_PALADIN] = "Paladin";
-    classNames[CLASS_PRIEST] = "Priest";
-    classNames[CLASS_ROGUE] = "Rogue";
-    classNames[CLASS_SHAMAN] = "Shaman";
-    classNames[CLASS_WARLOCK] = "Warlock";
-    classNames[CLASS_WARRIOR] = "Warrior";
-    classNames[CLASS_DEATH_KNIGHT] = "DeathKnight";
+    classNames[CLASS_DEATH_KNIGHT] = "死亡骑士";
+    classNames[CLASS_DRUID] = "德鲁伊";
+    classNames[CLASS_HUNTER] = "猎人";
+    classNames[CLASS_MAGE] = "法师";
+    classNames[CLASS_PALADIN] = "圣骑士";
+    classNames[CLASS_PRIEST] = "牧师";
+    classNames[CLASS_ROGUE] = "盗贼";
+    classNames[CLASS_SHAMAN] = "萨满祭司";
+    classNames[CLASS_WARLOCK] = "术士";
+    classNames[CLASS_WARRIOR] = "战士";
+    classNames[CLASS_DEATH_KNIGHT] = "死亡骑士";
 
     std::map<std::string, std::string> online;
     std::vector<std::string> names;
@@ -1659,7 +1659,7 @@ std::string const PlayerbotHolder::ListBots(Player* master)
 
     std::ostringstream out;
     bool first = true;
-    out << "Bot roster: ";
+    out << "机器人名单：";
     for (std::vector<std::string>::iterator i = names.begin(); i != names.end(); ++i)
     {
         if (first)
@@ -1677,18 +1677,18 @@ std::string const PlayerbotHolder::ListBots(Player* master)
 std::string const PlayerbotHolder::LookupBots(Player*)
 {
     std::list<std::string> messages;
-    messages.push_back("Classes Available:");
-    messages.push_back("|TInterface\\icons\\INV_Sword_27.png:25:25:0:-1|t Warrior");
-    messages.push_back("|TInterface\\icons\\INV_Hammer_01.png:25:25:0:-1|t Paladin");
-    messages.push_back("|TInterface\\icons\\INV_Weapon_Bow_07.png:25:25:0:-1|t Hunter");
-    messages.push_back("|TInterface\\icons\\INV_ThrowingKnife_04.png:25:25:0:-1|t Rogue");
-    messages.push_back("|TInterface\\icons\\INV_Staff_30.png:25:25:0:-1|t Priest");
-    messages.push_back("|TInterface\\icons\\inv_jewelry_talisman_04.png:25:25:0:-1|t Shaman");
-    messages.push_back("|TInterface\\icons\\INV_staff_30.png:25:25:0:-1|t Mage");
-    messages.push_back("|TInterface\\icons\\INV_staff_30.png:25:25:0:-1|t Warlock");
-    messages.push_back("|TInterface\\icons\\Ability_Druid_Maul.png:25:25:0:-1|t Druid");
-    messages.push_back("DK");
-    messages.push_back("(Usage: .bot lookup CLASS)");
+    messages.push_back("可用职业：");
+    messages.push_back("|TInterface\\icons\\INV_Sword_27.png:25:25:0:-1|t 战士");
+    messages.push_back("|TInterface\\icons\\INV_Hammer_01.png:25:25:0:-1|t 圣骑士");
+    messages.push_back("|TInterface\\icons\\INV_Weapon_Bow_07.png:25:25:0:-1|t 猎人");
+    messages.push_back("|TInterface\\icons\\INV_ThrowingKnife_04.png:25:25:0:-1|t 盗贼");
+    messages.push_back("|TInterface\\icons\\INV_Staff_30.png:25:25:0:-1|t 牧师");
+    messages.push_back("|TInterface\\icons\\inv_jewelry_talisman_04.png:25:25:0:-1|t 萨满祭司");
+    messages.push_back("|TInterface\\icons\\INV_staff_30.png:25:25:0:-1|t 法师");
+    messages.push_back("|TInterface\\icons\\INV_staff_30.png:25:25:0:-1|t 术士");
+    messages.push_back("|TInterface\\icons\\Ability_Druid_Maul.png:25:25:0:-1|t 德鲁伊");
+    messages.push_back("死亡骑士");
+    messages.push_back("（用法：.bot lookup CLASS）");
     std::string ret_msg;
     for (std::string msg : messages)
     {

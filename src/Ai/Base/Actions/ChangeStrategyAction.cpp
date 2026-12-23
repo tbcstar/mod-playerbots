@@ -53,7 +53,7 @@ bool ChangeNonCombatStrategyAction::Execute(Event event)
     {
         if (text.find("loot") != std::string::npos)
         {
-            botAI->TellError("You can change any strategy except loot");
+            botAI->TellError("除拾取（loot）外，你可以更改任何策略");
             return false;
         }
     }

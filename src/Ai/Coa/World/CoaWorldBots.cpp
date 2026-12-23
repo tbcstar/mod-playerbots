@@ -380,11 +380,12 @@ namespace CoaWorld
     std::string EventName(Player* reader, std::string const& key)
     {
         bool fr = reader && reader->GetSession() && reader->GetSession()->GetSessionDbLocaleIndex() == LOCALE_frFR;
+        bool zh = reader && reader->GetSession() && reader->GetSession()->GetSessionDbLocaleIndex() == LOCALE_zhCN;
         if (key == "scourge")
-            return fr ? "le Fl\u00e9au" : "the Scourge";
+            return zh ? "天灾军团" : fr ? "le Fl\u00e9au" : "the Scourge";
         if (key == "legion")
-            return fr ? "la L\u00e9gion ardente" : "the Burning Legion";
-        return fr ? "l'essaim qiraji" : "the Qiraji swarm";
+            return zh ? "燃烧军团" : fr ? "la L\u00e9gion ardente" : "the Burning Legion";
+        return zh ? "其拉虫群" : fr ? "l'essaim qiraji" : "the Qiraji swarm";
     }
 
     uint32 BorrowedCount(uint32 owner)

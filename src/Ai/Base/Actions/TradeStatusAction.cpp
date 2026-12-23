@@ -189,7 +189,7 @@ bool TradeStatusAction::GiftTrade(Player* trader, uint32 status)
         return false;
 
     bot->Whisper(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                     "trade_thank_you_player", "Thank you %player",
+                     "trade_thank_you_player", "谢谢你，%player",
                      {{"%player", chat->FormatWorldobject(trader)}}),
                  LANG_UNIVERSAL, trader);
     return true;
@@ -207,7 +207,7 @@ void TradeStatusAction::BeginTrade()
     ListItemsVisitor visitor;
     IterateItems(&visitor);
 
-    botAI->TellMaster("=== Inventory ===");
+    botAI->TellMaster("=== 背包 ===");
     TellItems(visitor.items, visitor.soulbound);
 
     if (sRandomPlayerbotMgr.IsRandomBot(bot))
@@ -216,7 +216,7 @@ void TradeStatusAction::BeginTrade()
         if (discount)
         {
             std::ostringstream out;
-            out << "Discount up to: " << chat->formatMoney(discount);
+            out << "折扣最高：" << chat->formatMoney(discount);
             botAI->TellMaster(out);
         }
     }
@@ -261,14 +261,14 @@ bool TradeStatusAction::CheckTrade()
             {
                 botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
                     "trade_thank_you_player",
-                    "Thank you %player",
+                    "谢谢你，%player",
                     {{"%player", chat->FormatWorldobject(bot->GetTrader())}}));
             }
             else
             {
                 bot->Say(PlayerbotTextMgr::instance().GetBotTextOrDefault(
                              "trade_thank_you_player",
-                             "Thank you %player",
+                             "谢谢你，%player",
                              {{"%player", chat->FormatWorldobject(bot->GetTrader())}}),
                          (bot->GetTeamId() == TEAM_ALLIANCE ? LANG_COMMON : LANG_ORCISH));
             }
@@ -317,7 +317,7 @@ bool TradeStatusAction::CheckTrade()
             std::ostringstream out;
             botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
                 "trade_item_not_for_sale",
-                "%item - This is not for sale",
+                "%item - 这个不出售",
                 {{"%item", chat->FormatItem(item->GetTemplate())}}));
             botAI->PlaySound(TEXT_EMOTE_NO);
             return false;
@@ -334,7 +334,7 @@ bool TradeStatusAction::CheckTrade()
                 std::ostringstream out;
                 botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
                     "trade_item_not_needed",
-                    "%item - I don't need this",
+                    "%item - 我不需要这个",
                     {{"%item", chat->FormatItem(item->GetTemplate())}}));
                 botAI->PlaySound(TEXT_EMOTE_NO);
                 return false;
@@ -348,7 +348,7 @@ bool TradeStatusAction::CheckTrade()
     if (!botItemsMoney && !playerItemsMoney)
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-            "trade_no_items_error", "There are no items to trade", {}));
+            "trade_no_items_error", "没有可交易的物品", {}));
         return false;
     }
 
@@ -363,7 +363,7 @@ bool TradeStatusAction::CheckTrade()
             if (moneyDelta < 0)
             {
                 botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "trade_discount_buy_only", "You can use discount to buy items only", {}));
+                    "trade_discount_buy_only", "折扣只能用于购买物品", {}));
                 botAI->PlaySound(TEXT_EMOTE_NO);
                 return false;
             }
@@ -380,19 +380,19 @@ bool TradeStatusAction::CheckTrade()
         {
             case 0:
                 botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "trade_success_pleasure", "A pleasure doing business with you", {}));
+                    "trade_success_pleasure", "很高兴与你交易", {}));
                 break;
             case 1:
                 botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "trade_success_fair_trade", "Fair trade", {}));
+                    "trade_success_fair_trade", "公平交易", {}));
                 break;
             case 2:
                 botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "trade_success_thanks", "Thanks", {}));
+                    "trade_success_thanks", "谢谢", {}));
                 break;
             case 3:
                 botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "trade_success_off_with_you", "Off with you", {}));
+                    "trade_success_off_with_you", "再见", {}));
                 break;
         }
 
@@ -403,7 +403,7 @@ bool TradeStatusAction::CheckTrade()
     std::ostringstream out;
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
         "trade_want_money_for_this",
-        "I want %money for this",
+        "这个我要 %money",
         {{"%money", chat->formatMoney(-(delta + discount))}}));
     botAI->PlaySound(TEXT_EMOTE_NO);
     return false;

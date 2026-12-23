@@ -1306,12 +1306,12 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
 {
     Player* player = session->GetPlayer();
     if (!player)
-        return "Error - session player not found";
+        return "错误 - 未找到会话玩家";
     if (!player->CanBeGameMaster())
-        return "Command can only be used by a GM";
+        return "该命令只能由 GM 使用";
     Battleground* bg = player->GetBattleground();
     if (!bg)
-        return "Command can only be used within a battleground";
+        return "该命令只能在战场中使用";
     BattlegroundTypeId bgType = CoaPlayedBgType(bg);
     char* cmd = strtok((char*)args, " ");
     // char* charname = strtok(nullptr, " ");
@@ -1326,10 +1326,10 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
         else if (!strncmp(cmd, "showpath=", 9))
         {
             if (sscanf(cmd, "showpath=%d", &num) == -1 || num < 0)
-                return "Bad showpath parameter";
+                return "showpath 参数无效";
         }
         if (CoaHasCtfOwnField(bg))
-            return "This battleground has no recorded paths: bots walk by the navmesh to the places of the core's data";
+            return "此战场没有记录路径：机器人会沿导航网格前往核心数据中的地点";
         std::vector<BattleBotPath*> const* vPaths;
         switch (bgType)
         {
@@ -1353,7 +1353,7 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
                 break;
         }
         if (!vPaths)
-            return "This battleground has no paths and is unsupported";
+            return "此战场没有路径，暂不支持";
         if (num == -1)
         {
             float closestPoint = FLT_MAX;
@@ -1377,7 +1377,7 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
         if (num >= 0)  // num specified or found
         {
             if (uint32(num) > max)
-                return fmt::format("Path {} of range of 0 - {}", num, max);
+                return fmt::format("路径 {} 超出范围 0 - {}", num, max);
             min = num;
             max = num;
         }
@@ -1393,26 +1393,26 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
             }
         }
         if (num >= 0)
-            return fmt::format("Showing path {}", num);
-        return fmt::format("Showing paths 0 - {}", max);
+            return fmt::format("正在显示路径 {}", num);
+        return fmt::format("正在显示路径 0 - {}", max);
     }
 
     if (!strncmp(cmd, "showcreature=", 13))
     {
         uint32 num;
         if (sscanf(cmd, "showcreature=%u", &num) == -1)
-            return "Bad showcreature parameter";
+            return "showcreature 参数无效";
         if (num >= bg->BgCreatures.size())
-            return fmt::format("Creature out of range of 0 - {}", bg->BgCreatures.size() - 1);
+            return fmt::format("生物超出范围 0 - {}", bg->BgCreatures.size() - 1);
         Creature* c = bg->GetBGCreature(num);
         if (!c)
-            return "Creature not found";
+            return "未找到生物";
         Creature* wpCreature = player->SummonCreature(15631, c->GetPositionX(), c->GetPositionY(), c->GetPositionZ(), 0,
                                                       TEMPSUMMON_TIMED_DESPAWN, 15000u);
         wpCreature->SetOwnerGUID(player->GetGUID());
         float distance = player->GetDistance(c);
         float exactDistance = player->GetExactDist(c);
-        return fmt::format("Showing Creature {} location={:.3f},{:.3f},{:.3f} distance={} exactDistance={}",
+        return fmt::format("正在显示生物 {} 位置={:.3f},{:.3f},{:.3f} 距离={} 精确距离={}",
             num, c->GetPositionX(), c->GetPositionY(), c->GetPositionZ(), distance, exactDistance);
     }
 
@@ -1420,22 +1420,22 @@ std::string const BGTactics::HandleConsoleCommandPrivate(WorldSession* session, 
     {
         uint32 num;
         if (sscanf(cmd, "showobject=%u", &num) == -1)
-            return "Bad showobject parameter";
+            return "showobject 参数无效";
         if (num >= bg->BgObjects.size())
-            return fmt::format("Object out of range of 0 - {}", bg->BgObjects.size() - 1);
+            return fmt::format("对象超出范围 0 - {}", bg->BgObjects.size() - 1);
         GameObject* o = bg->GetBGObject(num);
         if (!o)
-            return "GameObject not found";
+            return "未找到游戏对象";
         Creature* wpCreature = player->SummonCreature(15631, o->GetPositionX(), o->GetPositionY(), o->GetPositionZ(), 0,
                                                       TEMPSUMMON_TIMED_DESPAWN, 15000u);
         wpCreature->SetOwnerGUID(player->GetGUID());
         float distance = player->GetDistance(o);
         float exactDistance = player->GetExactDist(o);
-        return fmt::format("Showing GameObject {} location={:.3f},{:.3f},{:.3f} distance={} exactDistance={}",
+        return fmt::format("正在显示游戏对象 {} 位置={:.3f},{:.3f},{:.3f} 距离={} 精确距离={}",
             num, o->GetPositionX(), o->GetPositionY(), o->GetPositionZ(), distance, exactDistance);
     }
 
-    return "usage: showpath(=[num]) / showcreature=[num] / showobject=[num]";
+    return "用法：showpath(=[num]) / showcreature=[num] / showobject=[num]";
 }
 
 // Depends on OnBattlegroundStart in playerbots.cpp
@@ -4473,7 +4473,7 @@ bool ArenaTactics::Execute(Event /*event*/)
 
                 float x, y, z;
                 target->GetPosition(x, y, z);
-                botAI->TellMasterNoFacing("Repositioning to exit the LoS target!");
+                botAI->TellMasterNoFacing("正在重新站位以脱离目标视线！");
                 return MoveTo(target->GetMapId(), x + frand(-1, +1), y + frand(-1, +1), z, false, true);
             }
         }

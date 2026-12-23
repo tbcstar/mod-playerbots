@@ -51,11 +51,11 @@ void ChangeTalentsAction::ListCoaTalents()
             continue;
 
         std::ostringstream line;
-        line << "Talent: " << chat->FormatSpell(info) << " rank " << rank << "/" << uint32(entry->SpellCount);
+        line << "天赋：" << chat->FormatSpell(info) << " 等级 " << rank << "/" << uint32(entry->SpellCount);
         if (!entry->Talent)
-            line << " ability";
+            line << " 技能";
         if (CoaSpecStrategy const* tree = GetCoaSpecStrategy(entry->ClassId, entry->SpecId))
-            line << " (tree " << tree->specName << ")";
+            line << "（专精树：" << tree->specName << "）";
         botAI->TellMaster(line.str());
         ++count;
     }
@@ -63,11 +63,10 @@ void ChangeTalentsAction::ListCoaTalents()
     AscensionCoATalentState::SpentPoints const spent = AscensionCoATalentState::Spent(known);
     CoaPoints const points = PointsOf(bot);
     uint32 const left = points.specBudget > spent.TE ? points.specBudget - spent.TE : 0;
-    botAI->TellMaster("Talent points: " + std::to_string(spent.TE) + " spent, " + std::to_string(left) + " left");
-    botAI->TellMaster("Class points: " + std::to_string(points.classSpent) + " spent, " +
-                      std::to_string(points.classBudget > points.classSpent ? points.classBudget - points.classSpent : 0) +
-                      " left");
-    botAI->TellMaster("Talents: " + std::to_string(count));
+    botAI->TellMaster("天赋点：已花费 " + std::to_string(spent.TE) + "，剩余 " + std::to_string(left));
+    botAI->TellMaster("职业点：已花费 " + std::to_string(points.classSpent) + "，剩余 " +
+                      std::to_string(points.classBudget > points.classSpent ? points.classBudget - points.classSpent : 0));
+    botAI->TellMaster("天赋：" + std::to_string(count));
 }
 
 namespace
@@ -119,17 +118,17 @@ std::string WildcardSpecPick(PlayerbotAI* botAI, Player* bot, std::string const&
     else if (asked == "dps" || asked == "damage")
         role = CoaRole::Dps;
     else
-        return "I have no specialization called '" + wanted + "'. Try 'talents spec list'.";
+        return "没有名为“" + wanted + "”的专精。试试“talents spec list”。";
 
     std::string error;
     if (!SetWildcardRole(bot, role, true, error))
-        return "I cannot play " + std::string(WildcardRoleName(role)) + ": " + error + ".";
+        return "我无法担任 " + std::string(WildcardRoleName(role)) + "：" + error + "。";
     botAI->ResetStrategies();
 
     std::vector<std::string> const lines = DescribeWildcard(bot);
     std::ostringstream out;
-    out << "Now " << WildcardSpecName(role) << " - " << WildcardRoleName(role) << ", " << WildcardPosition(bot, role)
-        << ", running " << (lines.empty() ? std::string("a Wildcard build") : lines.front()) << ".";
+    out << "现在 " << WildcardSpecName(role) << " - " << WildcardRoleName(role) << "，" << WildcardPosition(bot, role)
+        << "，使用 " << (lines.empty() ? std::string("一套 Wildcard 构筑") : lines.front()) << "。";
     return out.str();
 }
 } // namespace
@@ -171,7 +170,7 @@ bool ChangeTalentsAction::Execute(Event event)
             if (param.find("switch 1") != std::string::npos)
             {
                 bot->ActivateSpec(0);
-                out << "Active first talent";
+                out << "已激活第一天赋";
                 botAI->ResetStrategies();
             }
             else if (param.find("switch 2") != std::string::npos)
@@ -182,7 +181,7 @@ bool ChangeTalentsAction::Execute(Event event)
                     bot->CastSpell(bot, 63624, true, nullptr, nullptr, bot->GetGUID());
                 }
                 bot->ActivateSpec(1);
-                out << "Active second talent";
+                out << "已激活第二天赋";
                 botAI->ResetStrategies();
             }
         }
@@ -206,20 +205,20 @@ bool ChangeTalentsAction::Execute(Event event)
                     continue;
                 uint32 const rank = GetAscensionTalentRank(bot, entry.EntryId);
                 std::ostringstream line;
-                line << "Talent option: " << chat->FormatSpell(info) << " entry " << entry.EntryId << " rank " << rank << "/"
-                     << uint32(entry.SpellCount) << " cost " << uint32(entry.SpecId ? entry.TECost : entry.AECost) << " "
-                     << (entry.SpecId ? "spec" : "class") << " level " << uint32(entry.RequiredLevel);
+                line << "天赋选项：" << chat->FormatSpell(info) << " 条目 " << entry.EntryId << " 等级 " << rank << "/"
+                     << uint32(entry.SpellCount) << " 花费 " << uint32(entry.SpecId ? entry.TECost : entry.AECost) << " "
+                     << (entry.SpecId ? "专精" : "职业") << " 等级 " << uint32(entry.RequiredLevel);
                 // Prerequisites as the core reads them: the required entry held at any rank.
                 for (uint32 const required : entry.RequiredEntryIds)
                     if (AscensionCompatData::CoATalentEntry const* before = required ? FindCoaEntry(required) : nullptr)
                         if (before->SpellIds[0])
-                            line << " requires " << before->SpellIds[0] << " rank 1";
+                            line << " 需要 " << before->SpellIds[0] << " 等级 1";
                 if (rank < entry.SpellCount && RefusalFor(bot, entry, rank + 1).empty())
-                    line << " (can learn)";
+                    line << "（可学习）";
                 botAI->TellMaster(line.str());
                 ++count;
             }
-            botAI->TellMaster("Talent options: " + std::to_string(count));
+            botAI->TellMaster("天赋选项：" + std::to_string(count));
             return true;
         }
         else if (IsCoaClass(bot) && param == "tree")
@@ -280,7 +279,7 @@ bool ChangeTalentsAction::Execute(Event event)
             // rules of the talent frame. Random bots keep their community build.
             if (!botAI->IsAltBot())
             {
-                botAI->TellMaster("Talents can only be chosen for your own alts");
+                botAI->TellMaster("只能为自己的小号选择天赋");
                 return false;
             }
             std::string const what = param.substr(6);
@@ -302,7 +301,7 @@ bool ChangeTalentsAction::Execute(Event event)
                     }
             if (!entry)
             {
-                botAI->TellMaster("Unknown talent: " + what);
+                botAI->TellMaster("未知天赋：" + what);
                 return false;
             }
             uint32 const rank = GetAscensionTalentRank(bot, entry->EntryId) + 1;
@@ -312,10 +311,10 @@ bool ChangeTalentsAction::Execute(Event event)
             if (!refusal.empty() || !SetAscensionTalentRank(bot, entry->EntryId, rank) ||
                 GetAscensionTalentRank(bot, entry->EntryId) != rank)
             {
-                botAI->TellMaster("Cannot learn " + link + ": " + (refusal.empty() ? "refused by the server" : refusal));
+                botAI->TellMaster("无法学习 " + link + "：" + (refusal.empty() ? "服务器拒绝了" : refusal));
                 return false;
             }
-            botAI->TellMaster("Talent learned: " + link + " rank " + std::to_string(rank) + "/" +
+            botAI->TellMaster("已学习天赋：" + link + " 等级 " + std::to_string(rank) + "/" +
                               std::to_string(uint32(entry->SpellCount)));
             botAI->ResetStrategies();
             return true;
@@ -326,16 +325,16 @@ bool ChangeTalentsAction::Execute(Event event)
             // community build of its specialization, which ApplyCoaTalents sets for the bot's level.
             // An alt keeps the talents its owner picked: only its free points are spent, along the same build.
             if (botAI->IsAltBot())
-                out << "Talent points spent from the build: " << SpendCoaTalentPoints(bot) << " ranks";
+                out << "已按构筑花费天赋点：" << SpendCoaTalentPoints(bot) << " 级";
             else
-                out << "Talents set from the build: " << ApplyCoaTalents(bot) << " changes";
+                out << "已按构筑设置天赋：" << ApplyCoaTalents(bot) << " 项变更";
             botAI->ResetStrategies();
         }
         else if (param.find("autopick") != std::string::npos)
         {
             PlayerbotFactory factory(bot, bot->GetLevel());
             factory.InitTalentsTree(true);
-            out << "Auto pick talents";
+            out << "自动选择天赋";
             botAI->ResetStrategies();
         }
         else if (param.find("spec list") != std::string::npos)
@@ -360,12 +359,12 @@ bool ChangeTalentsAction::Execute(Event event)
         }
         else
         {
-            out << "Unknown command.";
+            out << "未知命令。";
         }
     }
     else
     {
-        out << "My current talent spec is: "
+        out << "我当前的专精是："
             << "|h|cffffffff";
 
         // CoA classes have no Blizzard talent tabs: FormatClass counts those and always reports
@@ -374,7 +373,7 @@ bool ChangeTalentsAction::Execute(Event event)
         {
             out << coaSpec->specName;
             if (!GetAscensionActiveSpecialization(bot))
-                out << " (no specialization set, class default)";
+                out << "（未设置专精，使用职业默认）";
             out << "\n";
         }
         else
@@ -394,8 +393,8 @@ bool ChangeTalentsAction::Execute(Event event)
 std::string ChangeTalentsAction::TalentsHelp()
 {
     std::ostringstream out;
-    out << "Talents usage: talents switch <1/2>, talents autopick, talents spec list, "
-           "talents spec <specName>, talents apply <link>.";
+    out << "用法：talents switch <1/2>、talents autopick、talents spec list、"
+           "talents spec <specName>、talents apply <link>。";
     return out.str();
 }
 
@@ -434,7 +433,7 @@ std::string ChangeTalentsAction::CoaSpecList()
         out << (spec.specId == active ? "\n> " : "\n  ") << spec.specName
             << " - " << RoleWord(spec.role) << ", " << spec.position;
         if (spec.support)
-            out << ", support";
+            out << "，辅助";
     }
 
     return out.str();
@@ -479,13 +478,13 @@ std::string ChangeTalentsAction::CoaSpecPick(std::string const& wanted)
     }
 
     if (matches.empty())
-        return "I have no specialization called '" + wanted + "'. Try 'talents spec list'.";
+        return "没有名为“" + wanted + "”的专精。试试“talents spec list”。";
 
     CoaSpecStrategy const* pick =
         matches.size() == 1 ? matches[0] : matches[urand(0, matches.size() - 1)];
 
     if (!SwitchAscensionSpecialization(bot, pick->specId))
-        return std::string("I cannot switch to ") + pick->specName + ".";
+        return std::string("我无法切换到 ") + pick->specName + "。";
 
     // A specialization explicitly chosen through "talents spec" must not be
     // overwritten later by EnsureCoaSpecialization's deterministic random-bot role.
@@ -503,8 +502,8 @@ std::string ChangeTalentsAction::CoaSpecPick(std::string const& wanted)
         ApplyCoaTalents(bot);
 
     std::ostringstream out;
-    out << "Now " << pick->specName << " - " << RoleWord(pick->role) << ", "
-        << pick->position << ", running " << pick->combat << ".";
+    out << "现在 " << pick->specName << " - " << RoleWord(pick->role) << "，"
+        << pick->position << "，使用 " << pick->combat << "。";
     return out.str();
 }
 
@@ -532,7 +531,7 @@ std::string ChangeTalentsAction::SpecList()
         out << tabCount[0] << "-" << tabCount[1] << "-" << tabCount[2] << ")";
         botAI->TellMasterNoFacing(out.str());
     }
-    out << "Total " << specFound << " specs found";
+    out << "共找到 " << specFound << " 个专精";
     return out.str();
 }
 
@@ -554,12 +553,12 @@ std::string ChangeTalentsAction::SpecPick(std::string param)
             factory.InitGlyphs(false);
 
             std::ostringstream out;
-            out << "Picking " << sPlayerbotAIConfig.premadeSpecName[cls][specNo];
+            out << "正在选择 " << sPlayerbotAIConfig.premadeSpecName[cls][specNo];
             return out.str();
         }
     }
     std::ostringstream out;
-    out << "Spec " << param << " not found";
+    out << "未找到专精 " << param;
     return out.str();
 }
 
@@ -570,11 +569,11 @@ std::string ChangeTalentsAction::SpecApply(std::string param)
     std::vector<std::vector<uint32>> parsedSpecLink = PlayerbotAIConfig::ParseTempTalentsOrder(cls, param);
     if (parsedSpecLink.size() == 0)
     {
-        out << "Invalid link " << param;
+        out << "无效链接 " << param;
         return out.str();
     }
     PlayerbotFactory::InitTalentsByParsedSpecLink(bot, parsedSpecLink, true);
-    out << "Applying " << param;
+    out << "正在应用 " << param;
     return out.str();
 }
 

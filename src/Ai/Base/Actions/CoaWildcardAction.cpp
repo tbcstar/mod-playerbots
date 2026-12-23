@@ -28,7 +28,7 @@ bool CoaWildcardAction::Execute(Event event)
             first = told.insert(bot->GetGUID().GetCounter()).second;
         }
         if (first)  // told after the lock (issue #3: a lock held while sending)
-            botAI->TellMaster(IsWildcardRealm() ? "not a Wildcard Hero" : "not a Wildcard realm");
+            botAI->TellMaster(IsWildcardRealm() ? "你不是百变英雄。" : "这里不是百变英雄服务器。");
         return true;
     }
 
@@ -40,12 +40,12 @@ bool CoaWildcardAction::Execute(Event event)
     {
         if (!sRandomPlayerbotMgr.IsRandomBot(bot))
         {
-            botAI->TellMaster("Only a random bot rolls its build again: an alt keeps the rolls of its owner.");
+            botAI->TellMaster("只有随机机器人会重新抽取流派：小号会保留其主人的抽取结果。");
             return true;
         }
         if (bot->IsInCombat())
         {
-            botAI->TellMaster("Not in combat.");
+            botAI->TellMaster("战斗中无法执行。");
             return true;
         }
         RedraftWildcardBot(bot);
@@ -61,21 +61,21 @@ bool CoaWildcardAction::Execute(Event event)
             role = CoaRole::Dps;
         else
         {
-            botAI->TellMaster("Usage: wildcard role <tank|heal|dps>");
+            botAI->TellMaster("用法：wildcard role <tank|heal|dps>");
             return true;
         }
 
         std::string error;
         if (!SetWildcardRole(bot, role, true, error))
         {
-            botAI->TellMaster(std::string("WILDCARD ") + WildcardRoleName(role) + ": " + error);
+            botAI->TellMaster(std::string("百变英雄 ") + WildcardRoleName(role) + "：" + error);
             return true;
         }
         botAI->ResetStrategies();
     }
     else if (!word.empty() && word != "?")
     {
-        botAI->TellMaster("Usage: wildcard [role <tank|heal|dps>|redraft]");
+        botAI->TellMaster("用法：wildcard [role <tank|heal|dps>|redraft]");
         return true;
     }
 

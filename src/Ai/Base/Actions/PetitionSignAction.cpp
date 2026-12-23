@@ -42,7 +42,7 @@ bool PetitionSignAction::Execute(Event event)
         if (bot->GetArenaTeamId(slot))
         {
             // player is already in an arena team
-            botAI->TellError("Sorry, I am already in such team");
+            botAI->TellError("抱歉，我已经加入了同类型的竞技场队伍");
             accept = false;
         }
     }
@@ -50,13 +50,13 @@ bool PetitionSignAction::Execute(Event event)
     {
         if (bot->GetGuildId())
         {
-            botAI->TellError("Sorry, I am in a guild already");
+            botAI->TellError("抱歉，我已经有公会了");
             accept = false;
         }
 
         if (bot->GetGuildIdInvited())
         {
-            botAI->TellError("Sorry, I am invited to a guild already");
+            botAI->TellError("抱歉，我已经收到了公会邀请");
             accept = false;
         }
 
@@ -64,7 +64,7 @@ bool PetitionSignAction::Execute(Event event)
         /*if (QueryResult* result = CharacterDatabase.Query("SELECT playerguid FROM petition_sign WHERE player_account =
         {} AND petitionguid = {}'", bot->GetSession()->GetAccountId(), petitionGuid.GetCounter()))
         {
-            botAI->TellError("Sorry, I already signed this pettition");
+            botAI->TellError("抱歉，我已经在此请愿书上签名了");
             accept = false;
         }
         */
@@ -117,7 +117,7 @@ bool PetitionSignAction::Execute(Event event)
                                            ? CoaLive::SayLine(bot, "charter_signed", slots)
                                            : CoaLive::SayLine(bot, "charter_signed_w", slots, _inviter->GetGUID()));
         if (!said && CoaLive::LegacyChatOn())
-            bot->Say("Thanks for the invite!", LANG_UNIVERSAL);
+            bot->Say("感谢邀请！", LANG_UNIVERSAL);
         LOG_INFO("playerbots", "Bot {} <{}> accepts {} invite", bot->GetGUID().ToString().c_str(),
                  bot->GetName().c_str(), isArena ? "Arena" : "Guild");
         return true;

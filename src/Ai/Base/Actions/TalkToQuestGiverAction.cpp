@@ -23,7 +23,7 @@ bool TalkToQuestGiverAction::ProcessQuest(Quest const* quest, Object* questGiver
 {
     bool isCompleted = false;
     std::ostringstream out;
-    out << "Quest ";
+    out << "任务 ";
 
     QuestStatus status = bot->GetQuestStatus(quest->GetQuestId());
     Player* master = GetMaster();
@@ -75,13 +75,13 @@ bool TalkToQuestGiverAction::ProcessQuest(Quest const* quest, Object* questGiver
         isCompleted |= TurnInQuest(quest, questGiver, out);
         break;
     case QUEST_STATUS_INCOMPLETE:
-        out << "|cffff0000Incompleted|r";
+        out << "|cffff0000未完成|r";
         break;
     case QUEST_STATUS_NONE:
-        out << "|cff00ff00Available|r";
+        out << "|cff00ff00可接取|r";
         break;
     case QUEST_STATUS_FAILED:
-        out << "|cffff0000Failed|r";
+        out << "|cffff0000失败|r";
         break;
     default:
         break;
@@ -217,11 +217,11 @@ void TalkToQuestGiverAction::RewardMultipleItem(Quest const* quest, Object* ques
             ItemTemplate const* item = sObjectMgr->GetItemTemplate(quest->RewardChoiceItemId[best]);
             bot->RewardQuest(quest, best, questGiver, true);
             CoaTakeAutoNextQuest(bot, quest, questGiver);  // the auto-accept next quest, as for a player
-            out << "Rewarded " << ChatHelper::FormatItem(item);
+            out << "已领取奖励 " << ChatHelper::FormatItem(item);
         }
         else
         {
-            out << "Unable to find suitable reward. Asking for help....";
+            out << "找不到合适的奖励，正在寻求帮助……";
             AskToSelectReward(quest, out, true);
         }
     }
@@ -246,7 +246,7 @@ void TalkToQuestGiverAction::RewardMultipleItem(Quest const* quest, Object* ques
             bot->RewardQuest(quest, firstId, questGiver, true);
             CoaTakeAutoNextQuest(bot, quest, questGiver);  // the auto-accept next quest, as for a player
 
-            out << "Rewarded " << ChatHelper::FormatItem(item);
+            out << "已领取奖励 " << ChatHelper::FormatItem(item);
         }
     }
 }
@@ -254,7 +254,7 @@ void TalkToQuestGiverAction::RewardMultipleItem(Quest const* quest, Object* ques
 void TalkToQuestGiverAction::AskToSelectReward(Quest const* quest, std::ostringstream& out, bool forEquip)
 {
     std::ostringstream msg;
-    msg << "Choose reward: ";
+    msg << "选择奖励：";
 
     for (uint8 i = 0; i < quest->GetRewChoiceItemsCount(); ++i)
     {
@@ -267,7 +267,7 @@ void TalkToQuestGiverAction::AskToSelectReward(Quest const* quest, std::ostrings
     }
 
     botAI->TellMaster(msg);
-    out << "Reward pending";
+    out << "奖励待选择";
 }
 
 bool TurnInQueryQuestAction::Execute(Event event)
@@ -315,23 +315,23 @@ bool TurnInQueryQuestAction::Execute(Event event)
     }
 
     std::ostringstream out;
-    out << "Quest ";
+    out << "任务 ";
     switch (status)
     {
     case QUEST_STATUS_COMPLETE:
         TurnInQuest(quest, object, out);
         break;
     case QUEST_STATUS_INCOMPLETE:
-        out << "|cffff0000Incompleted|r";
+        out << "|cffff0000未完成|r";
         break;
     case QUEST_STATUS_NONE:
-        out << "|cff00ff00Available|r";
+        out << "|cff00ff00可接取|r";
         break;
     case QUEST_STATUS_FAILED:
-        out << "|cffff0000Failed|r";
+        out << "|cffff0000失败|r";
         break;
     case QUEST_STATUS_REWARDED:
-        out << "|cffff0000Rewarded|r";
+        out << "|cffff0000已奖励|r";
         break;
     default:
         break;

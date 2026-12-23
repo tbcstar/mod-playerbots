@@ -18,7 +18,7 @@ bool SendMailAction::Execute(Event event)
     // No gold nor item leaves a bot on a gathering mission but the mission's own mail.
     if (sCoaMissionMgr.IsOnMission(bot))
     {
-        botAI->TellMasterNoFacing("I do not send mail during a mission.");
+        botAI->TellMasterNoFacing("任务进行期间我不会寄送邮件。");
         return false;
     }
 
@@ -98,16 +98,16 @@ bool SendMailAction::Execute(Event event)
         }
 
         std::ostringstream body;
-        body << "Hello, " << receiver->GetName() << ",\n";
+        body << "你好，" << receiver->GetName() << "：\n";
         body << "\n";
-        body << "Here is the money you asked for";
+        body << "这是你索要的金币。";
         body << "\n";
-        body << "Thanks,\n";
+        body << "谢谢！\n";
         body << bot->GetName() << "\n";
 
         CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
 
-        MailDraft draft("Money you asked for", body.str());
+        MailDraft draft("你索要的金币", body.str());
         draft.AddMoney(money);
         bot->SetMoney(bot->GetMoney() - money);
         draft.SendMailTo(trans, MailReceiver(receiver), MailSender(bot));
@@ -123,14 +123,14 @@ bool SendMailAction::Execute(Event event)
     }
 
     std::ostringstream body;
-    body << "Hello, " << receiver->GetName() << ",\n";
+    body << "你好，" << receiver->GetName() << "：\n";
     body << "\n";
-    body << "Here are the item(s) you asked for";
+    body << "这是你索要的物品。";
     body << "\n";
-    body << "Thanks,\n";
+    body << "谢谢！\n";
     body << bot->GetName() << "\n";
 
-    MailDraft draft("Item(s) you asked for", body.str());
+    MailDraft draft("你索要的物品", body.str());
     for (ItemIds::iterator i = ids.begin(); i != ids.end(); i++)
     {
         FindItemByIdVisitor visitor(*i);

@@ -79,7 +79,7 @@ bool DebugAction::Execute(Event event)
             TravelNodeRoute route = TravelNodeMap::instance().getRoute(botPos, *points.front(), beginPath, bot);
 
             std::ostringstream out;
-            out << "Traveling to " << dest->getTitle() << ": ";
+            out << "正在前往 " << dest->getTitle() << "：";
 
             for (auto node : route.getNodes())
             {
@@ -92,7 +92,7 @@ bool DebugAction::Execute(Event event)
         }
         else
         {
-            botAI->TellMasterNoFacing("Destination " + destination + " not found.");
+            botAI->TellMasterNoFacing("找不到目的地 " + destination + "。");
             return true;
         }
     }
@@ -104,7 +104,7 @@ bool DebugAction::Execute(Event event)
 
         if (!quest)
         {
-            botAI->TellMasterNoFacing("Quest " + text.substr(6) + " not found.");
+            botAI->TellMasterNoFacing("找不到任务 " + text.substr(6) + "。");
             return false;
         }
 
@@ -139,7 +139,7 @@ bool DebugAction::Execute(Event event)
     else if (text.find("quest") != std::string::npos)
     {
         std::ostringstream out;
-        out << TravelMgr::instance().quests.size() << " quests ";
+        out << TravelMgr::instance().quests.size() << " 个任务，";
 
         uint32 noT = 0, noG = 0, noO = 0;
 
@@ -155,7 +155,7 @@ bool DebugAction::Execute(Event event)
                 noO++;
         }
 
-        out << noG << "|" << noT << "|" << noO << " bad.";
+        out << noG << "|" << noT << "|" << noO << " 个异常。";
 
         botAI->TellMasterNoFacing(out);
 
@@ -164,7 +164,7 @@ bool DebugAction::Execute(Event event)
     else if (text.find("bquest") != std::string::npos)
     {
         std::ostringstream out;
-        out << "bad quests:";
+        out << "异常任务：";
 
         // uint32 noT = 0, noG = 0, noO = 0; //not used, line marked for removal.
 
@@ -174,7 +174,7 @@ bool DebugAction::Execute(Event event)
 
             if (!quest)
             {
-                out << " " << q.first << " does not exists";
+                out << " " << q.first << " 不存在";
                 continue;
             }
 
@@ -182,13 +182,13 @@ bool DebugAction::Execute(Event event)
                 out << quest->GetTitle() << " ";
 
             if (q.second->questGivers.empty())
-                out << " no G";
+                out << " 无发布者";
 
             if (q.second->questTakers.empty())
-                out << " no T";
+                out << " 无接取者";
 
             if (q.second->questObjectives.empty())
-                out << " no O";
+                out << " 无目标";
         }
         botAI->TellMasterNoFacing(out);
     }
@@ -205,7 +205,7 @@ bool DebugAction::Execute(Event event)
             endNode->setLinked(false);
         }
 
-        botAI->TellMasterNoFacing("Node " + name + " created.");
+        botAI->TellMasterNoFacing("节点 " + name + " 已创建。");
 
         TravelNodeMap::instance().setHasToGen();
 
@@ -222,12 +222,12 @@ bool DebugAction::Execute(Event event)
 
         if (startNode->isImportant())
         {
-            botAI->TellMasterNoFacing("Node can not be removed.");
+            botAI->TellMasterNoFacing("无法移除该节点。");
         }
 
         TravelNodeMap::instance().m_nMapMtx.lock();
         TravelNodeMap::instance().removeNode(startNode);
-        botAI->TellMasterNoFacing("Node removed.");
+        botAI->TellMasterNoFacing("节点已移除。");
         TravelNodeMap::instance().m_nMapMtx.unlock();
 
         TravelNodeMap::instance().setHasToGen();

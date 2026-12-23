@@ -153,9 +153,9 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
     {
         uint32 count = item->GetCount();
         if (count > 1)
-            itemText += " (" + std::to_string(count) + " available)";
+            itemText += "（可用 " + std::to_string(count) + " 个）";
         else
-            itemText += " (the last one!)";
+            itemText += "（最后一个！）";
     }
 
     if (goGuid)
@@ -228,7 +228,7 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
             packet << uint32(0);
             bot->GetSession()->HandleQuestgiverAcceptQuestOpcode(packet);
 
-            botAI->TellMasterNoFacing("Got quest " + chat->FormatQuest(qInfo));
+            botAI->TellMasterNoFacing("已接取任务 " + chat->FormatQuest(qInfo));
             return true;
         }
     }
@@ -270,7 +270,7 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
                 targetFlag = TARGET_FLAG_TRADE_ITEM;
                 packet << targetFlag << (uint8)1 << ObjectGuid((uint64)TRADE_SLOT_NONTRADED).WriteAsPacked();
                 targetSelected = true;
-                targetText = "traded item";
+                targetText = "交易物品";
             }
             else
             {
@@ -299,9 +299,9 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
             targetSelected = true;
 
             if (unitTarget == bot || !unitTarget->IsInWorld() || unitTarget->IsDuringRemoveFromWorld())
-                targetText = "self";
+                targetText = "自己";
             else if (unitTarget->IsHostileTo(bot))
-                targetText = "self";
+                targetText = "自己";
             else
                 targetText = unitTarget->GetName();
         }
@@ -309,7 +309,7 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
         {
             packet << bot->GetPackGUID();
             targetSelected = true;
-            targetText = "self";
+            targetText = "自己";
         }
     }
 
@@ -330,17 +330,17 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
         if (isDrink && isFood)
         {
             p = std::min(hp, mp);
-            TellConsumableUse(item, "Feasting", p);
+            TellConsumableUse(item, "正在大快朵颐", p);
         }
         else if (isDrink)
         {
             p = mp;
-            TellConsumableUse(item, "Drinking", p);
+            TellConsumableUse(item, "正在饮水", p);
         }
         else if (isFood)
         {
             p = std::min(hp, mp);
-            TellConsumableUse(item, "Eating", p);
+            TellConsumableUse(item, "正在进食", p);
         }
 
         if (!bot->IsInCombat() && !bot->InBattleground())

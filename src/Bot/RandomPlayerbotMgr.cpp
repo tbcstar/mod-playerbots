@@ -4216,7 +4216,7 @@ bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, cha
     if (cmd == "memory")
     {
         // Bounded, read-only sample; never evaluate calculated values or modify bot state.
-        handler->PSendSysMessage("Random bots online: {}", sRandomPlayerbotMgr.playerBots.size());
+        handler->PSendSysMessage("在线随机机器人：{}", sRandomPlayerbotMgr.playerBots.size());
         std::map<std::string, uint32> counts;
         uint32 sampled = 0;
         uint64 spells = 0;
@@ -4235,8 +4235,8 @@ bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, cha
             if (++sampled == 100)
                 break;
         }
-        handler->PSendSysMessage("Bot memory sample: {} bots, {} cached values, {} learned spells. "
-            "Inline sizes (exclude heap allocations): Player={} AI={} Session={}",
+        handler->PSendSysMessage("机器人内存采样：{} 个机器人，{} 个缓存值，{} 个已学法术。"
+            "内联大小（不含堆分配）：玩家={} AI={} 会话={}",
             sampled, values, spells, sizeof(Player), sizeof(PlayerbotAI), sizeof(WorldSession));
         uint64 grids = 0;
         uint64 creatures = 0;
@@ -4247,7 +4247,7 @@ bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, cha
             creatures += map->GetCreatureBySpawnIdStore().size();
             gameObjects += map->GetGameObjectBySpawnIdStore().size();
         });
-        handler->PSendSysMessage("Shared world: {} loaded grids, {} spawned creatures, {} spawned gameobjects",
+        handler->PSendSysMessage("共享世界：{} 个已加载网格，{} 个已生成生物，{} 个已生成游戏物体",
             grids, creatures, gameObjects);
         std::vector<std::pair<std::string, uint32>> sorted(counts.begin(), counts.end());
         std::sort(sorted.begin(), sorted.end(), [](auto const& left, auto const& right)
@@ -4255,7 +4255,7 @@ bool RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(ChatHandler* handler, cha
             return left.second > right.second;
         });
         for (std::size_t index = 0; index < std::min<std::size_t>(20, sorted.size()); ++index)
-            handler->PSendSysMessage("Cache {}: {} instances", sorted[index].first, sorted[index].second);
+            handler->PSendSysMessage("缓存 {}：{} 个实例", sorted[index].first, sorted[index].second);
         return true;
     }
 
@@ -4955,7 +4955,7 @@ void RandomPlayerbotMgr::OnPlayerLogin(Player* player)
                     botAI->SetMaster(player);
                     botAI->ResetStrategies();
                     botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                        "hello", "Hello", {}));
+                        "hello", "你好", {}));
                 }
 
                 break;

@@ -1334,7 +1334,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         LanguageInfo const* const li = LanguageOf(lang);
         // zhCN (BotTextLocale = 4): Chinese, as the bank's lines; a language of the table keeps its own answer.
         CoaLive::MindSay(to, from,
-                         li ? li->forgetAck
+                         li && lang != LANG_EN ? li->forgetAck
                             : CoaLive::LocaleFor(from) == LOCALE_zhCN ? "好，忘了" : "ok, forgotten",
                          TEXT_EMOTE_NOD, ch);
         LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper)", to->GetName(), from->GetName());
@@ -2472,7 +2472,7 @@ bool HandleReload(ChatHandler* handler)
     altRpStamp.clear();
     langNextMs = 0;
     langStamp.clear();
-    handler->PSendSysMessage("[CoaMind] settings read again (AiPlayerbot.CoaMind.*).");
+    handler->PSendSysMessage("[CoaMind 心智] 已重新读取设置（AiPlayerbot.CoaMind.*）。");
     return true;
 }
 

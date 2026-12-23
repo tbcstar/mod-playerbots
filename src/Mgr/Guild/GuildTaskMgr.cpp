@@ -320,7 +320,8 @@ std::string const formatDateTime(uint32 secs)
     tm* timeinfo = localtime(&rawtime);
 
     char buffer[256];
-    strftime(buffer, sizeof(buffer), "%b %d, %H:%M", timeinfo);
+    snprintf(buffer, sizeof(buffer), "%d月%d日 %02d:%02d", timeinfo->tm_mon + 1, timeinfo->tm_mday,
+             timeinfo->tm_hour, timeinfo->tm_min);
     return std::string(buffer);
 }
 
@@ -329,14 +330,14 @@ std::string const GetHelloText(uint32 owner)
     ObjectGuid ownerGUID = ObjectGuid::Create<HighGuid::Player>(owner);
 
     std::ostringstream body;
-    body << "Hello";
+    body << "你好";
 
     std::string playerName;
     sCharacterCache->GetCharacterNameByGuid(ownerGUID, playerName);
     if (!playerName.empty())
-        body << ", " << playerName;
+        body << "，" << playerName;
 
-    body << ",\n\n";
+    body << "：\n\n";
 
     return body.str();
 }
@@ -353,21 +354,21 @@ bool GuildTaskMgr::SendItemAdvertisement(CharacterDatabaseTransaction& trans, ui
 
     std::ostringstream body;
     body << GetHelloText(owner);
-    body << "We are in a great need of " << proto->Name1 << ". If you could sell us ";
+    body << "我们急需 " << proto->Name1 << "。如果你愿意卖给我们";
     uint32 count = GetTaskValue(owner, guildId, "itemCount");
     if (count > 1)
-        body << "at least " << count << " of them ";
+        body << "至少 " << count << " 个";
     else
-        body << "some ";
-    body << "we'd really appreciate that and pay a high price.\n\n";
-    body << "The task will expire at " << formatDateTime(validIn) << "\n";
+        body << "一些";
+    body << "，我们将不胜感激，并愿出高价收购。\n\n";
+    body << "任务将于 " << formatDateTime(validIn) << " 到期\n";
     body << "\n";
-    body << "Best Regards,\n";
+    body << "此致\n";
     body << guild->GetName() << "\n";
     body << leader->GetName() << "\n";
 
     std::ostringstream subject;
-    subject << "Guild Task: " << proto->Name1;
+    subject << "公会任务：" << proto->Name1;
     if (count > 1)
         subject << " (x" << count << ")";
 
@@ -413,22 +414,22 @@ bool GuildTaskMgr::SendKillAdvertisement(CharacterDatabaseTransaction& trans, ui
 
     std::ostringstream body;
     body << GetHelloText(owner);
-    body << "As you probably know " << proto->Name
-         << " is wanted dead for the crimes it did against our guild. If you should kill it ";
-    body << "we'd really appreciate that.\n\n";
+    body << "你大概知道，" << proto->Name
+         << " 因对我们公会犯下的罪行而被悬赏。如果你能将其击杀";
+    body << "，我们将不胜感激。\n\n";
     if (!location.empty())
-        body << proto->Name << "'s the last known location was " << location << ".\n";
-    body << "The task will expire at " << formatDateTime(validIn) << "\n";
+        body << proto->Name << " 最后已知的出现地点是 " << location << "。\n";
+    body << "任务将于 " << formatDateTime(validIn) << " 到期\n";
     body << "\n";
-    body << "Best Regards,\n";
+    body << "此致\n";
     body << guild->GetName() << "\n";
     body << leader->GetName() << "\n";
 
     std::ostringstream subject;
-    subject << "Guild Task: ";
+    subject << "公会任务：";
     if (proto->rank == CREATURE_ELITE_ELITE || proto->rank == CREATURE_ELITE_RAREELITE ||
         proto->rank == CREATURE_ELITE_WORLDBOSS)
-        subject << "(Elite) ";
+        subject << "（精英）";
     subject << proto->Name;
     if (!location.empty())
         subject << ", " << location;
@@ -457,23 +458,23 @@ bool GuildTaskMgr::SendThanks(CharacterDatabaseTransaction& trans, uint32 owner,
 
         std::ostringstream body;
         body << GetHelloText(owner);
-        body << "One of our guild members wishes to thank you for the " << proto->Name1 << "!";
+        body << "我们公会的一名成员想感谢你提供的 " << proto->Name1 << "！";
         uint32 count = GetTaskValue(owner, guildId, "itemCount");
         if (count)
         {
-            body << " If we have another ";
-            body << count << " of them that would help us tremendously.\n";
+            body << " 如果我们还能再获得 ";
+            body << count << " 个，那将对我们帮上大忙。\n";
         }
         body << "\n";
-        body << "Thanks again,\n";
+        body << "再次感谢，\n";
         body << guild->GetName() << "\n";
         body << leader->GetName() << "\n";
 
-        MailDraft("Thank You", body.str()).AddMoney(payment).SendMailTo(trans, MailReceiver(owner), MailSender(leader));
+        MailDraft("感谢信", body.str()).AddMoney(payment).SendMailTo(trans, MailReceiver(owner), MailSender(leader));
 
         Player* player = ObjectAccessor::FindPlayer(ObjectGuid::Create<HighGuid::Player>(owner));
         if (player)
-            SendCompletionMessage(player, "payed for");
+            SendCompletionMessage(player, "已支付公会任务报酬");
 
         return true;
     }
@@ -880,7 +881,7 @@ bool GuildTaskMgr::CheckItemTask(uint32 itemId, uint32 obtained, Player* ownerPl
                   ownerPlayer->GetName().c_str(), itemId, itemTask);
 
         if (byMail)
-            SendCompletionMessage(ownerPlayer, "made a mistake with");
+            SendCompletionMessage(ownerPlayer, "搞砸了公会任务");
 
         return false;
     }
@@ -909,7 +910,7 @@ bool GuildTaskMgr::CheckItemTask(uint32 itemId, uint32 obtained, Player* ownerPl
         SetTaskValue(owner, guildId, "reward", 1, rewardTime - 15);
         SetTaskValue(owner, guildId, "itemCount", 0, 0);
         SetTaskValue(owner, guildId, "thanks", 0, 0);
-        SendCompletionMessage(ownerPlayer, "completed");
+        SendCompletionMessage(ownerPlayer, "完成了公会任务");
     }
     else
     {
@@ -917,7 +918,7 @@ bool GuildTaskMgr::CheckItemTask(uint32 itemId, uint32 obtained, Player* ownerPl
                   ownerPlayer->GetName().c_str(), obtained, count);
         SetTaskValue(owner, guildId, "itemCount", count - obtained, sPlayerbotAIConfig.maxGuildTaskChangeTime);
         SetTaskValue(owner, guildId, "thanks", 1, rewardTime - 30);
-        SendCompletionMessage(ownerPlayer, "made a progress with");
+        SendCompletionMessage(ownerPlayer, "推进了公会任务");
     }
     return true;
 }
@@ -953,10 +954,10 @@ bool GuildTaskMgr::Reward(CharacterDatabaseTransaction& trans, uint32 owner, uin
         if (!proto)
             return false;
 
-        body << "We wish to thank you for the " << proto->Name1
-             << " you provided so kindly. We really appreciate this and may this small gift bring you our thanks!\n";
+        body << "感谢你慷慨提供的 " << proto->Name1
+             << "。我们衷心感谢，愿这份小礼物能表达我们的谢意！\n";
         body << "\n";
-        body << "Many thanks,\n";
+        body << "万分感谢，\n";
         body << guild->GetName() << "\n";
         body << leader->GetName() << "\n";
         rewardType = proto->Quality > ITEM_QUALITY_NORMAL ? RANDOM_ITEM_GUILD_TASK_REWARD_EQUIP_BLUE
@@ -969,10 +970,10 @@ bool GuildTaskMgr::Reward(CharacterDatabaseTransaction& trans, uint32 owner, uin
         if (!proto)
             return false;
 
-        body << "We wish to thank you for the " << proto->Name
-             << " you've killed recently. We really appreciate this and may this small gift bring you our thanks!\n";
+        body << "感谢你最近击杀了 " << proto->Name
+             << "。我们衷心感谢，愿这份小礼物能表达我们的谢意！\n";
         body << "\n";
-        body << "Many thanks,\n";
+        body << "万分感谢，\n";
         body << guild->GetName() << "\n";
         body << leader->GetName() << "\n";
         rewardType = proto->rank == CREATURE_ELITE_RARE ? RANDOM_ITEM_GUILD_TASK_REWARD_TRADE
@@ -996,7 +997,7 @@ bool GuildTaskMgr::Reward(CharacterDatabaseTransaction& trans, uint32 owner, uin
     if (payment)
         SendThanks(trans, owner, guildId, payment);
 
-    MailDraft draft("Thank You", body.str());
+    MailDraft draft("感谢信", body.str());
 
     if (itemId)
     {
@@ -1012,7 +1013,7 @@ bool GuildTaskMgr::Reward(CharacterDatabaseTransaction& trans, uint32 owner, uin
 
     player = ObjectAccessor::FindPlayer(ObjectGuid::Create<HighGuid::Player>(owner));
     if (player)
-        SendCompletionMessage(player, "rewarded for");
+        SendCompletionMessage(player, "已领取公会任务奖励");
 
     SetTaskValue(owner, guildId, "activeTask", 0, 0);
     SetTaskValue(owner, guildId, "payment", 0, 0);
@@ -1041,7 +1042,7 @@ void GuildTaskMgr::CheckKillTask(Player* player, Unit* victim)
 void GuildTaskMgr::SendCompletionMessage(Player* player, std::string const verb)
 {
     std::ostringstream out;
-    out << player->GetName() << " has " << verb << " a guild task";
+    out << player->GetName() << " " << verb;
 
     if (Group* group = player->GetGroup())
     {
@@ -1060,7 +1061,7 @@ void GuildTaskMgr::SendCompletionMessage(Player* player, std::string const verb)
     }
 
     std::ostringstream self;
-    self << "You have " << verb << " a guild task";
+    self << "你" << verb;
     ChatHandler(player->GetSession()).PSendSysMessage(self.str().c_str());
 }
 
@@ -1088,7 +1089,7 @@ void GuildTaskMgr::CheckKillTaskInternal(Player* player, Unit* victim)
         SetTaskValue(owner, guildId, "reward", 1,
                      urand(sPlayerbotAIConfig.minGuildTaskRewardTime, sPlayerbotAIConfig.maxGuildTaskRewardTime));
 
-        SendCompletionMessage(player, "completed");
+        SendCompletionMessage(player, "完成了公会任务");
     }
 }
 
@@ -1248,7 +1249,7 @@ bool GuildTaskMgr::CheckTaskTransfer(std::string const text, Player* ownerPlayer
                     SetTaskValue(owner, guildId, "activeTask", 0, 0);
                     SetTaskValue(owner, guildId, "payment", 0, 0);
 
-                    SendCompletionMessage(ownerPlayer, "transfered");
+                    SendCompletionMessage(ownerPlayer, "转让了公会任务");
                 }
             }
         } while (results->NextRow());

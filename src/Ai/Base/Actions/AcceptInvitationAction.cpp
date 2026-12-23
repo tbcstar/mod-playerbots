@@ -135,7 +135,7 @@ bool AcceptInvitationAction::AcceptNow()
     botAI->ChangeStrategy("+follow,-lfg,-bg", BOT_STATE_NON_COMBAT);
     botAI->Reset();
 
-    botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "Hello", {}));
+    botAI->TellMasterGreeting(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "你好", {}));
 
     // An offered bot may be anywhere in the world: it comes to the player, into its dungeon if need be.
     if (offered && (bot->GetMap() != inviter->GetMap() || bot->GetDistance(inviter) > 10.0f))

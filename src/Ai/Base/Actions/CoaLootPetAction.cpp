@@ -129,17 +129,17 @@ void SendList(PlayerbotAI* botAI, std::vector<CoaKnownCompanion> const& known, C
 
 std::string StatusText(Player* bot, std::vector<CoaKnownCompanion> const& known, CoaLootPetChoice const& choice)
 {
-    std::string text = "Loot pet: ";
+    std::string text = "拾取宠物：";
     if (!sPlayerbotAIConfig.altLootCompanion)
-        text += "disabled on this realm (AiPlayerbot.AltLootCompanion = 0)";
+        text += "在本服务器已禁用（AiPlayerbot.AltLootCompanion = 0）";
     else if (choice.off)
-        text += "off";
+        text += "关闭";
     else if (CoaKnownCompanion const* fav = choice.favourite ? CoaFindCompanion(known, choice.favourite) : nullptr)
-        text += "favourite " + CompanionName(*fav);
+        text += "偏好 " + CompanionName(*fav);
     else
-        text += "automatic";
-    text += CoaCompanionLoot::HasLootAppearance(bot) ? ", Loot-Transfigurator active" : "";
-    text += CoaCompanionLoot::CompanionLoots(bot) ? ", my companion loots for me." : ".";
+        text += "自动";
+    text += CoaCompanionLoot::HasLootAppearance(bot) ? "，拾取变形者已激活" : "";
+    text += CoaCompanionLoot::CompanionLoots(bot) ? "，我的伙伴会替我拾取。" : "。";
     return text;
 }
 
@@ -147,14 +147,14 @@ std::string ListText(std::vector<CoaKnownCompanion> const& all, std::uint32_t fa
 {
     std::vector<CoaKnownCompanion> const known = CoaListedCompanions(all, favourite);
     if (known.empty())
-        return "I know no companion that loots by itself.";
-    std::string text = "My looting companions:";
+        return "我不知道有哪只伙伴能自行拾取。";
+    std::string text = "我的拾取伙伴：";
     for (size_t i = 0; i < known.size() && i < TEXT_LIST_MAX; ++i)
         text += (i ? ", " : " ") + CompanionName(known[i]) + " (" + std::to_string(known[i].spellId) +
-                (known[i].selfLoots ? ", loots" : "") + ")";
+                (known[i].selfLoots ? "，可拾取" : "") + "）";
     if (known.size() > TEXT_LIST_MAX)
-        text += " and " + std::to_string(known.size() - TEXT_LIST_MAX) + " more";
-    return text + ".";
+        text += "，以及另外 " + std::to_string(known.size() - TEXT_LIST_MAX) + " 只";
+    return text + "。";
 }
 
 uint32 SpellIdOf(Player* master, std::string arg)
@@ -212,7 +212,7 @@ bool CoaLootPetAction::Execute(Event event)
                 if (addon)
                     SendList(botAI, known, choice);
                 else
-                    botAI->TellMaster("I do not know that companion. Usage: loot pet [list | <spell id> | off | auto]");
+                    botAI->TellMaster("我不认识那只伙伴。用法：loot pet [list | <spell id> | off | auto]");
                 return false;
             }
             choice.favourite = spellId;

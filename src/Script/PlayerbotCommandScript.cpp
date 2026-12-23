@@ -437,7 +437,7 @@ public:
                 if (first == "stop")
                     sCoaMissionMgr.Finish(bot, "bench stopped");
                 else
-                    handler->PSendSysMessage("{} lvl {}: {}", bot->GetName(), bot->GetLevel(),
+                    handler->PSendSysMessage("{} 等级 {}：{}", bot->GetName(), bot->GetLevel(),
                                              sCoaMissionMgr.StatusLine(bot));
             }
             handler->PSendSysMessage("{} 个测试任务{}。", count, first == "stop" ? "已停止" : "仍在进行");
@@ -526,7 +526,7 @@ public:
             uint32 const order = (started % 3 == 2) ? orders[kind] : 0u;
             if (!action.Start(nullptr, minutes, order ? 0 : skillId, error, order, order ? 10 : 0))
             {
-                handler->PSendSysMessage("{} lvl {}: {}", bot->GetName(), bot->GetLevel(), error);
+                handler->PSendSysMessage("{} 等级 {}：{}", bot->GetName(), bot->GetLevel(), error);
                 continue;
             }
             ++started;
