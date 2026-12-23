@@ -3404,10 +3404,10 @@ AiPlayerbot.CoaWorld.Density.Enable = 1
 #                     AiPlayerbot.RandomBotAutologin = 1 and Min/MaxRandomBots at the pool size. Turn off
 #                     AiPlayerbot.EnablePeriodicOnlineOffline and the CoaWorld auto-activity modules while
 #                     this is on. A bot in a battleground, dungeon, queue or group stays awake as usual.
-#        Default:     0 - off (the living world)
-#                     1 - standby pool
+#        Default:     1 - standby pool
+#                     0 - off (the living world)
 
-AiPlayerbot.CoaStandbyPool = 0
+AiPlayerbot.CoaStandbyPool = 1
 
 #    AiPlayerbot.CoaWorld.Density.FarSharePct
 #    AiPlayerbot.CoaWorld.Density.RetirePerMinute

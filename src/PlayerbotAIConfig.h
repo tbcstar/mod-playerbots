@@ -426,7 +426,7 @@ public:
     bool coaSpecRotations;
     // AiPlayerbot.CoaStandbyPool: online random bots stay parked in the world until a real player recruits them,
     // queues for a battleground/arena, or queues for a dungeon finder. No open-world AI activity.
-    bool coaStandbyPool = false;
+    bool coaStandbyPool = true;
     uint32 coaHealerManaReserve;
     uint32 coaCasterManaReserve;
     uint32 coaHealerHeavyAttackPct;
