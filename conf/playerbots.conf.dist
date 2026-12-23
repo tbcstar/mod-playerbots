@@ -246,6 +246,8 @@ AiPlayerbot.SelfBotLevel = 0
 #      跟随已连接玩家的客户端语言环境（默认）
 #  0 = enUS, 1 = koKR, 2 = frFR, 3 = deDE, 4 = zhCN, 5 = zhTW, 6 = esES, 7 = esMX, 8 = ruRU
 # 玩家使用 enUS 客户端但希望机器人使用另一种语言时，需要强制指定。
+# IA MIND+ 默认按此值说英语、法语、西班牙语（6、7）和德语（3）；为 3 或 6/7 时 CoA 短语库没有
+# 对应语言的行，模型失败时会改用简短的固定应答。
 AiPlayerbot.BotTextLocale = 4
 
 # 非 GM 玩家只能使用 init=auto 根据自身等级和装备评分初始化机器人
@@ -3619,6 +3621,16 @@ AiPlayerbot.CoaWorld.RpgTargetSearchDistance = 75
 
 AiPlayerbot.CoaWorld.SmartScalePercentile = 100
 
+#    AiPlayerbot.CoaWorld.LfgBotLevelWindow
+#        描述：加入你的地下城查找器队列的机器人与你的等级有多接近。核心会在副本内把每名玩家调整到
+#              其自身等级，所以等级混杂的队伍也能一起游玩。无论该值是多少，副本自身的等级范围始终
+#              有效。
+#        默认值：     0  - 与正在等待的玩家相差 2 级以内，2 分钟后放宽到 5 级以内
+#                     5  - （不超过 80 的任意数字）从一开始就在相差该等级以内
+#                     -1 - 副本允许的任何等级
+
+AiPlayerbot.CoaWorld.LfgBotLevelWindow = 0
+
 #    AiPlayerbot.CoaWorld.AiBudgetMs
 #        描述：性能相关。每个地图 tick 内机器人 AI 的时间预算，以毫秒计。一旦某个地图的
 #              机器人在一个 tick 内用完该预算，后续机器人将在该 tick 跳过 AI（它们会在下一个
@@ -3868,13 +3880,17 @@ AiPlayerbot.CoaWorld.CapitalRaid.RewardSilverPerLevel = 50
 
 #    AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnline
 #    AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnlinePercent
-#        Description: With the online/offline rotation (EnablePeriodicOnlineOffline): while a real member of a guild
-#                     is online, the rotation logs in first the bot members of that guild, up to this share of them
-#                     (within the bot count), and they log out last. Needs Guilds.Enable.
-#        Default:     1 - on (3.0: the living world is the base); Percent 40
+#    AiPlayerbot.CoaWorld.Guilds.PlayerGuildSwapPerMinute
+#        描述：当公会有真实成员在线时，该公会的全部机器人成员中也有这一比例在线（100：全部），
+#              并且他们最后下线。不在线的成员会登录，每分钟最多 SwapPerMinute 个，每个都顶替一名
+#              来自玩家公会之外、同阵营的闲置机器人：机器人总数始终不变。SwapPerMinute 为 0：
+#              他们只在轮换机制登录机器人时才上线。
+#              需要 Guilds.Enable。
+#        默认值：     1 - 开启（3.0：活跃世界为基线）；Percent 40；SwapPerMinute 20（最大 200）
 
 AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnline = 1
 AiPlayerbot.CoaWorld.Guilds.PlayerGuildOnlinePercent = 40
+AiPlayerbot.CoaWorld.Guilds.PlayerGuildSwapPerMinute = 20
 
 #    AiPlayerbot.CoaWorld.Guilds.PlayerGuildProfessions
 #        Description: In a real player's guild, the bot members brought online first are those with a profession
@@ -3922,6 +3938,29 @@ AiPlayerbot.CoaWorld.RaidSim.MoltenCoreBots = 10
 AiPlayerbot.CoaWorld.RaidSim.ZulGurubBots = 10
 AiPlayerbot.CoaWorld.RaidSim.ZulGurubWeekday = 5
 AiPlayerbot.CoaWorld.RaidSim.MinItemLevel = 58
+
+#    AiPlayerbot.CoaWorld.SimExcludeGuilds
+#    AiPlayerbot.CoaWorld.SimExcludeBots
+#        描述：不参与模拟晚间团队副本（RaidSim）和地下城模拟（DungeonSim）的公会与角色：名字用逗号
+#              分隔，不区分大小写；公会名保留其中的空格和撇号。适合在机器人之间游玩自己角色的
+#              公会。只影响模拟：被排除的机器人仍可与玩家一起打团本、下副本。
+#              服务器日志（CoaBots.log）会在启动和重载时说明找到了哪些名字。
+#              示例：My Guild, Kel'Thuzad's Own
+#        默认值：     "" - 无
+
+AiPlayerbot.CoaWorld.SimExcludeGuilds = ""
+AiPlayerbot.CoaWorld.SimExcludeBots = ""
+
+#    AiPlayerbot.CoaWorld.SimGuildGroups
+#        描述：同一公会的机器人会像对手公会那样一起参加模拟地下城和晚间团队副本：地下城队伍围绕
+#              某公会的 3 名闲置机器人组建，团队副本围绕 5 名组建，空出的席位由同阵营的其他机器人
+#              （坦克、治疗）补上。一次模拟不会等待凑满整个公会。公会在拥有足够多闲置机器人的
+#              对象中均匀抽取，因此大公会并不会比小公会获得更多场次。冷却、每日场次、团队副本
+#              锁定、物品等级和上面的排除名单仍然有效。
+#        默认值：     1 - 开启
+#                     0 - 关闭，按原有方式组队
+
+AiPlayerbot.CoaWorld.SimGuildGroups = 1
 
 # Quality a looted item must reach to be written to the "playerbots.loot" logger:
 # 3 rare (blue), 4 epic, 5 legendary. Nothing is written unless worldserver.conf
@@ -4850,6 +4889,24 @@ AiPlayerbot.CoaTrust.Ranks = 0,100,500,1500,4000,10000
 #                     roll (one chance in 20 a check), so the missing role comes first.
 #        Default:     1 (enabled)
 AiPlayerbot.CoaLfgRolePriority = 1
+
+#    AiPlayerbot.CoaLfgRoleMinGear
+#        描述：地下城查找器：10 级起独自排队的随机机器人，只有它的九个护甲槽位（头部、肩部、胸部、
+#              腰部、腿部、脚部、手腕、手部、背部）和主手合计至少装备了这么多件时，才担任坦克或
+#              治疗；否则以伤害输出身份排队。只带着一把武器就来的坦克曾拖住整支队伍。普通服务器上
+#              的随机机器人通常装备 8 件或更多。0：不检查。最大 10。
+#        默认值：     3
+AiPlayerbot.CoaLfgRoleMinGear = 3
+
+#    AiPlayerbot.CoaBgGuildFirstSeconds
+#        描述：“与你的公会一起玩”，战场，用于 Squid World 和自给自足模式：当一名真实玩家在战场
+#              队列中等待或正在战场中时，该玩家公会在此等级段内已上线的闲置随机机器人会优先在玩家
+#              所在阵营排入该队列；该阵营的其他机器人会等到这些公会机器人都已排队，最多等到机器人
+#              第一次看到该玩家后的这么多秒（一场战场可能每方只有一名玩家），然后补齐缺少的人。
+#              玩家没有公会，或该等级段内没有该公会的闲置机器人在线时不等待。实验性功能。
+#              0（默认）：关闭。最大 120。
+#        默认值：     0
+AiPlayerbot.CoaBgGuildFirstSeconds = 0
 
 #    AiPlayerbot.CoaLive.StrandedMinutes
 #        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved

@@ -1237,10 +1237,20 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
         std::lock_guard<std::mutex> guard(stateLock);
         c = conf;
     }
-    if (!c.enable)
-        return false;
     // "speak english": stored before any other check (a line the bank answers, or heard by the group, still orders).
     int const order = intent == "forget" ? -1 : LanguageOrder(Lowered(msg));
+    // IA MIND+ off: only a German or Spanish order and its lifting, answered by the code below; never the model.
+    if (!c.enable)
+    {
+        uint32 const playerKey = from->GetGUID().GetCounter();
+        int ordered;
+        {
+            std::lock_guard<std::mutex> guard(stateLock);
+            ordered = OrderedLocked(PairOf(to->GetGUID().GetCounter(), playerKey), playerKey);
+        }
+        if (!TakenWithModelOff(order, intent != "forget" && LanguageFree(Lowered(msg)), ordered))
+            return false;
+    }
     if (order >= 0)
     {
         uint32 const playerKey = from->GetGUID().GetCounter(), botKey = to->GetGUID().GetCounter();
@@ -1318,7 +1328,7 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
     // English prompts and a line of the sheet (ReplyInLine).
     int lang;
     {
-        int const said = LineLanguage(msg);
+        int const said = SureLanguage(msg, sPlayerbotAIConfig.botTextLocale);  // "hi" on a German server: German
         std::lock_guard<std::mutex> guard(stateLock);
         auto t = talks.find(pair);
         int const talkLang = t != talks.end() && !t->second.history.empty() ? t->second.lang : -1;
@@ -1727,13 +1737,13 @@ void OnChat(Ask const& ask, Done const& d, Conf const& c)
             if (t != talks.end())
                 bankLocale = LocaleOfLanguage(t->second.lang);
         }
-        // A Spanish talk: the bank has no Spanish lines, so a short Spanish line for a hello, a how are you...,
-        // else silence, never an English "yeah?" (3.4.2-b, a test of 02/12).
-        if (bankLocale == LocaleOfLanguage(LANG_ES))
+        // A Spanish or German talk: the bank has no lines in it, so a short line for a hello, a how are you...,
+        // else silence, never an English "yeah?" (3.4.2-b, a test of 02/12; German 3.6.1).
+        if (int const own = LanguageOfLocale(bankLocale); ModelOnlyLanguage(own))
         {
-            std::string const es = SpanishFallback(ask.intent, uint32(NowMs() / 3));
+            std::string const es = ModelOnlyFallback(own, ask.intent, uint32(NowMs() / 3));
             if (es.empty() || !CoaLive::MindSay(bot, player, es, 0, ask.ch))
-                LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no Spanish answer ({} {})", bot->GetName(),
+                LOG_INFO("playerbots.coa", "CoaMind: {} -> {}: no coded answer ({} {})", bot->GetName(),
                          player->GetName(), why.empty() ? "the say refused it" : why,
                          why == "filter" ? r.reason : d.error);
             return;

@@ -11,6 +11,7 @@
 #include "CoaLevelupTeleportRules.h"
 #include "Config.h"
 #include "CoaWorldGuildPresence.h"
+#include "CoaBgGuildFirstRules.h"
 #include "CoaEconomyConf.h"
 #include "CoaEconomyRules.h"
 #include "CoaWorldBgSim.h"
@@ -24,6 +25,7 @@
 #include "CoaLive.h"
 
 #include "CoaRulesetPvpRules.h"  // CoA World: High Risk / War Mode bots keep PvP on
+#include "CoaBotLoan.h"  // CoA Live: a bot lent to another module is left alone
 #include "CoaWorldBots.h"  // CoA World: CoaWorldIsBotHeld, CoaWorldHearthInstead, CoaWorldDensityOrderAccounts
 #include "CoaWorldLfgLevelRules.h"  // CoA World: bots near the player's level first
 #include "AscensionRulesets.h"
@@ -1212,6 +1214,20 @@ void RandomPlayerbotMgr::CheckBgQueue()
     ratedSoloWaiting.clear();
     ratedSoloPremades.clear();
 
+    // "Play with your guild" (CoaBgGuildFirstSeconds): the waiting real players of a guild, on a realm where the bots
+    // keep their level; their guild's bots online in the bracket are counted below, after the players.
+    struct CoaGuildFirstCandidate
+    {
+        BattlegroundQueueTypeId queueTypeId;
+        BattlegroundBracketId bracketId;
+        TeamId teamId;
+        uint32 guildId;
+        uint32 playerGuid;
+        uint32 minLevel;
+        uint32 maxLevel;
+    };
+    std::vector<CoaGuildFirstCandidate> coaGuildFirst;
+
     // Process real players and populate Battleground Data with player/queue count
     // Opens a queue for bots to join
     for (Player* player : players)
@@ -1306,6 +1322,16 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     BattlegroundData[queueTypeId][bracketId].bgHordeLevelSum += player->GetLevel();
                 }
 
+                // Waiting, invited or already in the battle: the realm's battlegrounds may start with one player a
+                // side (MinPlayersPerTeam 1), and the bots then fill the running battle through the queue.
+                if (sPlayerbotAIConfig.coaBgGuildFirstSeconds && player->GetGuildId() &&
+                    CoaBgGuildFirstRules::FavouredGuild(sPlayerbotAIConfig.coaBgGuildFirstSeconds,
+                                                        PlayerbotFactory::SelfFoundAt(player->GetLevel()) ||
+                                                            sPlayerbotAIConfig.coaFreshStartEnable,
+                                                        player->GetGuildId(), 1))
+                    coaGuildFirst.push_back({ queueTypeId, bracketId, teamId, player->GetGuildId(),
+                                              player->GetGUID().GetCounter(), pvpDiff->minLevel, pvpDiff->maxLevel });
+
                 // If a player has joined the BG, update the instance count in BattlegroundData (for consistency)
                 if (player->InBattleground() && bg)
                 {
@@ -1335,6 +1361,40 @@ void RandomPlayerbotMgr::CheckBgQueue()
                     BattlegroundData[queueTypeId][bracketId].activeBgQueue = 1;
                 }
             }
+        }
+    }
+
+    // "Play with your guild": a guild goes first only with at least one of its bots online in the bracket, on the
+    // player's side and free (in no battleground and no queue yet); else no bot waits for nothing: the others go as
+    // soon as the guild's free bots have all queued, at the latest after the delay. The first such player wins.
+    // The wait counts from the first pass that saw the player (the bots learn of a queue from these passes only): a
+    // player invited at once would otherwise have spent the delay before any bot looked.
+    uint32 const coaNowMs = GameTime::GetGameTimeMS().count();
+    std::unordered_map<uint64, uint32> coaSeen;
+    for (CoaGuildFirstCandidate const& candidate : coaGuildFirst)
+    {
+        uint64 const key = (uint64(candidate.playerGuid) << 8) | uint64(candidate.queueTypeId);
+        auto const before = coaGuildFirstSeenMs.find(key);
+        coaSeen[key] = before != coaGuildFirstSeenMs.end() ? before->second : coaNowMs;
+    }
+    coaGuildFirstSeenMs.swap(coaSeen);
+    for (CoaGuildFirstCandidate const& candidate : coaGuildFirst)
+    {
+        BattlegroundInfo& info = BattlegroundData[candidate.queueTypeId][candidate.bracketId];
+        if (info.coaGuildFirst[candidate.teamId])
+            continue;
+        uint32 guildBots = 0;
+        for (auto const& [guid, bot] : playerBots)
+            if (bot && bot->IsInWorld() && bot->GetGuildId() == candidate.guildId &&
+                bot->GetTeamId() == candidate.teamId && !bot->InBattleground() && !bot->InBattlegroundQueue() &&
+                bot->GetLevel() >= candidate.minLevel && bot->GetLevel() <= candidate.maxLevel && IsRandomBot(bot))
+                ++guildBots;
+        if (uint32 const guildId = CoaBgGuildFirstRules::FavouredGuild(sPlayerbotAIConfig.coaBgGuildFirstSeconds, true,
+                                                                       candidate.guildId, guildBots))
+        {
+            info.coaGuildFirst[candidate.teamId] = guildId;
+            info.coaGuildFirstJoinMs[candidate.teamId] =
+                coaGuildFirstSeenMs[(uint64(candidate.playerGuid) << 8) | uint64(candidate.queueTypeId)];
         }
     }
 
@@ -2279,7 +2339,8 @@ bool RandomPlayerbotMgr::IsNearLfgPlayerLevels(TeamId team, uint32 dungeonId, ui
 std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 dungeonId, uint32 level)
 {
     // Seen: bots of level 18-19 joined a player of 13 in Ragefire Chasm through the random dungeon.
-    // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5.
+    // CoA World: within 2 levels of the players for their first two minutes of waiting, then within 5
+    // (AiPlayerbot.CoaWorld.LfgBotLevelWindow: a fixed window, or any level the dungeon takes).
     std::lock_guard<std::mutex> lock(lfgPlayerLevelsLock);
     auto const teamLevels = lfgPlayerLevels.find(team);
     if (teamLevels == lfgPlayerLevels.end())
@@ -2293,7 +2354,8 @@ std::optional<bool> RandomPlayerbotMgr::NearLfgPlayerLevels(TeamId team, uint32 
     if (auto const teamWaited = lfgPlayerWaited.find(team); teamWaited != lfgPlayerWaited.end())
         if (auto const w = teamWaited->second.find(dungeonId); w != teamWaited->second.end())
             waited = w->second;
-    return CoaWorldLfgLevelRules::NearPlayers(level, levels->second.first, levels->second.second, waited);
+    return CoaWorldLfgLevelRules::NearPlayers(level, levels->second.first, levels->second.second, waited,
+                                              sPlayerbotAIConfig.coaLfgBotLevelWindow);
 }
 
 void RandomPlayerbotMgr::CheckPlayers()
@@ -2347,7 +2409,41 @@ void RandomPlayerbotMgr::ScheduleChangeStrategy(uint32 bot, uint32 time)
 // of its usual time, and the rotation logs in another one, near the players (CoaWorldDensity).
 void RandomPlayerbotMgr::CoaRetireBot(uint32 bot)
 {
+    // A bot member of a real player's guild leaves last (Guilds.PlayerGuildOnline): retired, it would come back in
+    // place of another one a minute later.
+    if (CoaWorldGuildPresenceKeep(GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(bot))))
+        return;
     SetEventValue(bot, "add", 0, 0);
+}
+
+// Guilds.PlayerGuildOnline (CoaWorldGuildPresence): a bot member of a real player's guild comes in place of a bot
+// from outside, chosen free by the caller. `out` logs out now as at the end of its time; `in` logs in at once
+// (ProcessBot, as the login pass does), its "logout" pause cleared. One for one: the bot count never changes.
+bool RandomPlayerbotMgr::CoaSwapBot(uint32 in, uint32 out)
+{
+    ObjectGuid const outGuid = ObjectGuid::Create<HighGuid::Player>(out);
+    Player* const player = GetPlayerBot(outGuid);
+    if (in == out || currentBots.contains(in) || GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(in)) ||
+        CoaWorldIsBotHeld(in) || !player || !currentBots.contains(out) || !GetEventValue(out, "add") || player->GetGroup())
+        return false;
+
+    LogoutPlayerBot(outGuid);
+    currentBots.erase(out);
+    SetEventValue(out, "add", 0, 0);
+    uint32 const away = CoaLive::OfflineSeconds();
+    SetEventValue(out, "logout", 1,
+                  away ? away : urand(sPlayerbotAIConfig.minRandomBotInWorldTime, sPlayerbotAIConfig.maxRandomBotInWorldTime));
+
+    uint32 addTime = sPlayerbotAIConfig.enablePeriodicOnlineOffline
+                         ? urand(sPlayerbotAIConfig.minRandomBotInWorldTime, sPlayerbotAIConfig.maxRandomBotInWorldTime)
+                         : sPlayerbotAIConfig.permanentlyInWorldTime;
+    if (uint32 const session = CoaLive::SessionSeconds())
+        addTime = session;
+    SetEventValue(in, "add", 1, addTime);
+    SetEventValue(in, "logout", 0, 0);
+    currentBots.insert(in);
+    ProcessBot(in);  // logs it in now, as the login pass would: no gap in the bot count while it waits its turn
+    return true;
 }
 // --- end CoA World ---
 
@@ -2358,6 +2454,13 @@ bool RandomPlayerbotMgr::ProcessBot(uint32 bot)
     if (CoaWorldIsBotHeld(bot))
         return false;
     // --- end CoA World ---
+
+    // --- CoA Live ---
+    // A bot lent to another module (CoaBotLoan, Dungeon Clear's Dungeon Finder fill) is left as it is: no randomize,
+    // refresh, logout or teleport until it is given back or its loan ends.
+    if (CoaBotLoan::IsWorldBotLent(ObjectGuid::Create<HighGuid::Player>(bot)))
+        return false;
+    // --- end CoA Live ---
 
     ObjectGuid botGUID = ObjectGuid::Create<HighGuid::Player>(bot);
     Player* player = GetPlayerBot(botGUID);
@@ -4756,7 +4859,14 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
     uint32 const startedAt = getMSTime();
     SetEventValue(botId, "coaGearPvp", pvp, 30 * DAY);
     SetEventValue(botId, "coaGearScore", itemLevel, 30 * DAY);
-    PlayerbotFactory::DestroyEquippedGear(bot);
+    // The gear worn before is no longer destroyed first: a search that found nothing left the bot with its weapon
+    // alone (Dungeon Finder, 22/12). The full search below swaps a piece only for the one it finds; what it took off
+    // goes to the bags and is destroyed at the end, and a slot it found nothing for keeps its piece.
+    std::vector<ObjectGuid> wornBefore;
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD)
+            if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                wornBefore.push_back(item->GetGUID());
     // The configured RandomGearScoreLimit applies to a bot out in the world, as in every other way of gearing a random
     // bot; a bot grouped under a player follows the player's item level (dungeons and raids), never this cap.
     uint32 const gearScoreLimit = !master && sPlayerbotAIConfig.randomGearScoreLimit
@@ -4783,6 +4893,11 @@ void RandomPlayerbotMgr::CoaUpdateGear(Player* bot)
         factory.maxItemLevel = itemLevel + itemLevel * 15 * step / 100;
         factory.InitEquipment(true, false);
     }
+    // The pieces taken off: in the bags now, destroyed as the regear always did.
+    for (ObjectGuid const& guid : wornBefore)
+        if (Item* item = bot->GetItemByGuid(guid))
+            if (!item->IsEquipped())
+                bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
     factory.InitAmmo();
     if (bot->GetLevel() >= sPlayerbotAIConfig.minEnchantingBotLevel)
         factory.ApplyEnchantAndGemsNew();
@@ -4886,6 +5001,17 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
             factory.InitAmmo();
             LOG_INFO("playerbots", "coa repair: {} wore gear above level {}: geared again", bot->GetName(), bot->GetLevel());
         }
+    }
+
+    // Once per bot: a self-found random bot raised by Randomize before the fix of 22/12 was left with its starting
+    // weapon alone (CoaSelfFound 0, CoaSelfFoundBotsPercent above 0); it is geared for its level, then lives self-found.
+    if (IsRandomBot(bot) && !GetValue(bot, "coaNakedGeared") && GET_PLAYERBOT_AI(bot) && !bot->InBattleground() &&
+        !bot->InArena())
+    {
+        SetEventValue(bot->GetGUID().GetCounter(), "coaNakedGeared", 1, 365 * DAY);
+        if (PlayerbotFactory::GearCoaNakedSelfFoundBot(bot))
+            LOG_INFO("playerbots", "coa repair: {} (level {}) wore its starting weapon alone: geared once for its level",
+                     bot->GetName(), bot->GetLevel());
     }
 
     // The core resets at login the talents of a character that spent more than its level allows (bots made by older

@@ -502,8 +502,69 @@ int main()
                   SurelyOtherLanguage("yeah I am doing good, and you?", LANG_ES) &&
                   SurelyOtherLanguage("ouais je suis l\xc3\xa0", LANG_EN),
               "spanish intent", SpanishIntent(" hola a todos "));
+        // German (3.6.1): read, ordered, lifted, a short coded line, the server's default (deDE 3).
+        Check(LineLanguage("hallo, wie geht's dir?") == LANG_DE && LineLanguage("ich bin gleich wieder da") == LANG_DE &&
+                  LineLanguage("sch\xc3\xb6n, danke") == LANG_DE && LineLanguage("hello, how are you?") == LANG_EN &&
+                  LineLanguage("salut, \xc3\xa7" "a va ?") == LANG_FR && LineLanguage("hola, \xc2\xbfqu\xc3\xa9 tal?") == LANG_ES &&
+                  LineLanguage("ok, I will die so hard") == LANG_EN && LineLanguage("pas mal du tout") == LANG_FR,
+              "german line", std::to_string(LineLanguage("hallo, wie geht's dir?")));
+        Check(LanguageOrder("sprich deutsch") == LANG_DE && LanguageOrder("red deutsch mit mir bitte") == LANG_DE &&
+                  LanguageOrder("speak german") == LANG_DE && LanguageOrder("parle allemand") == LANG_DE &&
+                  LanguageOrder("sprichst du deutsch?") == -1 && LanguageOrder("ich spreche deutsch") == -1 &&
+                  LanguageOrder("sprich nicht deutsch") == -1 && LanguageOrder("parle anglais") == LANG_EN,
+              "german order", std::to_string(LanguageOrder("sprich deutsch")));
+        Check(LanguageFree("sprich wie du willst") && LanguageFree("antworte egal welche sprache") &&
+                  LanguageFreeLang("sprich wie du willst") == LANG_DE && LanguageFreeLang("habla como quieras") == LANG_ES &&
+                  LanguageFreeLang("speak any language") == LANG_EN && ForgetAsked("vergiss mich") &&
+                  std::string(LanguageFreeAck(LANG_DE)) == "ok, ich antworte dir in deiner Sprache" &&
+                  std::string(LanguageOrderAck(LANG_DE)) == "ok, ab jetzt rede ich Deutsch mit dir" &&
+                  LangOf("DE") == LANG_DE && std::string(LangCode(LANG_DE)) == "de",
+              "german free", "");
+        Check(DefaultLanguage(3, -1) == LANG_DE && DefaultLanguage(6, -1) == LANG_ES && DefaultLanguage(7, -1) == LANG_ES &&
+                  DefaultLanguage(2, 3) == LANG_FR && DefaultLanguage(-1, 3) == LANG_EN && DefaultLanguage(8, -1) == LANG_EN &&
+                  LocaleOfLanguage(LANG_DE) == 3 && LanguageOfLocale(3) == LANG_DE && ModelOnlyLanguage(LANG_DE) &&
+                  !ModelOnlyLanguage(LANG_FR) &&
+                  ReplyInLine(LANG_DE).find("German (Deutsch)") != std::string::npos,
+              "german default", std::to_string(DefaultLanguage(3, -1)));
+        Check(GermanIntent(" hallo zusammen ") == "hello" && GermanIntent(" wie geht s ") == "howru" &&
+                  GermanIntent(" vielen dank ") == "thanks" && GermanIntent(" bis dann ") == "bye" &&
+                  GermanIntent(" wo bist du ").empty() && GermanAsks(" wo bist du ") && GermanAsks("kannst du heilen") &&
+                  !GermanAsks(" ich bin da ") && !GermanAsks("") && ModelOnlyIntent(LANG_DE, " moin ") == "hello" &&
+                  ModelOnlyIntent(LANG_FR, " salut ").empty() && GermanFallback("hello", 0) == "hallo!" &&
+                  GermanFallback("where", 1) == "gute Frage" && ModelOnlyFallback(LANG_DE, "thanks", 1) == "kein Ding" &&
+                  ModelOnlyFallback(LANG_ES, "hello", 0) == "\xc2\xa1hola!" && ModelOnlyFallback(LANG_EN, "hello", 0).empty() &&
+                  !SurelyOtherLanguage("Aus Darnassus. Ruhig da.", LANG_DE) &&
+                  SurelyOtherLanguage("yeah I am doing good, and you?", LANG_DE),
+              "german fallback", GermanIntent(" hallo zusammen "));
+        // 3.6.1, the test of 23/12: IA MIND+ off takes a German or Spanish order and its lifting, nothing else.
+        Check(TakenWithModelOff(LanguageOrder("sprich deutsch"), false, -1) &&
+                  TakenWithModelOff(LanguageOrder("habla espa\xc3\xb1ol"), false, -1) &&
+                  !TakenWithModelOff(LanguageOrder("speak english"), false, -1) &&
+                  !TakenWithModelOff(LanguageOrder("parle fran\xc3\xa7" "ais"), false, LANG_DE) &&
+                  TakenWithModelOff(-1, true, LANG_DE) && TakenWithModelOff(-1, true, LANG_ES) &&
+                  !TakenWithModelOff(-1, true, LANG_FR) && !TakenWithModelOff(-1, true, -1) &&
+                  !TakenWithModelOff(-1, false, LANG_DE) && !TakenWithModelOff(LanguageOrder("how are you"), false, -1),
+              "model off order", std::to_string(LanguageOrder("sprich deutsch")));
+        // 3.6.1: BotTextLocale German or Spanish is enough; English and French servers keep the keyword guess.
+        Check(LocaleOfLineRule(LineLanguage("hallo wie geht es dir"), -1, 2) == 3 &&
+                  LocaleOfLineRule(-1, 3, 2) == 3 && LocaleOfLineRule(-1, 6, 0) == 6 && LocaleOfLineRule(-1, 7, 2) == 7 &&
+                  LocaleOfLineRule(-1, -1, 2) == 2 && LocaleOfLineRule(-1, 0, 2) == 2 && LocaleOfLineRule(-1, 2, 0) == 0 &&
+                  LocaleOfLineRule(-1, 8, 0) == 0 && LocaleOfLineRule(LANG_EN, 3, 2) == 0 &&
+                  LocaleOfLineRule(LANG_FR, 3, 0) == 2 && LocaleOfLineRule(LANG_ES, 0, 0) == 6,
+              "launcher locale", std::to_string(LocaleOfLineRule(-1, 3, 2)));
+        // 3.6.1, the bench of 23/12: "hi" on a German or Spanish server follows the server; a real English sentence,
+        // and every line on a -1, 0 or 2 server, keep LineLanguage.
+        Check(SureLanguage("hi", 3) == -1 && SureLanguage("hi Rowan!", 3) == -1 && SureLanguage("lol", 6) == -1 &&
+                  SureLanguage("gg, nice", 7) == -1 && SureLanguage("ok thx", 3) == -1 &&
+                  SureLanguage("how are you?", 3) == LANG_EN && SureLanguage("need a tank", 3) == SureLanguage("need a tank", 0) &&
+                  SureLanguage("hi, how are you?", 3) == LANG_EN && SureLanguage("salut", 3) == LANG_FR &&
+                  SureLanguage("hallo", 3) == LineLanguage("hallo") && SureLanguage("hi", -1) == LANG_EN &&
+                  SureLanguage("hi", 0) == LANG_EN && SureLanguage("hi", 2) == LANG_EN && SureLanguage("lol", 2) == LineLanguage("lol") &&
+                  SureLanguage("hey you", 3) == LANG_EN && LocaleOfLineRule(SureLanguage("hi", 3), 3, 0) == 3 &&
+                  LocaleOfLineRule(SureLanguage("hi", -1), -1, 0) == 0,
+              "neutral hi", std::to_string(SureLanguage("hi", 3)));
         // C1 (3.4.2-e): a word that never ends a clause before a comma: broken.
-        Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut sondeur tu, toujours pr\xc3\xaat ?") &&
+        Check(Broken("tout \xc3\xa0, on fait quoi apr\xc3\xa8s ?") && Broken("salut rowan tu, toujours pr\xc3\xaat ?") &&
                   Broken("ready to, go") && !Broken("tout \xc3\xa0 fait, on fait quoi apr\xc3\xa8s ?") &&
                   !Broken("salut \xc3\xa0 vous, \xc3\xa7" "a va ?") && !Broken("il y en a, t'inqui\xc3\xa8te") &&
                   !Broken("vas-y, je te suis") && !Broken("hey, you?"),
@@ -524,6 +585,14 @@ int main()
                       body.find("Answer in English.") == std::string::npos &&
                       ChatBody("m", Sheet(), Memory(), {}, "hi", false, 0).find("Answer in English.") != std::string::npos,
                   "spanish last word", "");
+            Sheet de;
+            de.name = "Ay";
+            de.playerName = "Tester";
+            de.answerLang = LANG_DE;
+            std::string const deBody = ChatBody("m", de, Memory(), {}, "hallo, wie geht's?", false, 0);
+            Check(deBody.find("Antworte NUR auf Deutsch") != std::string::npos &&
+                      deBody.find("Answer in English.") == std::string::npos,
+                  "german last word", "");
             // Y: a greeting with no shared moment noted is told to recall none.
             Memory none;
             Memory shared;

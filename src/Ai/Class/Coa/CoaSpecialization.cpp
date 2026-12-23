@@ -2032,6 +2032,9 @@ std::vector<CoaLfgAsk> Asked(CoaLfgSettings const& settings, std::string const& 
     return CoaLfgAsks(CoaParseLfgRequest(message), settings.requireBotWord);
 }
 
+// The mark before the offer of a bot of the player's guild: the tabard icon of the gossip windows, then a space.
+constexpr char const* CoaLfgGuildMark = "|TInterface\\GossipFrame\\TabardGossipIcon:14:14|t ";
+
 std::string OfferText(Player* bot, CoaRole role)
 {
     std::string const level = std::to_string(bot->GetLevel());
@@ -2213,7 +2216,16 @@ void CoaLfgHeard(Player* player, std::string const& message, Channel* channel)
         for (uint32 attempt = 0; offered < count && attempt < count * 4; ++attempt)
         {
             bool fits = false;
-            Player* bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange);
+            // "Play with your guild", on Squid World and in self-found mode (where a bot keeps its level,
+            // CoaRecruitKeepsLevels): a bot of the player's guild able to play the role comes first, as in the guild
+            // activities of the addon (RecruitCoaRaid's preferGuildId); the other bots only once the guild has none
+            // left. Elsewhere, and for a player without a guild, the search is the one of 3.6.0: a guild bot far
+            // from the player's level would be rebuilt at it.
+            Player* bot = nullptr;
+            if (uint32 const guildId = CoaRecruitKeepsLevels(player) ? player->GetGuildId() : 0)
+                bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange, guildId);
+            if (!bot)
+                bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange);
             if (!bot)
                 break;
             skip.insert(bot->GetGUID());
@@ -2232,7 +2244,13 @@ void CoaLfgHeard(Player* player, std::string const& message, Channel* channel)
             }
             classes.insert(bot->getClass());
             ++offered;
-            bot->Whisper(OfferText(bot, role), LANG_UNIVERSAL, player);
+            // A bot of the player's guild says so with the guild's tabard icon before its offer, on every realm (it
+            // only informs: the guild comes first in the search on Squid World and in self-found mode only). The addon
+            // SquidBots Lite reads the same icon to draw its "G" on the offer.
+            std::string offerText = OfferText(bot, role);
+            if (player->GetGuildId() && bot->GetGuildId() == player->GetGuildId())
+                offerText = CoaLfgGuildMark + offerText;
+            bot->Whisper(offerText, LANG_UNIVERSAL, player);
             LOG_INFO("playerbots", "coa lfg: {} offered to {} as {} (class {}, level {}{})", bot->GetName(),
                      player->GetName(), RoleName(role), bot->getClass(), bot->GetLevel(),
                      classId ? ", class asked" : "");
