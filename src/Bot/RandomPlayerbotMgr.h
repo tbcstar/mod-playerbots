@@ -270,6 +270,8 @@ public:
     void CoaStandbyWake(Player* bot, uint32 ms);
     bool CoaStandbyIsAwake(Player* bot);
     void CoaStandbyUpdateDemand();
+    // A random bot whose login failed must not stay parked behind a stale long-lived "add" event.
+    void CoaStandbyBotLoginFailed(uint32 bot);
     std::unordered_map<uint32, uint64> coaStandbyWakeUntil;  // bot guid counter -> GameTime::GetGameTimeMS() wake expiry
     std::unordered_set<uint32> coaStandbyLfgNoted;  // awake bots already seen in LFG, for one prompt recount
     std::mutex coaStandbyWakeLock;

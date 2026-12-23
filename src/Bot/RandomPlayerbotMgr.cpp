@@ -945,7 +945,9 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
         // Lambda to handle bot login logic
         auto tryLoginBot = [&](CharacterInfo const& charInfo) -> bool
         {
-            if (GetEventValue(charInfo.guid, "add") ||
+            // Standby pool: the current world list decides which bots are requested; a persisted "add"
+            // event from an earlier process must not park bots offline after a restart.
+            if ((!sPlayerbotAIConfig.coaStandbyPool && GetEventValue(charInfo.guid, "add")) ||
                 GetEventValue(charInfo.guid, "logout") ||
                 GetPlayerBot(charInfo.guid) ||
                 currentBots.contains(charInfo.guid) ||
@@ -1803,6 +1805,17 @@ void RandomPlayerbotMgr::CoaStandbyWake(Player* bot, uint32 ms)
     uint64 const until = static_cast<uint64>(GameTime::GetGameTimeMS().count()) + std::max<uint32>(ms, 1000);
     std::lock_guard<std::mutex> lock(coaStandbyWakeLock);
     coaStandbyWakeUntil[bot->GetGUID().GetCounter()] = until;
+}
+
+void RandomPlayerbotMgr::CoaStandbyBotLoginFailed(uint32 bot)
+{
+    if (!sPlayerbotAIConfig.coaStandbyPool)
+        return;
+
+    currentBots.erase(bot);
+    SetEventValue(bot, "add", 0, 0);
+    // Retry after a minute rather than every world tick while the character is broken.
+    SetEventValue(bot, "logout", 1, 60);
 }
 
 bool RandomPlayerbotMgr::CoaStandbyIsAwake(Player* bot)

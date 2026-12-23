@@ -313,6 +313,7 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
             LOG_ERROR("playerbots", "Login callback refused {}: race {} not allowed for random bots",
                       holder.GetGuid().GetCounter(), character ? uint32(character->Race) : uint32(0));
             PlayerbotHolder::botLoading.erase(holder.GetGuid());
+            sRandomPlayerbotMgr.CoaStandbyBotLoginFailed(holder.GetGuid().GetCounter());
             return;
         }
     }
@@ -321,6 +322,7 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
     {
         LOG_ERROR("playerbots", "Login callback skipped {}: the character row is absent", holder.GetGuid().GetCounter());
         PlayerbotHolder::botLoading.erase(holder.GetGuid());
+        sRandomPlayerbotMgr.CoaStandbyBotLoginFailed(holder.GetGuid().GetCounter());
         return;
     }
 
@@ -341,6 +343,7 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
         botSession->LogoutPlayer(true);
         delete botSession;
         PlayerbotHolder::botLoading.erase(holder.GetGuid());
+        sRandomPlayerbotMgr.CoaStandbyBotLoginFailed(holder.GetGuid().GetCounter());
 
         return;
     }
