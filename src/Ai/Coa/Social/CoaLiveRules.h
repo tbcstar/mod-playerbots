@@ -33,6 +33,7 @@ enum Channel : uint8_t
     CH_LFG = 4,
     CH_GUILD = 5,
     CH_WHISPER = 6,
+    CH_YELL = 7,      // /yell to the bots around the speaker (a /say carries 25 yards, a /yell 100)
     CH_PARTY = 10,
 };
 

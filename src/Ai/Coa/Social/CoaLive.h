@@ -129,6 +129,7 @@ enum class MindChannel : uint8
     Whisper,  // a whisper to the bot
     Party,    // a party or raid line: the one bot that has the floor answers
     Say,      // a /say line of a player who targets the bot
+    Yell,     // a /yell line of a player heard by a nearby bot
     Channel,  // a line in a public channel (AiPlayerbot.CoaMind.Channels): the answer goes back in that channel
     Guild     // a guild line (AiPlayerbot.CoaMind.Guild, 3.5): one or two bots of the guild answer in guild chat
 };

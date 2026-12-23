@@ -23,6 +23,7 @@
 #include "CoaMindQueue.h"
 #include "CoaMindCrowd.h"
 #include "CoaMindRules.h"
+#include "CoaPersonalityRules.h"
 #include "CellImpl.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
@@ -1021,8 +1022,13 @@ Sheet SheetOf(Player* bot, Player* player, bool fr)
     // The same test as the bank's wh_group_yes: a "sure, invite me" is never a lie.
     s.free = !bot->GetGroup() && !player->GetGroup() && !instance && !bot->IsInCombat() &&
              std::abs(int32(bot->GetLevel()) - int32(player->GetLevel())) <= 5;
-    uint8 const arch = CoaSoul::Get(bot).archetype;
+    CoaSoul::Soul const soul = CoaSoul::Get(bot);
+    uint8 const arch = soul.archetype;
     s.archetype = arch < 5 ? "lqwtp"[arch] : 'w';
+    CoaPersonality::Card const card = CoaPersonality::For(soul, s.race, s.cls, s.zone, fr);
+    s.traits = card.traits;
+    s.tone = card.tone;
+    s.background = card.background;
     s.playerName = player->GetName();
     s.playerRace = RaceName(player->getRace(), loc);
     s.playerClass = ClassName(player->getClass(), loc);

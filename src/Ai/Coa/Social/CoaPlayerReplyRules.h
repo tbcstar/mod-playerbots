@@ -23,10 +23,12 @@
 namespace CoaPlayerReply
 {
 // The text emotes a bot answers, and the one it gives back (the client's TEXT_EMOTE_* ids): a wave for a wave or a
-// hello, a bow for a bow or a salute, a thank-you's "you're welcome" bow, a cheer for a cheer, a hug for a hug. 0: none.
+// hello, a bow for a bow or a salute, a thank-you's "you're welcome" bow, a cheer for a cheer, a hug for a hug, an
+// applause for applause or congratulations, a laugh for a laugh, a roar for a roar. 0: none.
 inline uint32_t EmoteBack(uint32_t textEmote)
 {
-    constexpr uint32_t BOW = 17, CHEER = 21, GREET = 48, HELLO = 55, HUG = 56, SALUTE = 78, THANK = 97, WAVE = 101;
+    constexpr uint32_t APPLAUD = 5, BOW = 17, CHEER = 21, CONGRATULATE = 26, GREET = 48, HELLO = 55, HUG = 56, LAUGH = 60,
+                     ROAR = 75, SALUTE = 78, THANK = 97, WAVE = 101;
     switch (textEmote)
     {
         case WAVE:
@@ -41,6 +43,13 @@ inline uint32_t EmoteBack(uint32_t textEmote)
             return CHEER;
         case HUG:
             return HUG;
+        case APPLAUD:
+        case CONGRATULATE:
+            return APPLAUD;
+        case LAUGH:
+            return LAUGH;
+        case ROAR:
+            return ROAR;
         default:
             return 0;
     }

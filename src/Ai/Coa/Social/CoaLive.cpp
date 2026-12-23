@@ -322,6 +322,7 @@ struct ReactOptions
     std::string sayChannel;                        // the public channel to answer in (its name), not the line's
     uint64 dueAtMs = 0;                            // said at this time (game ms) instead of after its typing
     bool sayNear = false;                          // said aloud (/say), whatever the line's channel
+    bool sayYell = false;                          // shouted (/yell), whatever the line's channel
     bool sayParty = false;                         // said in party chat, whatever the line's channel
     bool sayWhisper = false;                       // whispered to the subject, whatever the line's channel
     bool sayGuild = false;                         // said in guild chat, whatever the line's channel (3.5)
@@ -462,7 +463,8 @@ bool React(Player* bot, std::string const& situation, Player* subject, std::stri
     }
     // The situation's channel and emote, unless the options change them (SaidOn: the bank's answers to a party line
     // went out as whispers since 13/11).
-    p.channel = opt.sayGuild ? uint8(CH_GUILD) : SaidOn(channel, opt.sayNear, opt.sayParty, opt.sayWhisper);
+    p.channel = opt.sayYell ? uint8(CH_YELL)
+                            : opt.sayGuild ? uint8(CH_GUILD) : SaidOn(channel, opt.sayNear, opt.sayParty, opt.sayWhisper);
     p.emote = pick.line->emote;
     if (opt.emote)
         p.emote = opt.emote;
@@ -756,7 +758,8 @@ void Play(Due isDue)
             }
         }
         Player* bot = ObjectAccessor::FindPlayer(p.bot);
-        if (!bot || !bot->GetSession() || (p.channel == CH_NEAR && (!bot->IsInWorld() || !bot->IsAlive())))
+        if (!bot || !bot->GetSession() ||
+            ((p.channel == CH_NEAR || p.channel == CH_YELL) && (!bot->IsInWorld() || !bot->IsAlive())))
             continue;
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
         Player* subject = p.subject ? ObjectAccessor::FindPlayer(p.subject) : nullptr;
@@ -768,12 +771,22 @@ void Play(Due isDue)
                                   ? subject
                                   : nullptr;
 
+        // A bot that answers a nearby /say or /yell turns to the speaker and stops before the emote or text,
+        // like a player who breaks off to listen (AzerothVoices HoldBotMovementAndFace).
+        if (subject && (p.channel == CH_NEAR || p.channel == CH_YELL) && subject->IsInWorld() &&
+            subject->GetMapId() == bot->GetMapId() &&
+            bot->IsWithinDist(subject, p.channel == CH_YELL ? CoaLiveMindRules::YELL_RANGE : HEAR_RANGE))
+        {
+            bot->StopMoving();
+            bot->SetFacingToObject(subject);
+        }
+
         // Chat off (AiPlayerbot.CoaLive.Chat.Enable = 0): no text, the rest of the line still happens.
         // An answer a real player asked for by whisper is a function, not chat (as "heal please"): it is whispered.
         CoaChat::Parts parts = CoaChat::PartsOf(sPlayerbotAIConfig.coaLiveChatEnable);
         if ((p.asked && p.channel == CH_WHISPER) || p.mind)
             parts.text = true;
-        if (parts.emote && p.emote && p.channel == CH_NEAR)
+        if (parts.emote && p.emote && (p.channel == CH_NEAR || p.channel == CH_YELL))
         {
             if (parts.emoteText)
                 PlayEmote(bot, p.emote, emoteTarget);
@@ -789,6 +802,9 @@ void Play(Due isDue)
             {
                 case CH_NEAR:
                     bot->Say(p.text, LANG_UNIVERSAL);
+                    break;
+                case CH_YELL:
+                    bot->Yell(p.text, LANG_UNIVERSAL);
                     break;
                 case CH_PARTY:
                     // The player's group when its roster has the bot (InPlayersGroup, 3.4.2-g), else the bot's own.
@@ -1807,12 +1823,13 @@ struct GreetHeard
     ObjectGuid player;
     uint32 place = GREET_SAY;  // GREET_SAY, GREET_PARTY, or the channel id (1 Ascension, 3 Zone)
     std::string channelName;
+    bool yell = false;         // /say (false) or /yell (true): a /yell is heard further and answered aloud
 };
 std::vector<GreetHeard> greetsHeard;
 std::unordered_map<std::string, uint64> greetLast;  // "<player>|<place>" and "#<channel>" -> last hello answered (s)
 
 // true when the line was a hello (heard or not): the channel question path leaves it alone.
-bool HearGreeting(Player* player, std::string const& msg, uint32 place, std::string const& channelName)
+bool HearGreeting(Player* player, std::string const& msg, uint32 place, std::string const& channelName, bool yell = false)
 {
     if (!CoaWorldGuildRules::IsGreeting(msg))
         return false;
@@ -1835,7 +1852,7 @@ bool HearGreeting(Player* player, std::string const& msg, uint32 place, std::str
     greetLast[key] = nowS;
     if (greetLast.size() > 20000)
         greetLast.clear();
-    greetsHeard.push_back({player->GetGUID(), place, channelName});
+    greetsHeard.push_back({player->GetGUID(), place, channelName, yell});
     return true;
 }
 
@@ -1873,7 +1890,8 @@ void AnswerGreetings()
                 if (!bot || !FreeRandomBot(bot) || bot->GetTeamId() != player->GetTeamId())
                     continue;
                 if (g.place == GREET_SAY && (bot->GetMap() != player->GetMap() ||
-                                             !bot->IsWithinDist(player, CoaGreetReply::SAY_RANGE)))
+                                             !bot->IsWithinDist(player, g.yell ? CoaLiveMindRules::YELL_RANGE
+                                                                                : CoaGreetReply::SAY_RANGE)))
                     continue;
                 if (g.place == 3 && bot->GetZoneId() != player->GetZoneId())
                     continue;
@@ -1899,7 +1917,10 @@ void AnswerGreetings()
             opt.force = true;
             opt.dueAtMs = due;
             if (g.place == GREET_SAY)
-                opt.sayNear = true;
+            {
+                opt.sayNear = !g.yell;
+                opt.sayYell = g.yell;
+            }
             else if (g.place == GREET_PARTY)
                 opt.sayParty = true;
             else
@@ -2855,10 +2876,10 @@ public:
         // "heal please", "cc please", "taunt please" in /say, by a real player of a group (CoaQuickAsk).
         if (player && type == CHAT_MSG_SAY && player->GetGroup() && IsRealPlayer(player))
             CoaQuickAsk::HearChat(player, msg, CoaQuickAsk::Origin::Say, nullptr);
-        bool const mind = player && type == CHAT_MSG_SAY && CoaLive::HearMindLine(player, msg, nullptr, type);
-        if (!mind && GreetRepliesOn() && player && type == CHAT_MSG_SAY &&
-            IsRealPlayer(player))
-            HearGreeting(player, msg, GREET_SAY, std::string());
+        bool const nearby = type == CHAT_MSG_SAY || type == CHAT_MSG_YELL;
+        bool const mind = player && nearby && CoaLive::HearMindLine(player, msg, nullptr, type);
+        if (!mind && GreetRepliesOn() && player && nearby && IsRealPlayer(player))
+            HearGreeting(player, msg, GREET_SAY, std::string(), type == CHAT_MSG_YELL);
         if (PlayerRepliesOn() && player && type == CHAT_MSG_SAY && IsRealPlayer(player) &&
             CoaPlayerReply::IsInsult(msg))
         {
@@ -3953,6 +3974,7 @@ bool MindSay(Player* bot, Player* to, std::string const& text, uint32 textEmote,
                                : TypingMs(typing, text.size(), MsPerChar(bot), rng));
         p.channel = ch == MindChannel::Party   ? CH_PARTY
                     : ch == MindChannel::Say   ? CH_NEAR
+                    : ch == MindChannel::Yell  ? CH_YELL
                     : ch == MindChannel::Guild ? CH_GUILD
                                                : CH_WHISPER;
         p.emote = 0;
@@ -4151,6 +4173,7 @@ bool BankTalk(Player* bot, Player* to, std::string const& intent, std::string co
     opt.force = true;
     opt.sayParty = ch == MindChannel::Party;
     opt.sayNear = ch == MindChannel::Say;
+    opt.sayYell = ch == MindChannel::Yell;
     opt.sayGuild = ch == MindChannel::Guild;
     opt.groupChat = groupChat;
     opt.locale = AnswerLocale(bot, to, LocaleOfLine(normalized));
@@ -4520,16 +4543,20 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         return false;
     }
 
-    // /say: the random bot the player targets, near enough to hear it.
-    auto hears = [player](Player* b) {
+    // /say or /yell: the random bot the player targets, near enough to hear it. A /yell carries 100 yards,
+    // a /say 25 (AzerothVoices SayDistance / YellDistance); the answer goes back on the same channel.
+    bool const yell = chatType == CHAT_MSG_YELL;
+    float const range = yell ? YELL_RANGE : SAY_RANGE;
+    MindChannel const nearChannel = yell ? MindChannel::Yell : MindChannel::Say;
+    auto hears = [player, range](Player* b) {
         return b && IsRandom(b) && b->IsInWorld() && b->IsAlive() && !b->IsInCombat() &&
-               b->GetMapId() == player->GetMapId() && b->IsWithinDist(player, SAY_RANGE) && !CoaBotMute::IsMuted(b);
+               b->GetMapId() == player->GetMapId() && b->IsWithinDist(player, range) && !CoaBotMute::IsMuted(b);
     };
     bot = ObjectAccessor::FindPlayer(player->GetTarget());
     if (!hears(bot))
     {
         // No bot targeted (29/11: "c'est qui le plus beau ?" in /say got nothing twice): ONE random bot of the
-        // player's faction within SAY_RANGE, alive and out of combat, answers: the one the line names, else the one
+        // player's faction within the line's range, alive and out of combat, answers: the one the line names, else the one
         // that holds the floor, else the nearest. With another real player within SAY_RANGE, only a named bot or the
         // floor holder: two players talking get no bot at each line. And the party's pace.
         bot = nullptr;
@@ -4539,7 +4566,7 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
             holder = mindFloor.Holder(playerKey, nowMs);
         }
         std::vector<Player*> hearing;
-        for (Player* b : BotsNear(player, SAY_RANGE, true))
+        for (Player* b : BotsNear(player, range, true))
             if (hears(b) && b->GetTeamId() == player->GetTeamId())
                 hearing.push_back(b);
         Player* nearest = nullptr;
@@ -4577,8 +4604,8 @@ bool HearMindLine(Player* player, std::string const& msg, Group* group, uint32 c
         return OnWhisper(player, bot, msg);
     NoteMindLine(player, msg);
     NoteLineTo(bot, player);
-    return AskMind(mind, player, bot, msg, intent, MindChannel::Say) ||
-           BankTalk(bot, player, intent, normalized, MindChannel::Say);
+    return AskMind(mind, player, bot, msg, intent, nearChannel) ||
+           BankTalk(bot, player, intent, normalized, nearChannel);
 }
 
 // A real player's guild line (AiPlayerbot.CoaMind.Guild, 3.5, the user: "en /G par contre pas de reponse"): the bot

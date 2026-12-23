@@ -10,6 +10,7 @@ int main()
     assert(EmoteBack(101) == 101 && EmoteBack(55) == 101 && EmoteBack(48) == 101);
     assert(EmoteBack(17) == 17 && EmoteBack(78) == 17 && EmoteBack(97) == 17);
     assert(EmoteBack(21) == 21 && EmoteBack(56) == 56);
+    assert(EmoteBack(5) == 5 && EmoteBack(26) == 5 && EmoteBack(60) == 60 && EmoteBack(75) == 75);
     assert(EmoteBack(0) == 0 && EmoteBack(34) == 0);
 
     // Two bots, one for the single replies, never more than are there.

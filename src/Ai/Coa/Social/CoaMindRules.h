@@ -586,6 +586,9 @@ struct Sheet
     // off hand, ranged; empty: none said), both with the rule "never another one".
     std::string dungeon;
     std::vector<std::string> weapons;
+    // Stable personality derived from the bot's persisted soul (CoaPersonalityRules.h): three defining traits,
+    // its way of speaking and a short neutral background. At the end: existing positional Sheet initializers stay valid.
+    std::string traits, tone, background;
 };
 
 // The player's rank, as the sheet tells it (3.5, the user: "si je suis chef certains utilisent des fois chef, Hey
@@ -823,7 +826,15 @@ inline std::string SheetText(Sheet const& b, bool fr)
                 perso = fr ? a.fr : a.en;
     if (!b.voice.empty())
         perso += "; " + b.voice;
-    L.push_back(std::string(fr ? "Personnalit\xc3\xa9 : " : "Personality: ") + perso + ".");
+    L.push_back(std::string(fr ? "Personnalité : " : "Personality: ") + perso + ".");
+    if (!b.traits.empty())
+        L.push_back(std::string(fr ? "Tes trois traits dominants (gardés-les dans toutes tes réponses) : "
+                                   : "Your three defining traits (keep them consistent in every answer): ") + b.traits + ".");
+    if (!b.tone.empty())
+        L.push_back(std::string(fr ? "Ta façon de parler : " : "Your way of speaking: ") + b.tone + ".");
+    if (!b.background.empty())
+        L.push_back(std::string(fr ? "Ton passé (réponds en accord avec lui, sans le réciter mot pour mot) : "
+                                   : "Your background (answer consistently with it; never recite it word for word): ") + b.background);
     if (std::string const rp = CoaMindAltRp::SheetLine(b.altMood, b.altText, fr); !rp.empty())
         L.push_back(rp);
     if (!b.style.empty())

@@ -20,7 +20,8 @@
 namespace CoaLiveMindRules
 {
 constexpr float HOLD_RANGE = 30.0f;  // the player walked away: the bot goes on with its day
-constexpr float SAY_RANGE = 20.0f;   // a /say reaches the bot the player targets within this
+constexpr float SAY_RANGE = 25.0f;   // a /say reaches the bot the player targets within this
+constexpr float YELL_RANGE = 100.0f; // a /yell reaches a bot further away (AzerothVoices YellDistance)
 constexpr size_t TABLE_MAX = 20000;
 
 // A bot IA MIND+ talks for: a random bot; with AiPlayerbot.CoaMind.IncludeAlts (3.5, issue #72) also a bot this
