@@ -5759,6 +5759,53 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
     if (activityType == ALL_ACTIVITY)
         coaForcedActive = true;
 
+    // Standby pool (AiPlayerbot.CoaStandbyPool): an online random bot parked outside any player activity runs no AI
+    // at all. It wakes for its real player master, a group with a real player or that player's bot, a battleground or
+    // dungeon (also a queue or dungeon finder state), or a short demand wake from CoaStandbyUpdateDemand (fill a BG
+    // or LFG group a real player waits in). Everything else returns to the pool.
+    if (sPlayerbotAIConfig.coaStandbyPool)
+    {
+        bool engaged = false;
+        if (Player* master = GetMaster())
+        {
+            PlayerbotAI* masterAI = GET_PLAYERBOT_AI(master);
+            if (!masterAI || IsSelfBot(master))
+                engaged = true;
+        }
+        if (!engaged)
+        {
+            if (Group* group = bot->GetGroup())
+                for (GroupReference* gref = group->GetFirstMember(); gref && !engaged; gref = gref->next())
+                {
+                    Player* member = gref->GetSource();
+                    if (!member || !member->IsInWorld() || member->GetMapId() != bot->GetMapId() || member == bot)
+                        continue;
+                    PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+                    if (!memberAI || memberAI->HasGameClientMaster())
+                        engaged = true;
+                }
+        }
+        if (!engaged && !WorldPosition(bot).isOverworld())
+            engaged = true;
+        if (!engaged && bot->InBattlegroundQueue())
+            engaged = true;
+        if (!engaged)
+        {
+            Group* group = bot->GetGroup();
+            if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE ||
+                (group && sLFGMgr->GetState(group->GetGUID()) != lfg::LFG_STATE_NONE))
+                engaged = true;
+        }
+        if (!engaged && sRandomPlayerbotMgr.CoaStandbyIsAwake(bot))
+            engaged = true;
+        if (!engaged)
+        {
+            if (activityType == ALL_ACTIVITY)
+                coaForcedActive = false;
+            return false;
+        }
+    }
+
     // all bots forced active, no rotation or scaling needed
     if (sPlayerbotAIConfig.botActiveAlone >= 100 && !sPlayerbotAIConfig.botActiveAloneSmartScale)
         return true;

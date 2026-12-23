@@ -164,7 +164,7 @@ namespace
 // player online, keeping the order inside each group. Off, or nobody online: a plain bool, nothing changes.
 void CoaWorldDensityOrderAccounts(std::vector<uint32>& accounts)
 {
-    if (!settings.enabled || !settings.rotation || accounts.empty())
+    if (!settings.enabled || !settings.rotation || accounts.empty() || sPlayerbotAIConfig.coaStandbyPool)
         return;
 
     // The players' zones, with the highest player level in each.
@@ -226,7 +226,7 @@ public:
 
     void OnUpdate(uint32 diff) override
     {
-        if (!settings.enabled || !settings.rotation)
+        if (!settings.enabled || !settings.rotation || sPlayerbotAIConfig.coaStandbyPool)
             return;
         _timer += diff;
         if (_timer < MINUTE * IN_MILLISECONDS)

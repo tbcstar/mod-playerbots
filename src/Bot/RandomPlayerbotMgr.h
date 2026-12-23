@@ -266,6 +266,16 @@ public:
     void KeepArenaCaptainsOnline();
     void CheckLfgQueue();
     void CheckPlayers();
+    // AiPlayerbot.CoaStandbyPool: parks online random bots and wakes only those needed by real players.
+    void CoaStandbyWake(Player* bot, uint32 ms);
+    bool CoaStandbyIsAwake(Player* bot);
+    void CoaStandbyUpdateDemand();
+    std::unordered_map<uint32, uint64> coaStandbyWakeUntil;  // bot guid counter -> GameTime::GetGameTimeMS() wake expiry
+    std::unordered_set<uint32> coaStandbyLfgNoted;  // awake bots already seen in LFG, for one prompt recount
+    std::mutex coaStandbyWakeLock;
+    uint32 coaStandbyNextUpdate = 0;
+    uint32 CoaStandbyPendingBots(TeamId team, uint32 requiredRole, uint32 minLevel, uint32 maxLevel);
+    void CoaStandbyWakeOne(TeamId team, uint32 requiredRole, uint32 minLevel, uint32 maxLevel, uint32 count);
     void LogBattlegroundInfo();
 
     std::map<TeamId, std::map<BattlegroundTypeId, std::vector<uint32>>> getBattleMastersCache()

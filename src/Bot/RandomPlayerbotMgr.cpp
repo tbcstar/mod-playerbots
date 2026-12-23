@@ -521,6 +521,10 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
             sRandomPlayerbotMgr.CheckLfgQueue();
     }
 
+    // Standby pool: after the queue counters are fresh, wake only the parked bots a real player's queue needs.
+    if (sPlayerbotAIConfig.coaStandbyPool)
+        CoaStandbyUpdateDemand();
+
     if (sPlayerbotAIConfig.randomBotAutologin && sPlayerbotAIConfig.randomBotPrintStatsInterval &&
         time(nullptr) > (printStatsTimer + sPlayerbotAIConfig.randomBotPrintStatsInterval))
     {
@@ -1750,6 +1754,302 @@ void RandomPlayerbotMgr::LogBattlegroundInfo()
     LOG_DEBUG("playerbots", "BG Queue check finished");
 }
 
+// AiPlayerbot.CoaStandbyPool: the parked random bots. A bot runs no AI while parked; the functions below mark
+// a bot awake for a short time when a real player's activity needs it, and the bot's own BG / LFG strategy does
+// the rest (queue, accept, play). The wake expires on its own, so a bot that did not queue returns to the pool.
+namespace
+{
+constexpr uint32 STANDBY_WAKE_MS = 45000;
+constexpr uint32 STANDBY_ROLE_ANY = 0;
+constexpr uint32 STANDBY_ROLE_TANK = 1;
+constexpr uint32 STANDBY_ROLE_HEAL = 2;
+constexpr uint32 STANDBY_ROLE_DAMAGE = 3;
+
+bool StandbyEligible(Player* bot, TeamId team, uint32 role, uint32 minLevel, uint32 maxLevel)
+{
+    if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || bot->isDead() || bot->GetTeamId() != team)
+        return false;
+    if (minLevel && (bot->GetLevel() < minLevel || bot->GetLevel() > maxLevel))
+        return false;
+    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+    if (!botAI || botAI->GetMaster() || bot->GetGroup() || bot->InBattleground() || bot->InBattlegroundQueue())
+        return false;
+    if (bot->IsInCombat() || bot->IsDeserter())
+        return false;
+    if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE)
+        return false;
+    if (!WorldPosition(bot).isOverworld())
+        return false;
+    if (!sRandomPlayerbotMgr.IsRandomBot(bot))
+        return false;
+    if (role != STANDBY_ROLE_ANY)
+    {
+        uint32 const roles = LfgJoinAction(botAI).GetRoles();
+        if (role == STANDBY_ROLE_TANK && !(roles & lfg::PLAYER_ROLE_TANK))
+            return false;
+        if (role == STANDBY_ROLE_HEAL && !(roles & lfg::PLAYER_ROLE_HEALER))
+            return false;
+        if (role == STANDBY_ROLE_DAMAGE && !(roles & lfg::PLAYER_ROLE_DAMAGE))
+            return false;
+    }
+    return true;
+}
+}
+
+void RandomPlayerbotMgr::CoaStandbyWake(Player* bot, uint32 ms)
+{
+    if (!bot)
+        return;
+    uint64 const until = static_cast<uint64>(GameTime::GetGameTimeMS().count()) + std::max<uint32>(ms, 1000);
+    std::lock_guard<std::mutex> lock(coaStandbyWakeLock);
+    coaStandbyWakeUntil[bot->GetGUID().GetCounter()] = until;
+}
+
+bool RandomPlayerbotMgr::CoaStandbyIsAwake(Player* bot)
+{
+    if (!bot)
+        return false;
+    uint32 const id = bot->GetGUID().GetCounter();
+    uint64 const now = static_cast<uint64>(GameTime::GetGameTimeMS().count());
+    std::lock_guard<std::mutex> lock(coaStandbyWakeLock);
+    auto itr = coaStandbyWakeUntil.find(id);
+    if (itr == coaStandbyWakeUntil.end())
+        return false;
+    if (now >= itr->second)
+    {
+        coaStandbyWakeUntil.erase(itr);
+        coaStandbyLfgNoted.erase(id);
+        return false;
+    }
+    return true;
+}
+
+uint32 RandomPlayerbotMgr::CoaStandbyPendingBots(TeamId team, uint32 requiredRole, uint32 minLevel, uint32 maxLevel)
+{
+    uint32 pending = 0;
+    for (auto const& [guid, bot] : GetAllBotsRef())
+    {
+        if (!bot || !CoaStandbyIsAwake(bot))
+            continue;
+        // An awake bot that already queued or grouped is counted by the queue itself, not as a pending wake.
+        if (bot->InBattlegroundQueue() || bot->InBattleground() || bot->GetGroup() || (GET_PLAYERBOT_AI(bot) && GET_PLAYERBOT_AI(bot)->GetMaster()) ||
+            !WorldPosition(bot).isOverworld())
+            continue;
+        if (StandbyEligible(bot, team, requiredRole, minLevel, maxLevel))
+            ++pending;
+    }
+    return pending;
+}
+
+void RandomPlayerbotMgr::CoaStandbyWakeOne(TeamId team, uint32 requiredRole, uint32 minLevel, uint32 maxLevel, uint32 count)
+{
+    if (!count)
+        return;
+    std::vector<Player*> candidates;
+    for (auto const& [guid, bot] : GetAllBotsRef())
+    {
+        if (!bot || CoaStandbyIsAwake(bot))
+            continue;
+        if (StandbyEligible(bot, team, requiredRole, minLevel, maxLevel))
+            candidates.push_back(bot);
+    }
+    std::shuffle(candidates.begin(), candidates.end(), std::mt19937(urand(0, 0x7FFFFFFF)));
+    for (Player* bot : candidates)
+    {
+        if (!count)
+            break;
+        if (!StandbyEligible(bot, team, requiredRole, minLevel, maxLevel))
+            continue;
+        CoaStandbyWake(bot, STANDBY_WAKE_MS);
+        --count;
+        LOG_DEBUG("playerbots", "Standby pool: woke {} (team {}, role {}, level {}) to fill a real player queue",
+                  bot->GetName(), uint32(team), requiredRole, bot->GetLevel());
+    }
+}
+
+void RandomPlayerbotMgr::CoaStandbyUpdateDemand()
+{
+    if (!sPlayerbotAIConfig.coaStandbyPool)
+        return;
+    uint32 const nowMs = getMSTime();
+    if (coaStandbyNextUpdate && getMSTimeDiff(coaStandbyNextUpdate, nowMs) < 1000)
+        return;
+    coaStandbyNextUpdate = nowMs;
+
+    uint64 const now = static_cast<uint64>(GameTime::GetGameTimeMS().count());
+    {
+        std::lock_guard<std::mutex> lock(coaStandbyWakeLock);
+        for (auto itr = coaStandbyWakeUntil.begin(); itr != coaStandbyWakeUntil.end();)
+        {
+            if (now >= itr->second)
+            {
+                coaStandbyLfgNoted.erase(itr->first);
+                itr = coaStandbyWakeUntil.erase(itr);
+            }
+            else
+                ++itr;
+        }
+    }
+
+    // A woken bot that just entered an LFG state changes what is still missing: recount at once instead of
+    // waiting for the 30 s timer, otherwise the old need flag would wake more bots than needed.
+    bool lfgQueued = false;
+    std::unordered_set<uint32> stillQueued;
+    for (auto const& [guid, bot] : GetAllBotsRef())
+    {
+        if (!bot || !bot->IsInWorld())
+            continue;
+        uint32 const id = bot->GetGUID().GetCounter();
+        if (CoaStandbyIsAwake(bot) && sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE)
+        {
+            stillQueued.insert(id);
+            if (!coaStandbyLfgNoted.contains(id))
+                lfgQueued = true;
+        }
+    }
+    coaStandbyLfgNoted = std::move(stillQueued);
+    if (lfgQueued)
+        LfgCheckTimer = 0;
+
+    // Battlegrounds and arenas: fill only the queues a real player waits in, and only the missing slots.
+    if (sPlayerbotAIConfig.randomBotJoinBG)
+    {
+        for (auto& [queueKey, brackets] : BattlegroundData)
+        {
+            BattlegroundQueueTypeId const queueTypeId = BattlegroundQueueTypeId(queueKey);
+            for (auto& [bracketKey, info] : brackets)
+            {
+                Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(queueTypeId));
+                if (!bg)
+                    continue;
+                PvPDifficultyEntry const* bracketEntry =
+                    GetBattlegroundBracketById(bg->GetMapId(), BattlegroundBracketId(bracketKey));
+                uint32 const minLevel = bracketEntry ? bracketEntry->minLevel : 0;
+                uint32 const maxLevel = bracketEntry ? bracketEntry->maxLevel : 0;
+
+                if (BattlegroundMgr::BGArenaType(queueTypeId))
+                {
+                    ArenaType const type = ArenaType(BattlegroundMgr::BGArenaType(queueTypeId));
+                    uint32 const bracketSize = uint32(type) * 2;
+
+                    if (info.ratedSoloHealersNeeded || info.ratedSoloDamageNeeded)
+                    {
+                        for (TeamId const team : {TEAM_ALLIANCE, TEAM_HORDE})
+                        {
+                            if (info.ratedSoloHealersNeeded)
+                            {
+                                uint32 const pending = CoaStandbyPendingBots(team, STANDBY_ROLE_HEAL, minLevel, maxLevel);
+                                if (pending < info.ratedSoloHealersNeeded)
+                                    CoaStandbyWakeOne(team, STANDBY_ROLE_HEAL, minLevel, maxLevel, info.ratedSoloHealersNeeded - pending);
+                            }
+                            if (info.ratedSoloDamageNeeded)
+                            {
+                                uint32 const pending = CoaStandbyPendingBots(team, STANDBY_ROLE_DAMAGE, minLevel, maxLevel);
+                                if (pending < info.ratedSoloDamageNeeded)
+                                    CoaStandbyWakeOne(team, STANDBY_ROLE_DAMAGE, minLevel, maxLevel, info.ratedSoloDamageNeeded - pending);
+                            }
+                        }
+                    }
+
+                    if (info.activeSkirmishArenaQueue && info.skirmishArenaPlayerCount)
+                    {
+                        uint32 maxRequired = bracketSize * (info.activeSkirmishArenaQueue + info.skirmishArenaInstanceCount);
+                        if (maxRequired)
+                            maxRequired += uint32(type);
+                        uint32 const have = info.skirmishArenaBotCount + info.skirmishArenaPlayerCount;
+                        if (maxRequired > have)
+                        {
+                            uint32 const missing = maxRequired - have;
+                            uint32 const pending = CoaStandbyPendingBots(TEAM_ALLIANCE, STANDBY_ROLE_ANY, minLevel, maxLevel) +
+                                                   CoaStandbyPendingBots(TEAM_HORDE, STANDBY_ROLE_ANY, minLevel, maxLevel);
+                            if (pending < missing)
+                            {
+                                uint32 const add = missing - pending;
+                                CoaStandbyWakeOne(TEAM_ALLIANCE, STANDBY_ROLE_ANY, minLevel, maxLevel, (add + 1) / 2);
+                                CoaStandbyWakeOne(TEAM_HORDE, STANDBY_ROLE_ANY, minLevel, maxLevel, add / 2);
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (!info.activeBgQueue || !(info.bgAlliancePlayerCount + info.bgHordePlayerCount))
+                    continue;
+                for (TeamId const team : {TEAM_ALLIANCE, TEAM_HORDE})
+                {
+                    uint32 const missing = team == TEAM_ALLIANCE ? info.bgAllianceMissing : info.bgHordeMissing;
+                    if (!missing)
+                        continue;
+                    uint32 const pending = CoaStandbyPendingBots(team, STANDBY_ROLE_ANY, minLevel, maxLevel);
+                    if (pending < missing)
+                        CoaStandbyWakeOne(team, STANDBY_ROLE_ANY, minLevel, maxLevel, missing - pending);
+                }
+            }
+        }
+    }
+
+    // Dungeon finder: a real player's party waits without a role. Wake one fitting bot per missing role, and
+    // damage dealers only once the queue is urgent (the same rule the bot strategy applies).
+    if (sPlayerbotAIConfig.randomBotJoinLfg)
+    {
+        for (TeamId const team : {TEAM_ALLIANCE, TEAM_HORDE})
+        {
+            bool const needTank = LfgNeedTank[team].load();
+            bool const needHeal = LfgNeedHeal[team].load();
+            bool const urgent = LfgUrgentFill[team].load();
+            if (!needTank && !needHeal && !urgent)
+                continue;
+
+            auto levelRangeFor = [](std::set<uint32> const& dungeons, uint32& minLevel, uint32& maxLevel)
+            {
+                minLevel = 255;
+                maxLevel = 0;
+                for (uint32 const dungeonId : dungeons)
+                {
+                    lfg::LFGDungeonData const* dungeon = sLFGMgr->GetLFGDungeon(dungeonId);
+                    if (!dungeon)
+                        continue;
+                    minLevel = std::min<uint32>(minLevel, dungeon->minlevel);
+                    maxLevel = std::max<uint32>(maxLevel, dungeon->maxlevel);
+                }
+                if (minLevel > maxLevel)
+                    minLevel = maxLevel = 0;
+            };
+
+            if (needTank)
+            {
+                std::set<uint32> dungeons;
+                {
+                    std::lock_guard<std::mutex> lock(lfgNeedDungeonsLock);
+                    dungeons = LfgNeedTankDungeons[team];
+                }
+                uint32 minLevel = 0, maxLevel = 0;
+                levelRangeFor(dungeons, minLevel, maxLevel);
+                if (!CoaStandbyPendingBots(team, STANDBY_ROLE_TANK, minLevel, maxLevel))
+                    CoaStandbyWakeOne(team, STANDBY_ROLE_TANK, minLevel, maxLevel, 1);
+            }
+            if (needHeal)
+            {
+                std::set<uint32> dungeons;
+                {
+                    std::lock_guard<std::mutex> lock(lfgNeedDungeonsLock);
+                    dungeons = LfgNeedHealDungeons[team];
+                }
+                uint32 minLevel = 0, maxLevel = 0;
+                levelRangeFor(dungeons, minLevel, maxLevel);
+                if (!CoaStandbyPendingBots(team, STANDBY_ROLE_HEAL, minLevel, maxLevel))
+                    CoaStandbyWakeOne(team, STANDBY_ROLE_HEAL, minLevel, maxLevel, 1);
+            }
+            if (urgent && !needTank && !needHeal)
+            {
+                uint32 const pending = CoaStandbyPendingBots(team, STANDBY_ROLE_DAMAGE, 0, 0);
+                if (pending < 2)
+                    CoaStandbyWakeOne(team, STANDBY_ROLE_DAMAGE, 0, 0, 2 - pending);
+            }
+        }
+    }
+}
+
 void RandomPlayerbotMgr::CheckLfgQueue()
 {
     if (!LfgCheckTimer || time(nullptr) > (LfgCheckTimer + 30))
@@ -2255,6 +2555,17 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
         }
 
         return false;
+    }
+
+    // Standby pool (AiPlayerbot.CoaStandbyPool): a parked bot keeps its place, level, gear and timers. No
+    // randomize, teleport, grinding spot move or mission work until a real player activity engages it. The death
+    // handling above still runs, so an already dead bot is revived once and then joins the pool.
+    if (sPlayerbotAIConfig.coaStandbyPool)
+    {
+        bool engaged = botAI->GetMaster() != nullptr || InPlayersGroup(bot) || bot->InBattlegroundQueue() ||
+                       !WorldPosition(bot).isOverworld() || sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE;
+        if (!engaged)
+            return false;
     }
 
     // A random bot of the mission bench: no teleport nor randomize until its mission ends.

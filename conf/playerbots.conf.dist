@@ -3393,6 +3393,22 @@ AiPlayerbot.CoaWorld.Guilds.GearQuality = 2
 
 AiPlayerbot.CoaWorld.Density.Enable = 1
 
+#    AiPlayerbot.CoaStandbyPool
+#        Description: Online random bots form a standby pool instead of living in the open world. A bot in the
+#                     pool runs no open-world AI: no questing, grinding, gathering, patrols, travel or events.
+#                     It wakes only when a real player recruits it (host recruit command or addon), when it
+#                     is grouped with a real player or that player's bot, when a real player queues for a
+#                     battleground or arena and it is needed to fill the match, or when a real player queues
+#                     for a dungeon finder and it is needed as tank/healer (or damage when the queue has
+#                     waited long). After the activity ends the bot returns to the pool. Keep
+#                     AiPlayerbot.RandomBotAutologin = 1 and Min/MaxRandomBots at the pool size. Turn off
+#                     AiPlayerbot.EnablePeriodicOnlineOffline and the CoaWorld auto-activity modules while
+#                     this is on. A bot in a battleground, dungeon, queue or group stays awake as usual.
+#        Default:     0 - off (the living world)
+#                     1 - standby pool
+
+AiPlayerbot.CoaStandbyPool = 0
+
 #    AiPlayerbot.CoaWorld.Density.FarSharePct
 #    AiPlayerbot.CoaWorld.Density.RetirePerMinute
 #    AiPlayerbot.CoaWorld.Density.NearRange

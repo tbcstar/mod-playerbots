@@ -872,6 +872,7 @@ bool PlayerbotAIConfig::Initialize()
     // How bots use each race, written by the server for the races it adds (AiPlayerbot.BotRace.<id>, CoaBotRaces.h).
     CoaBotRaces::Load();
     coaSpecRotations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSpecRotations", true);
+    coaStandbyPool = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaStandbyPool", false, false);
     coaHealerManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHealerManaReserve", 35);
     coaCasterManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaCasterManaReserve", 15);
     coaHealerHeavyAttackPct = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHealerHeavyAttackPct", 15);
