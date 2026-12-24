@@ -25,6 +25,23 @@
 
 using namespace lfg;
 
+namespace
+{
+    // The party holds a real player, who drives the dungeon finder for all of it from the client.
+    bool CoaLfgGroupHoldsRealPlayer(Player* bot)
+    {
+        Group* group = bot->GetGroup();
+        if (!group)
+            return false;
+
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (IsRealPlayer(ref->GetSource()))
+                return true;
+
+        return false;
+    }
+}
+
 bool LfgJoinAction::Execute(Event /*event*/) { return JoinLFG(); }
 
 uint32 LfgJoinAction::CoaWornPieces(Player* bot)
@@ -126,6 +143,10 @@ uint32 LfgJoinAction::GetRoles()
 
 bool LfgJoinAction::JoinLFG()
 {
+    // A party holding a real player queues from that player's dungeon selection, never from a bot of it.
+    if (!CoaLfgBotMayQueueParty(CoaLfgGroupHoldsRealPlayer(bot)))
+        return false;
+
     // check if already in lfg
     LfgState state = sLFGMgr->GetState(bot->GetGUID());
     if (state != LFG_STATE_NONE)
@@ -390,6 +411,12 @@ void LfgAcceptAction::ForgetProposal()
 
 bool LfgLeaveAction::Execute(Event /*event*/)
 {
+    // The party of a real player abandons the finder from that player's client: a bot member leaving here would
+    // drop the whole party from the queue or abort its role check.
+    if (!CoaLfgBotMayLeave(CoaLfgGroupHoldsRealPlayer(bot),
+                           sLFGMgr->GetState(bot->GetGUID()) == LFG_STATE_ROLECHECK))
+        return false;
+
     // Don't leave if lfg strategy enabled
     // if (botAI->HasStrategy("lfg", BOT_STATE_NON_COMBAT))
     //    return false;
@@ -420,7 +447,12 @@ bool LfgLeaveAction::Execute(Event /*event*/)
     return true;
 }
 
-bool LfgLeaveAction::isUseful() { return true; }
+bool LfgLeaveAction::isUseful()
+{
+    // Never queue a leave for a party of a real player, nor during a role check, which only a party has.
+    return CoaLfgBotMayLeave(CoaLfgGroupHoldsRealPlayer(bot),
+                             sLFGMgr->GetState(bot->GetGUID()) == LFG_STATE_ROLECHECK);
+}
 
 bool LfgTeleportAction::Execute(Event event)
 {
@@ -456,6 +488,11 @@ bool LfgJoinAction::isUseful()
 
     // Don't use for selfbots (a real player is at the keyboard).
     if (IsSelfBot(bot))
+        return false;
+
+    // A party holding a real player queues from that player's dungeon selection: a bot leader would pick its own
+    // dungeons and open a role check the player never asked for.
+    if (!CoaLfgBotMayQueueParty(CoaLfgGroupHoldsRealPlayer(bot)))
         return false;
 
     if (bot->GetGroup() && bot->GetGroup()->GetLeaderGUID() != bot->GetGUID())

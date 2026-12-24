@@ -47,6 +47,22 @@ inline bool CoaLfgRoleWanted(bool tank, bool heal, bool needTank, bool needHeal)
     return (tank && needTank) || (heal && needHeal);
 }
 
+// A party that holds a real player drives the dungeon finder from that player's client: the player picks the dungeons
+// and answers the role check. A bot of that party that queues would pick its own dungeons and open a role check the
+// player never asked for; a bot that leaves takes the whole party with it, because LFGMgr::LeaveLfg acts on the group
+// guid (queue removed in LFG_STATE_QUEUED, role check aborted in LFG_STATE_ROLECHECK). Players reported the role check
+// window coming back again and again until the party never got into the dungeon.
+inline bool CoaLfgBotMayQueueParty(bool groupHasRealPlayer)
+{
+    return !groupHasRealPlayer;
+}
+
+// Leaving is safe for a party of bots only, and never during a role check, which only a party has in the first place.
+inline bool CoaLfgBotMayLeave(bool groupHasRealPlayer, bool inRoleCheck)
+{
+    return !groupHasRealPlayer && !inRoleCheck;
+}
+
 // 3.2.2 (Dungeon Clear, issue 62): the classes the addclass cache holds (the queue fill and .playerbots addclass read it):
 // every class below maxClasses (the core's MAX_CLASSES, the CoA classes up to 32 included), none 0 or 10 (unused).
 // The cache stopped at the druid while the AddClass accounts hold CoA classes only: it was empty.

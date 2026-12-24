@@ -32,6 +32,14 @@ int main()
     assert(CoaLfgRoleWanted(false, true, false, true));    // a healer, a healer missing
     assert(!CoaLfgRoleWanted(false, true, true, false));   // a healer while only a tank is missing
     assert(!CoaLfgRoleWanted(false, false, true, true));   // a damage dealer: its random roll as before
+    // A party holding a real player drives its own finder: its bots neither queue the party nor leave it, and nobody
+    // leaves during a role check, which only a party has (that aborts the role check for the whole party).
+    assert(CoaLfgBotMayQueueParty(false));                 // a party of bots queues as before
+    assert(!CoaLfgBotMayQueueParty(true));
+    assert(CoaLfgBotMayLeave(false, false));               // a solo bot falls out of the queue as before
+    assert(!CoaLfgBotMayLeave(true, false));               // a member of a real player's party
+    assert(!CoaLfgBotMayLeave(false, true));               // in a role check
+    assert(!CoaLfgBotMayLeave(true, true));
     // 3.2.2 (issue 62): the addclass cache holds the CoA classes 12-32 (MAX_CLASSES 33), never 0, 10 or past the last.
     for (std::uint8_t claz = 12; claz <= 32; ++claz)
         assert(CoaAddclassCacheClass(claz, 33));

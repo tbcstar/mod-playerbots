@@ -1724,6 +1724,12 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
     if (packet.GetOpcode() == SMSG_GROUP_INVITE)
         SetNextCheckDelay(0);
 
+    // The role check of a party runs on a 45 s timer and a dungeon finder proposal on a 40 s one: a party of a real
+    // player waits for the bots of it to answer. A bot eating or drinking puts its next update as far as 18 s out, so
+    // it answers at the next update instead.
+    if (packet.GetOpcode() == SMSG_LFG_ROLE_CHECK_UPDATE || packet.GetOpcode() == SMSG_LFG_PROPOSAL_UPDATE)
+        SetNextCheckDelay(0);
+
     // CoA Economy 3.4.2: a trade window's status is run at the next update, outside the engine's queue, where
     // "accept trade" lost its turn and expired (a random bot never opened a player's window). CoaRunTradeStatus.
     if (packet.GetOpcode() == SMSG_TRADE_STATUS)
