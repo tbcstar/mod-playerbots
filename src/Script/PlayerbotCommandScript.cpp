@@ -80,11 +80,13 @@ public:
         return true;
     }
 
-    // Hard CoA rule (2026-12-04): none of this table's commands that control a bot runs, whoever sends it (player,
-    // addon, GM session, console or SOAP). AiPlayerbot.PlayerControl can no longer open them. The read-only commands
-    // (version, pmon) do not call this.
+    // AiPlayerbot.CoaHostBotControl gates this table's bot control commands for players, GMs, the console and SOAP.
+    // The read-only commands (version, pmon) do not call this.
     static bool RefusedByPlayerControl(ChatHandler* handler)
     {
+        if (CoaBotAccountGuard::PlayerControlAllowed())
+            return false;
+
         handler->SendSysMessage("运营设置：机器人控制命令未开启（AiPlayerbot.CoaHostBotControl = 0）。"
                                 "要让玩家、GM 控制台与 SOAP 指挥机器人，把它设为 1 并重启。");
         CoaBotAccountGuard::Refuse(".playerbots bot control command",
