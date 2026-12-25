@@ -3630,7 +3630,7 @@ public:
     bool Execute(Event /*event*/) override
     {
         static_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext())->lowManaSaid = true;
-        return botAI->SayToParty("Low on mana, give me a moment after this fight.");
+        return botAI->SayToParty("法力不足，这场战斗结束后稍等我一下。");
     }
 };
 
@@ -5144,7 +5144,7 @@ public:
             return false;
 
         static_cast<CoaAiObjectContext*>(botAI->GetAiObjectContext())->lastAutoPull = time(nullptr);
-        botAI->SayToParty("Pulling " + target->GetName() + ".");
+        botAI->SayToParty("正在开怪：" + target->GetName() + "。");
         return Attack(target);
     }
 };
@@ -5331,7 +5331,7 @@ public:
 
         SpellInfo const* cast = CastFirst(botAI, bot, resurrections, dead);
         if (cast)
-            botAI->SayToParty("Resurrecting " + dead->GetName() + ".");
+            botAI->SayToParty("正在复活 " + dead->GetName() + "。");
         return cast != nullptr;
     }
 

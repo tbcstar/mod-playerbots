@@ -6,10 +6,12 @@
 
 #include "TradeAction.h"
 #include "ChatHelper.h"
+#include "CoaEconomyRules.h"
 #include "Event.h"
 #include "ItemCountValue.h"
 #include "ItemVisitors.h"
 #include "PlayerbotAI.h"
+#include "PlayerbotTextMgr.h"
 
 bool TradeAction::Execute(Event event)
 {
@@ -36,6 +38,15 @@ bool TradeAction::Execute(Event event)
 
         if (!player)
             return false;
+
+        // CoA: a bot never trades with a player.
+        if (!CoaEconomyRules::BotMayTradeWithPlayer(IsRealPlayer(player) || IsSelfBot(player)))
+        {
+            bot->Whisper(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+                             "trade_refused_player", "休想从我这里得到任何东西", {}),
+                         LANG_UNIVERSAL, player);
+            return false;
+        }
 
         if (!player->GetTrader())
         {

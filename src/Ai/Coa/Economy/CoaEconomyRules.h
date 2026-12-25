@@ -1173,6 +1173,12 @@ inline bool GiftTradeAccepted(std::uint32_t botItems, std::uint64_t botCopper, s
     return !botItems && !botCopper && (giftItems || giftCopper);
 }
 
+// CoA: a bot never trades with a player (a real client or a selfbot). Bot-to-bot trading stays as it was.
+inline bool BotMayTradeWithPlayer(bool otherIsGameClientPlayer)
+{
+    return !otherIsGameClientPlayer;
+}
+
 // 3.4.2: a trade window's status reaches the bot at its next update, outside the engine's queue (in the queue the
 // "accept trade" action lost its turn to higher actions and expired: a random bot never opened a stranger's window,
 // the player stayed "already trading"). At most TradeStatusQueue statuses wait at once.

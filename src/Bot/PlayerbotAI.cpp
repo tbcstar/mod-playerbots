@@ -4784,7 +4784,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         !bot->HasManastormMovementGrace() && !bot->CanCastSpellWhileMoving(spellInfo))
     {
         if (HasStrategy("debug spell", BOT_STATE_NON_COMBAT))
-            TellMasterNoFacing("Cannot cast " + ChatHelper::FormatSpell(spellInfo) + " while moving");
+            TellMasterNoFacing("移动中无法施放" + ChatHelper::FormatSpell(spellInfo) + "。");
         SetNextCheckDelay(sPlayerbotAIConfig.reactDelay);
         return false;
     }
