@@ -78,8 +78,18 @@ public:
     // The trainer spells InitAvailableSpells would still teach this bot now, without teaching them (the check of
     // AiPlayerbot.CoaLive.TrainerDedup, ".bot trainercheck"). 0 when the class's trainers are not cached yet.
     static uint32 CountTeachableSpells(Player* bot);
+    // What IsTrainerSpellAllowedForBot reads of the bot, once for a whole list of spells. Not kept past that list.
+    struct BotTrades
+    {
+        explicit BotTrades(Player* bot);
+        bool randomBot;
+        uint16 firstSkill = 0;
+        uint16 secondSkill = 0;
+    };
     static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
                                              Trainer::Spell const* trainerSpell);
+    static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
+                                             Trainer::Spell const* trainerSpell, BotTrades const& trades);
     void InitClassSpells();
     void InitSpecialSpells();
     // onlySlot: with an EquipmentSlots value, that slot alone is looked at.
@@ -118,6 +128,18 @@ public:
     static bool IsCoaWorldforged(uint32 itemId);
     void InitPet();
     void InitAmmo();
+    // AiPlayerbot.CoaRecruit.KeepRealGuildBots: a random bot in a guild with a player's character. No upkeep empties its
+    // bags, changes its gear, its enchantments or its level: it grows by playing. False within an OrderScope.
+    static bool IsGuildKeptBot(Player* bot);
+    // A player asked for new gear (autogear, init=...): the bots of a player's guild obey as the others, on this thread
+    // until the end of the scope.
+    struct OrderScope
+    {
+        OrderScope();
+        ~OrderScope();
+        OrderScope(OrderScope const&) = delete;
+        OrderScope& operator=(OrderScope const&) = delete;
+    };
     static uint32 CalcMixedGearScore(uint32 gs, uint32 quality);
     static bool MayGearItself(Player* bot);
     // A self-found random bot (CoaSelfFoundBotsPercent) of level 10 or more wearing at most one piece was raised by

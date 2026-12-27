@@ -1459,6 +1459,9 @@ bool BossTravelDestination::isActive(Player* bot)
         return false;
 
     FactionTemplateEntry const* factionEntry = sFactionTemplateStore.LookupEntry(cInfo->faction);
+    if (!factionEntry)
+        return false;
+
     ReputationRank reaction = Unit::GetFactionReactionTo(bot->GetFactionTemplateEntry(), factionEntry);
 
     if (reaction >= REP_NEUTRAL)
@@ -4750,6 +4753,9 @@ void TravelMgr::PrepareDestinationCache()
                 creatureTemplate->Entry != 3838 && creatureTemplate->Entry != 29480)
         {
             FactionTemplateEntry const* factionEntry = sFactionTemplateStore.LookupEntry(creatureTemplate->faction);
+            if (!factionEntry)
+                continue;
+
             bool forHorde = !(factionEntry->hostileMask & 4);
             bool forAlliance = !(factionEntry->hostileMask & 2);
 

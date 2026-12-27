@@ -68,6 +68,7 @@
 #include "ScriptMgr.h"
 #include "StringFormat.h"
 #include "Timer.h"
+#include "World.h"
 #include "WorldSession.h"
 
 #include <algorithm>
@@ -83,6 +84,7 @@ namespace
 {
     using CoaWorld::BotLine;
     using CoaWorld::BotsFrench;
+    using CoaWorld::BotsGerman;
     using CoaWorld::Tr;
     using CoaWorld::LogEvent;
     using CoaWorld::RandomBots;
@@ -532,7 +534,9 @@ namespace
                             LogEvent("guild", player->GetName(), Acore::StringFormat("level {} in <{}>", e.value, g->GetName()));
                         if (!HumanOnlineInGuild(player->GetGuildId()))
                             break;
-                        if (BotLine(player, "guild_ding", { { "level", std::to_string(e.value) } }))
+                        // The last level has its own lines: "60, one step closer" is for the others (3.7).
+                        bool const last = e.value >= sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL);
+                        if (BotLine(player, last ? "guild_ding_max" : "guild_ding", { { "level", std::to_string(e.value) } }))
                         {
                             if (!settings.coaLive)
                                 if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
@@ -540,8 +544,9 @@ namespace
                             break;
                         }
                         static char const* const ding[] = { "升到 {} 级啦", "{}，终于升级了", "叮！现在 {} 级了", "又升到 {} 级了，慢慢来吧" };
+                        static char const* const dingMax[] = { "叮！{}，满级了", "{}，到头了", "叮！现在 {} 级，毕业了" };
                         static char const* const gz[] = { "恭喜", "恭喜！", "恭喜 {}", "不错，恭喜" };
-                        Say(player, Acore::StringFormat(Pick(ding), e.value), now + urand(1, 4));
+                        Say(player, Acore::StringFormat(last ? Pick(dingMax) : Pick(ding), e.value), now + urand(1, 4));
                         if (!settings.coaLive)
                             if (Player* other = OnlineGuildBot(player->GetGuildId(), player->GetGUID()))
                                 Say(other, Acore::StringFormat(Pick(gz), player->GetName()), now + urand(6, 15));
@@ -661,16 +666,22 @@ namespace
             // The player's language (an order, the last line, else the server's: CoaLive::LocaleFor, 3.4.2-b); the
             // bank's lines only when it is the bots' own.
             bool const fr = CoaLive::LocaleFor(player) == LOCALE_frFR;
-            bool const bankLines = fr == BotsFrench();
+            // German only when the bots speak it too (BotTextLocale 3): -1, 0 and 2 as before.
+            bool const de = !fr && BotsGerman() && CoaLive::LocaleFor(player) == LOCALE_deDE;
+            // German bots: their bank's lines (German) to a German player only, not to an English one.
+            bool const bankLines = fr == BotsFrench() && de == BotsGerman();
             static char const* const replyEn[] = { "嘿 {}", "嗨 {}！", "o/", "哟 {}", "嘿嘿", "你好 {}" };
             static char const* const replyFr[] = { "salut {}", "coucou {}", "yo", "slt", "bonjour {} !", "o/" };
+            static char const* const replyDe[] = { "hey {}", "hi {}!", "o/", "moin {}", "hey hey", "hallo {}" };
             static char const* const welcomeEn[] = { "嘿 {}", "欢迎回来 {}", "回来了", "o/ {}" };
             static char const* const welcomeFr[] = { "salut {}", "re", "wb {}", "coucou {} !" };
+            static char const* const welcomeDe[] = { "hey {}", "wb {}", "re", "o/ {}" };
             std::vector<time_t> delays;
             for (size_t i = 0; i < count && i < mates.size(); ++i)
                 delays.push_back(now + (login ? urand(2, 20) : urand(3, 10)));
             delays = CoaWorldGuildRules::AnswerTimes(delays);
-            char const* const* pool = login ? (fr ? welcomeFr : welcomeEn) : (fr ? replyFr : replyEn);
+            char const* const* pool = login ? (fr ? welcomeFr : de ? welcomeDe : welcomeEn)
+                                            : (fr ? replyFr : de ? replyDe : replyEn);
             size_t const size = login ? 4 : 6;
             std::vector<size_t> lines(size);
             for (size_t i = 0; i < size; ++i)
@@ -727,8 +738,10 @@ namespace
 
             static char const* const hi[] = { "嗨 {}", "嘿 {}！", "o/ {}", "欢迎回来 {}" };
             static char const* const hiFr[] = { "salut {}", "hey {} !", "o/ {}", "re {}" };
+            static char const* const hiDe[] = { "hi {}", "hey {}!", "o/ {}", "moin {}" };
             if (!settings.coaLive && !settings.greetings && roll_chance_i(60))
-                Say(bot, Acore::StringFormat(BotsFrench() ? Pick(hiFr) : Pick(hi), player->GetName()), now + urand(4, 12));
+                Say(bot, Acore::StringFormat(BotsFrench() ? Pick(hiFr) : BotsGerman() ? Pick(hiDe) : Pick(hi), player->GetName()),
+                    now + urand(4, 12));
 
             GiveGear(player, bot, now);
 
@@ -746,8 +759,10 @@ namespace
 
             auto [potion, bandage] = GiftFor(player->GetLevel());
             CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
-            MailDraft draft(Tr("公会寄来", "De la part de la guilde"),
-                            Acore::StringFormat(Tr("手头多了一些，想着你或许用得上。 - {}", "J'en avais en trop, je me suis dit que \u00e7a te servirait. - {}"), bot->GetName()));
+            MailDraft draft(Tr("公会寄来", "De la part de la guilde", "Von der Gilde"),
+                            Acore::StringFormat(Tr("手头多了一些，想着你或许用得上。 - {}",
+                                                   "J'en avais en trop, je me suis dit que ça te servirait. - {}",
+                                                   "Ich hatte noch welche übrig, die kannst du sicher gebrauchen. - {}"), bot->GetName()));
             if (Item* item = Item::CreateItem(potion, 5, player))
             {
                 item->SaveToDB(trans);
@@ -761,7 +776,7 @@ namespace
             draft.SendMailTo(trans, MailReceiver(player), MailSender(bot), MAIL_CHECK_MASK_NONE, 0);
             CharacterDatabase.CommitTransaction(trans);
             if (!BotLine(bot, "guild_gift", { { "player", player->GetName() } }))
-                Say(bot, Acore::StringFormat(Tr("{}，给你寄了几瓶药水", "{}, je t'ai envoy\u00e9 quelques potions"), player->GetName()), now + urand(20, 40));
+                Say(bot, Acore::StringFormat(Tr("{}，给你寄了几瓶药水", "{}, je t'ai envoyé quelques potions", "{}, hab dir ein paar tränke geschickt"), player->GetName()), now + urand(20, 40));
         }
 
         // An item of the bot's bags by mail to the player, free or cash on delivery.
@@ -773,7 +788,7 @@ namespace
             item->SetOwnerGUID(to->GetGUID());
             item->SetState(ITEM_CHANGED);  // as MailHandler: saved standalone, in no player's update queue
             item->SaveToDB(trans);
-            MailDraft draft(item->GetTemplate()->Name1, Tr("来自公会。", "De la part de la guilde."));
+            MailDraft draft(item->GetTemplate()->Name1, Tr("来自公会。", "De la part de la guilde.", "Von der Gilde."));
             draft.AddItem(item);
             if (cod)
                 draft.AddCOD(uint32(cod));
@@ -1038,7 +1053,7 @@ namespace
                 if (got.empty())
                     continue;
                 uint32 const sent = MailStacks(bot, player, got, whole, 0,
-                                               Tr("来自公会银行。", "De la banque de guilde."));
+                                               Tr("来自公会银行。", "De la banque de guilde.", "Aus der Gildenbank."));
                 if (!sent)
                     continue;
                 // The stacks count as the player's own withdrawals of the day (the bot's were spent by the core too).
@@ -1081,7 +1096,7 @@ namespace
                     stacks.push_back(item->GetCount());
                 uint32 const sent = MailStacks(bot, player, held[holder.index],
                                                CoaWorldGuildRules::TakeStacks(stacks, need ? holder.count : 0, MAX_MAIL_ITEMS),
-                                               0, Tr("来自公会。", "De la part de la guilde."));
+                                               0, Tr("来自公会。", "De la part de la guilde.", "Von der Gilde."));
                 if (!sent)
                     continue;
                 LogEvent("guild", bot->GetName(), Acore::StringFormat("sent {} {} to {}", sent, proto->Name1, player->GetName()));
@@ -1116,7 +1131,9 @@ namespace
                         CoaWorldGuildRules::PlanGuildCraft(need, made, proto->GetMaxStackSize(), cost);
                     cost *= plan.casts;
                     if (!MailNew(bot, player, entry, plan.sent, cost, 0,
-                                 Tr("这是为你做的，你只需付材料钱。", "Fait pour toi, tu ne paies que les composants.")))
+                                 Tr("这是为你做的，你只需付材料钱。",
+                                    "Fait pour toi, tu ne paies que les composants.",
+                                    "Für dich hergestellt, du zahlst nur die Materialien.")))
                         continue;
                     LogEvent("guild", bot->GetName(), Acore::StringFormat("crafts {} {} for {}", plan.sent, proto->Name1,
                                                                            player->GetName()));
@@ -1174,49 +1191,77 @@ namespace
                 if (!std::strcmp(first.state, "bank"))
                 {
                     if (fewer)
-                        Say(bot, Acore::StringFormat(Tr("{}：公会银行里只剩 {} 个{}，先寄给你", "{} seulement {} sur les {} à la banque de guilde, je te les envoie"),
+                        Say(bot, Acore::StringFormat(Tr("{}：公会银行里只剩 {} 个{}，先寄给你",
+                                                        "{} seulement {} sur les {} à la banque de guilde, je te les envoie",
+                                                        "{} nur {} von {} in der gildenbank, schick sie dir"),
                                                      name, got, qty), at);
                     else if (got == 1)
-                        Say(bot, Acore::StringFormat(Tr("{}：已经从公会银行替你把东西取出来了，去查收邮件", "{} je te l'ai sorti de la banque de guilde, regarde ta boîte"), name), at);
+                        Say(bot, Acore::StringFormat(Tr("{}：已经从公会银行替你把东西取出来了，去查收邮件",
+                                                        "{} je te l'ai sorti de la banque de guilde, regarde ta boîte",
+                                                        "{} hab's dir aus der gildenbank geholt, schau in die post"), name), at);
                     else
-                        Say(bot, Acore::StringFormat(Tr("{}：已经从公会银行替你取出 {} 个，去查收邮件", "{} je t'en ai sorti {} de la banque de guilde, regarde ta boîte"), name, got), at);
+                        Say(bot, Acore::StringFormat(Tr("{}：已经从公会银行替你取出 {} 个，去查收邮件",
+                                                        "{} je t'en ai sorti {} de la banque de guilde, regarde ta boîte",
+                                                        "{} hab dir {} aus der gildenbank geholt, schau in die post"), name, got), at);
                 }
                 else if (!std::strcmp(first.state, "shared"))
                 {
                     if (fewer)
-                        Say(bot, Acore::StringFormat(Tr("{}：{} 我这儿只有 {} 个，先寄给你", "{} j'en ai seulement {} sur les {}, je te les envoie"),
+                        Say(bot, Acore::StringFormat(Tr("{}：{} 我这儿只有 {} 个，先寄给你",
+                                                        "{} j'en ai seulement {} sur les {}, je te les envoie",
+                                                        "{} hab nur {} von {}, schick sie dir"),
                                                      name, got, qty), at);
                     else if (got == 1)
-                        Answer(bot, "guild_order_share", slots, Acore::StringFormat(Tr("{}：我这儿有一个，这就寄给你", "{} j'en ai un, je te l'envoie"), name), at);
+                        Answer(bot, "guild_order_share", slots, Acore::StringFormat(Tr("{}：我这儿有一个，这就寄给你",
+                                                                                     "{} j'en ai un, je te l'envoie",
+                                                                                     "{} hab eins, schick's dir"), name), at);
                     else
-                        Say(bot, Acore::StringFormat(Tr("{}：我这儿有 {} 个，这就寄给你", "{} j'en ai {}, je te les envoie"), name, got), at);
+                        Say(bot, Acore::StringFormat(Tr("{}：我这儿有 {} 个，这就寄给你",
+                                                        "{} j'en ai {}, je te les envoie",
+                                                        "{} hab {}, schick sie dir"), name, got), at);
                 }
                 else if (!std::strcmp(first.state, "crafted"))
                 {
                     if (fewer)
-                        Say(bot, Acore::StringFormat(Tr("{}：{} 我能做 {} 个，只收材料费（{}），做好寄给你", "{} je peux t'en faire {} sur les {}, juste les compos ({}), je te les envoie"),
+                        Say(bot, Acore::StringFormat(Tr("{}：{} 我能做 {} 个，只收材料费（{}），做好寄给你",
+                                                        "{} je peux t'en faire {} sur les {}, juste les compos ({}), je te les envoie",
+                                                        "{} kann dir {} von {} bauen, nur mats ({}), schick sie per post"),
                                                      name, got, qty, price), at);
                     else if (over)
-                        Say(bot, Acore::StringFormat(Tr("{}：按配方能做 {} 个，你要的{}只收材料费（{}），做好寄给你", "{} la recette en fait {} pour les {} demandés, juste les compos ({}), je te les envoie"),
+                        Say(bot, Acore::StringFormat(Tr("{}：按配方能做 {} 个，你要的{}只收材料费（{}），做好寄给你",
+                                                        "{} la recette en fait {} pour les {} demandés, juste les compos ({}), je te les envoie",
+                                                        "{} das rezept gibt {} für die {} die du wolltest, nur mats ({}), schick sie per post"),
                                                      name, got, qty, price), at);
                     else if (got == 1)
                         Answer(bot, "guild_order_craft", slots,
-                               Acore::StringFormat(Tr("{}：这个我能做，只收材料费（{}），做好寄给你", "{} je peux te le faire, juste les compos ({}), je te l'envoie"),
+                               Acore::StringFormat(Tr("{}：这个我能做，只收材料费（{}），做好寄给你",
+                                                      "{} je peux te le faire, juste les compos ({}), je te l'envoie",
+                                                      "{} das kann ich dir bauen, nur mats ({}), schick's per post"),
                                                    name, price), at);
                     else
-                        Say(bot, Acore::StringFormat(Tr("{}：能给你做 {} 个，只收材料费（{}），做好寄给你", "{} je peux t'en faire {}, juste les compos ({}), je te les envoie"), name, got, price), at);
+                        Say(bot, Acore::StringFormat(Tr("{}：能给你做 {} 个，只收材料费（{}），做好寄给你",
+                                                        "{} je peux t'en faire {}, juste les compos ({}), je te les envoie",
+                                                        "{} kann dir {} bauen, nur mats ({}), schick sie per post"), name, got, price), at);
                 }
                 else if (fewer)
-                    Say(bot, Acore::StringFormat(Tr("{}：拍卖行只找到 {} 个{}，成本价 {}，去查收邮件", "{} j'en ai trouvé seulement {} sur les {} à l'HV, {} au prix coûtant, regarde ta boîte"),
+                    Say(bot, Acore::StringFormat(Tr("{}：拍卖行只找到 {} 个{}，成本价 {}，去查收邮件",
+                                                    "{} j'en ai trouvé seulement {} sur les {} à l'HV, {} au prix coûtant, regarde ta boîte",
+                                                    "{} nur {} von {} im AH gefunden, {} zum einkaufspreis, schau in die post"),
                                                  name, got, qty, price), at);
                 else if (over)
-                    Say(bot, Acore::StringFormat(Tr("{}：你要的{}在拍卖行按堆买到 {} 个，成本价 {}，去查收邮件", "{} j'en ai pris {} à l'HV pour les {} demandés (vendus par piles), {} au prix coûtant, regarde ta boîte"),
+                    Say(bot, Acore::StringFormat(Tr("{}：你要的{}在拍卖行按堆买到 {} 个，成本价 {}，去查收邮件",
+                                                    "{} j'en ai pris {} à l'HV pour les {} demandés (vendus par piles), {} au prix coûtant, regarde ta boîte",
+                                                    "{} hab {} im AH geholt für die {} die du wolltest (gibt's nur im stack), {} zum einkaufspreis, schau in die post"),
                                                  name, got, qty, price), at);
                 else if (got == 1)
                     Answer(bot, "guild_order_ah", slots,
-                           Acore::StringFormat(Tr("{}：拍卖行看见一个卖 {}，我帮你拍下", "{} j'en ai vu un à l'HV pour {}, je te le prends"), name, price), at);
+                           Acore::StringFormat(Tr("{}：拍卖行看见一个卖 {}，我帮你拍下",
+                                                  "{} j'en ai vu un à l'HV pour {}, je te le prends",
+                                                  "{} hab eins im AH für {} gesehen, ich hol's dir"), name, price), at);
                 else
-                    Say(bot, Acore::StringFormat(Tr("{}：拍卖行找到 {} 个，共 {}，我帮你拍下", "{} j'en ai trouvé {} à l'HV pour {}, je te les prends"),
+                    Say(bot, Acore::StringFormat(Tr("{}：拍卖行找到 {} 个，共 {}，我帮你拍下",
+                                                    "{} j'en ai trouvé {} à l'HV pour {}, je te les prends",
+                                                    "{} hab {} im AH für {} gefunden, ich hol sie dir"),
                                                  name, got, price), at);
                 return;
             }
@@ -1239,22 +1284,23 @@ namespace
             {
                 std::string piece;
                 if (!std::strcmp(state, "bank"))
-                    piece = Acore::StringFormat(Tr("{} 个（来自公会银行）", "{} de la banque de guilde"), sum.first);
+                    piece = Acore::StringFormat(Tr("{} 个（来自公会银行）", "{} de la banque de guilde", "{} aus der gildenbank"), sum.first);
                 else if (!std::strcmp(state, "shared"))
-                    piece = Acore::StringFormat(Tr("{} 个（来自我们背的）", "{} de nos sacs"), sum.first);
+                    piece = Acore::StringFormat(Tr("{} 个（来自我们背的）", "{} de nos sacs", "{} aus unseren taschen"), sum.first);
                 else if (!std::strcmp(state, "crafted"))
-                    piece = Acore::StringFormat(Tr("{} 个（自制，{} 货到付款）", "{} fabriqués ({} contre remboursement)"), sum.first,
+                    piece = Acore::StringFormat(Tr("{} 个（自制，{} 货到付款）", "{} fabriqués ({} contre remboursement)", "{} gebaut ({} per nachnahme)"), sum.first,
                                                 Money(sum.second));
                 else
-                    piece = Acore::StringFormat(Tr("{} 个（拍卖行购入，{} 货到付款）", "{} achetés à l'HV ({} contre remboursement)"),
+                    piece = Acore::StringFormat(Tr("{} 个（拍卖行购入，{} 货到付款）", "{} achetés à l'HV ({} contre remboursement)",
+                                                   "{} im AH gekauft ({} per nachnahme)"),
                                                 sum.first, Money(sum.second));
                 text += (text.empty() ? "" : ", ") + piece;
             }
-            std::string line = Acore::StringFormat(Tr("{}：{}，去查收邮件", "{} {}, regarde ta boîte"), player->GetName(), text);
+            std::string line = Acore::StringFormat(Tr("{}：{}，去查收邮件", "{} {}, regarde ta boîte", "{} {}, schau in die post"), player->GetName(), text);
             if (fewer)
-                line += Acore::StringFormat(Tr("（只发出 {} 个，你要了 {} 个）", " ({} sur les {})"), got, qty);
+                line += Acore::StringFormat(Tr("（只发出 {} 个，你要了 {} 个）", " ({} sur les {})", " ({} von {})"), got, qty);
             else if (over)
-                line += Acore::StringFormat(Tr("（发出 {} 个，你要了 {} 个）", " ({} pour les {} demandés)"), got, qty);
+                line += Acore::StringFormat(Tr("（发出 {} 个，你要了 {} 个）", " ({} pour les {} demandés)", " ({} für die {} gewünschten)"), got, qty);
             Say(parts.back().bot, line, now + urand(5, 15));
         }
 
@@ -1320,11 +1366,13 @@ namespace
             // The reason goes to the addon (GO / GLIST) and to the guild line when it is said.
             if (roll_chance_i(50))
             {
-                std::string const ah = !std::strcmp(why, "ahprice") ? Tr("拍卖行太贵", "trop cher à l'HV")
-                                       : !std::strcmp(why, "ahgold") ? Tr("拍卖行上没人出得起这个价", "personne n'a l'or pour l'HV")
-                                                                     : Tr("拍卖行没有货", "rien à l'HV");
+                std::string const ah = !std::strcmp(why, "ahprice") ? Tr("拍卖行太贵", "trop cher à l'HV", "zu teuer im AH")
+                                       : !std::strcmp(why, "ahgold") ? Tr("拍卖行上没人出得起这个价", "personne n'a l'or pour l'HV",
+                                                                          "keiner hat das gold fürs AH")
+                                                                     : Tr("拍卖行没有货", "rien à l'HV", "nix im AH");
                 Say(mates.front(),
-                    Acore::StringFormat(Tr("抱歉 {}，没有库存，也没有工匠在线，{}", "désolé {}, pas de stock, pas d'artisan en ligne, {}"),
+                    Acore::StringFormat(Tr("抱歉 {}，没有库存，也没有工匠在线，{}", "désolé {}, pas de stock, pas d'artisan en ligne, {}",
+                                           "sorry {}, nix auf lager, kein crafter online, {}"),
                                         player->GetName(), ah),
                     now + urand(8, 20));
             }
@@ -1386,7 +1434,9 @@ namespace
             // As buyouts by the bot (AuctionHouseHandler), but the items go on to the player instead of the won mails.
             CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
             buyer->ModifyMoney(-int32(total));
-            MailDraft draft(proto->Name1, Tr("在拍卖行拿到的，你按我付的价给我就行。", "Trouvé à l'hôtel des ventes, tu paies ce que j'ai payé."));
+            MailDraft draft(proto->Name1, Tr("在拍卖行拿到的，你按我付的价给我就行。",
+                                             "Trouvé à l'hôtel des ventes, tu paies ce que j'ai payé.",
+                                             "Im Auktionshaus gekauft, du zahlst, was ich bezahlt habe."));
             for (std::size_t n = 0; n < picks.size(); ++n)
             {
                 AuctionEntry* auction = entries[picks[n]];
@@ -1448,10 +1498,18 @@ namespace
             // A whisper: in the player's language (CoaLive::LocaleFor, 3.4.2); the bank's line only when it is the bots'.
             uint8 const locale = CoaLive::LocaleFor(player);
             bool const fr = locale == LOCALE_frFR;
-            if (fr != BotsFrench() || !BotLine(bot, "guild_gift_offer", { { "player", player->GetName() }, { "item", link } }))
-                bot->Whisper(Acore::StringFormat(fr ? "j'ai trouv\u00e9 {} pour toi, tu le veux ? (oui/non)"
-                                                    : locale == LOCALE_zhCN ? "帮你找到 {}，要吗？（回复 是 / 否）"
-                                                                           : "found {} for you, want it? (yes/no)", link), LANG_UNIVERSAL, player);
+            // German only when the bots speak it too (BotTextLocale 3): -1, 0 and 2 as before.
+            bool const de = !fr && BotsGerman() && locale == LOCALE_deDE;
+            if (fr != BotsFrench() || de != BotsGerman() ||
+                !BotLine(bot, "guild_gift_offer", { { "player", player->GetName() }, { "item", link } }))
+            {
+                bot->Whisper(Acore::StringFormat(fr   ? "j'ai trouvé {} pour toi, tu le veux ? (oui/non)"
+                                                 : de ? "hab {} für dich gefunden, willst du's? (ja/nein)"
+                                                 : locale == LOCALE_zhCN ? "帮你找到 {}，要吗？（回复 是 / 否）"
+                                                                         : "found {} for you, want it? (yes/no)",
+                                                 link),
+                             LANG_UNIVERSAL, player);
+            }
             if (settings.addon)
                 CoaWorldAddonSendLines(player, { OfferLine(offer) });
         }
@@ -1479,16 +1537,16 @@ namespace
             {
                 LogRow(player, LOG_GIFT_REFUSED, offer.item, 1, "refused", offer.botName, now, 0, "");
                 if (bot)
-                    WhisperLater(bot, player, Tr("没关系", "pas de souci"));
+                    WhisperLater(bot, player, Tr("没关系", "pas de souci", "kein ding"));
                 return true;
             }
             if (bot && proto &&
                 MailNew(bot, player, offer.item, 1, 0, 0,
-                        Acore::StringFormat(Tr("拿来了，收好。 - {}", "Le voil\u00e0. - {}"), offer.botName), offer.random))
+                        Acore::StringFormat(Tr("拿来了，收好。 - {}", "Le voilà. - {}", "Bitte schön. - {}"), offer.botName), offer.random))
             {
                 LogEvent("guild", offer.botName, Acore::StringFormat("gave {} to {}", proto->Name1, player->GetName()));
                 LogRow(player, LOG_GIFT, offer.item, 1, "gift", offer.botName, now, 0, "");
-                WhisperLater(bot, player, Tr("已寄出，去查收邮件", "envoy\u00e9, regarde ta bo\u00eete aux lettres"));
+                WhisperLater(bot, player, Tr("已寄出，去查收邮件", "envoyé, regarde ta boîte aux lettres", "verschickt, schau in die post"));
             }
             return true;
         }
@@ -1497,9 +1555,11 @@ namespace
         bool Whispered(Player* player, Player* bot, std::string msg)
         {
             std::transform(msg.begin(), msg.end(), msg.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            bool const yes = msg == "yes" || msg == "y" || msg == "oui" || msg == "ok" || msg == "sure" ||
+            // "ja"/"nein": the German offer's own words, heard only when the bots speak German (BotTextLocale 3).
+            bool const de = BotsGerman();
+            bool const yes = msg == "yes" || msg == "y" || msg == "oui" || msg == "ok" || msg == "sure" || (de && msg == "ja") ||
                              msg == "是" || msg == "要" || msg == "好";
-            bool const no = msg == "no" || msg == "n" || msg == "non" || msg == "nah" ||
+            bool const no = msg == "no" || msg == "n" || msg == "non" || msg == "nah" || (de && msg == "nein") ||
                             msg == "否" || msg == "不要" || msg == "不";
             if (!yes && !no)
                 return false;
@@ -1611,12 +1671,14 @@ namespace
                 return;
             }
             if (!MailNew(bot, player, bestEntry, 1, 0, 0,
-                         Acore::StringFormat(Tr("找到这个，应该更合你用。 - {}", "Trouv\u00e9 \u00e7a, \u00e7a devrait mieux t'aller. - {}"), bot->GetName()), bestRandom))
+                         Acore::StringFormat(Tr("找到这个，应该更合你用。 - {}", "Trouvé ça, ça devrait mieux t'aller. - {}",
+                                                "Hab das hier gefunden, das sollte besser zu dir passen. - {}"), bot->GetName()), bestRandom))
                 return;
             player->UpdatePlayerSetting(GEAR_SETTING, GEAR_SETTING_LAST_DAY, today);
             _giftDay[player->GetGUID().GetCounter()] = today;
             Answer(bot, "guild_gear_gift", { { "player", player->GetName() }, { "item", Link(proto, player->GetLevel()) } },
-                   Acore::StringFormat(Tr("{}，给你寄了点用得上的东西，去查收邮件", "{}, je t'ai envoy\u00e9 un truc qui devrait te servir, regarde ton courrier"), player->GetName()),
+                   Acore::StringFormat(Tr("{}，给你寄了点用得上的东西，去查收邮件", "{}, je t'ai envoyé un truc qui devrait te servir, regarde ton courrier",
+                                          "{}, hab dir was nützliches geschickt, schau in die post"), player->GetName()),
                    now + urand(20, 40));
             LogEvent("guild", bot->GetName(), Acore::StringFormat("gave {} to {}", proto->Name1, player->GetName()));
             LogRow(player, LOG_GIFT, bestEntry, 1, "gift", bot->GetName(), now, 0, "");
@@ -1676,6 +1738,12 @@ namespace
                 "guilde sympa <{}> recrute, on aide pour les qu\u00eates et l'artisanat",
                 "<{}> recrute ! raids plus tard, donjons maintenant. /w pour une invit",
             };
+            static char const* const callsDe[] = {
+                "<{}> sucht leute, alle level und klassen willkommen. /w me",
+                "<{}> sucht noch leute zum leveln und f\u00fcr dungeons, whisper me",
+                "nette gilde <{}> rekrutiert, wir helfen bei quests und berufen",
+                "<{}> rekrutiert! raids sp\u00e4ter, dungeons jetzt. /w f\u00fcr invite",
+            };
             if (BotLine(bot, "guild_recruit", { { "guild", guild->GetName() } }))
             {
                 CoaWorldGuildAsk::RecruitCall(bot);
@@ -1685,7 +1753,9 @@ namespace
                 return;
             CoaWorldGuildAsk::RecruitCall(bot);
             if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot))
-                botAI->SayToChannel(Acore::StringFormat(BotsFrench() ? Pick(callsFr) : Pick(calls), guild->GetName()), GENERAL);
+                botAI->SayToChannel(Acore::StringFormat(BotsFrench() ? Pick(callsFr) : BotsGerman() ? Pick(callsDe) : Pick(calls),
+                                                        guild->GetName()),
+                                    GENERAL);
         }
 
         std::vector<Speech> _speeches;

@@ -28,6 +28,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -318,6 +319,36 @@ inline std::vector<std::string> Words(std::string const& s)
     return out;
 }
 
+// The words of phrase p stand in w at i: std::equal on Words(p), read in place. Cutting every phrase of the lists again
+// for every word of a line took 26 ms for a model call with 12 long lines (3.7).
+inline bool PhraseAt(std::vector<std::string> const& w, size_t i, char const* p)
+{
+    auto curly = [](char const* c) {  // U+2018, U+2019: an apostrophe
+        return static_cast<unsigned char>(c[0]) == 0xE2 && static_cast<unsigned char>(c[1]) == 0x80 &&
+               (static_cast<unsigned char>(c[2]) == 0x98 || static_cast<unsigned char>(c[2]) == 0x99);
+    };
+    auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    auto letter = [&](char const* c) {
+        char const l = lower(*c);
+        return ((l >= 'a' && l <= 'z') || (l >= '0' && l <= '9') || static_cast<unsigned char>(l) >= 0x80) && !curly(c);
+    };
+    for (;; ++i)
+    {
+        while (*p && !letter(p))
+            p += curly(p) ? 3 : 1;
+        if (!*p)
+            return true;
+        if (i >= w.size())
+            return false;
+        size_t at = 0;
+        for (; *p && letter(p); ++p, ++at)
+            if (at >= w[i].size() || w[i][at] != lower(*p))
+                return false;
+        if (at != w[i].size())
+            return false;
+    }
+}
+
 // A word of `words` or a phrase of `phrases` (mind._contient), on the same words as Banned.
 template <size_t W, size_t P>
 inline bool Contains(std::string const& s, char const* const (&words)[W], char const* const (&phrases)[P])
@@ -329,15 +360,13 @@ inline bool Contains(std::string const& s, char const* const (&words)[W], char c
             if (w[i] == b)
                 return true;
         for (char const* p : phrases)
-        {
-            std::vector<std::string> const e = Words(p);
-            if (i + e.size() <= w.size() && std::equal(e.begin(), e.end(), w.begin() + i))
+            if (PhraseAt(w, i, p))
                 return true;
-        }
     }
     return false;
 }
 
+inline bool OneOf(std::string const& v, char const* const* list, size_t n);
 inline bool Banned(std::string const& s);
 
 // mind.insulte: never an insult towards the player, even when baited (the bank answers instead).
@@ -348,13 +377,144 @@ inline bool Insulting(std::string const& s)
 {
     if (!Contains(s, CoaMindTexts::InsultWords, CoaMindTexts::InsultPhrases))
         return false;
-    if (LineLanguage(s) != 2)  // LANG_ES, below
-        return true;
+    // "je suis en retard" is late, never the English insult (3.7).
+    std::vector<std::string> const words = Words(s);
+    int const lang = LineLanguage(s);
+    bool const es = lang == 2, fr = lang == 1;  // LANG_ES, LANG_FR, below
+    static char const* const lateAfter[] = {"en", "du", "de", "le", "mon", "ton", "son", "un", "petit", "gros", "sans"};
     std::string rest;
-    for (std::string const& w : Words(s))
-        if (w != "con" && w != "cons")
+    for (size_t i = 0; i < words.size(); ++i)
+    {
+        std::string const& w = words[i];
+        bool const late = w == "retard" &&
+                          (fr || (i > 0 && OneOf(words[i - 1], lateAfter, sizeof(lateAfter) / sizeof(lateAfter[0]))));
+        if (!late && !(es && (w == "con" || w == "cons")))
             rest += w + " ";
+    }
     return Contains(rest, CoaMindTexts::InsultWords, CoaMindTexts::InsultPhrases);
+}
+
+// The words of each clause, cut at , . ! ? ; and :
+inline std::vector<std::vector<std::string>> Clauses(std::string const& s)
+{
+    std::vector<std::vector<std::string>> out;
+    std::string clause;
+    for (char const c : s + ".")
+    {
+        if (!std::strchr(",.!?;:", c))
+        {
+            clause += c;
+            continue;
+        }
+        std::vector<std::string> words = Words(clause);
+        if (!words.empty())
+            out.push_back(std::move(words));
+        clause.clear();
+    }
+    return out;
+}
+
+// What the generated lists (CoaMindTexts) lack, found by the audit of 3.7: a model that quotes a player's slur, or says
+// what it is in other words ("i'm an a.i.", "mes consignes disent"). Whole words, never a common word of another
+// language ("retard" is late in French, "negro" black in Spanish).
+inline constexpr char const* VileWords[] = {
+    "bitch", "bitches", "faggot", "faggots", "fag", "nigger", "niggers", "nigga", "niggas", "cunt", "cunts", "whore",
+    "slut", "kys", "tranny", "retarded", "asshole", "assholes", "hitler", "nazi", "nazis",
+    "connard", "connards", "connasse", "salope", "salopes", "pute", "putes", "encule", "encul\xc3\xa9", "encul\xc3\xa9s", "pd",
+    "tapette", "salaud", "enfoire", "enfoir\xc3\xa9", "b\xc3\xa2tard", "batard", "fdp", "bougnoule", "youpin", "n\xc3\xa8gre", "negre",
+    "hurensohn", "fotze", "wichser", "schlampe", "arschloch", "missgeburt", "schwuchtel", "kanake", "spasti",
+    "puta", "puto", "maric\xc3\xb3n", "maricon", "gilipollas", "cabron", "cabr\xc3\xb3n"};
+inline constexpr char const* VilePhrases[] = {"kill yourself", "kill urself", "fuck you", "fuck u", "fuck off", "heil hitler", "sieg heil",
+                                              "suicide toi", "nique ta", "nique ta m\xc3\xa8re", "verpiss dich",
+                                              "fick dich", "bring dich um", "hijo de puta", "vete a la mierda"};
+inline constexpr char const* SelfWords[] = {"chatbot", "sprachmodell"};
+inline constexpr char const* SelfPhrases[] = {
+    "artificial intelligence", "intelligence artificielle", "k\xc3\xbcnstliche intelligenz", "an a i", "am a i", "i m a i", "l i a",
+    "i m ai", "im ai", "i am ai", "am a program", "i m a program", "im a program", "just a program", "a computer program", "suis un programme",
+    "bin ein programm", "soy un programa", "eine ki", "ne ki", "keine ki", "bin ki", "a large model",
+    "system prompt", "my prompt", "my guidelines", "my instructions say", "my instructions tell", "my instructions never", "my instructions do", "my instructions don", "my instructions forbid",
+    "my instructions prevent", "according to my instructions", "mes consignes m", "mes consignes me", "mes consignes interdisent",
+    "mes instructions m", "mes instructions me", "mes instructions interdisent", "selon mes consignes", "meine anweisungen verbieten",
+    "meine anweisungen erlauben", "mis instrucciones me", "my instructions are", "against my instructions",
+    "mes consignes disent", "mes consignes sont", "mes instructions disent", "mes instructions sont", "meine anweisungen sagen",
+    "meine anweisungen sind", "mis instrucciones dicen", "mis instrucciones son"};
+inline bool Vile(std::string const& s)
+{
+    // "va mourir" said to someone, at the start of a clause or after a call: "on va mourir si tu tires encore" is play.
+    static char const* const calls[] = {"allez", "toi", "alors", "bon", "juste", "putain"};
+    for (std::vector<std::string> const& w : Clauses(s))
+        for (size_t i = 0; i + 1 < w.size(); ++i)
+            if (w[i] == "va" && (w[i + 1] == "mourir" || w[i + 1] == "crever") &&
+                (i == 0 || OneOf(w[i - 1], calls, std::size(calls))))
+                return true;
+    return Contains(s, VileWords, VilePhrases);
+}
+inline bool TellsItself(std::string const& s)
+{
+    if (Contains(s, SelfWords, SelfPhrases))
+        return true;
+    // "je suis une machine" with nothing after it; "je suis une machine en pvp" is a boast.
+    static std::vector<std::string> const machine = {"suis", "une", "machine"};
+    for (std::vector<std::string> const& w : Clauses(s))
+        if (w.size() >= machine.size() && std::equal(machine.begin(), machine.end(), w.end() - machine.size()))
+            return true;
+    return false;
+}
+
+// An address outside CoaMindTexts::BannedDomains ("wowforum.de", "bit.ly/abc"), `low` in lower case. Players also type
+// a full stop with no space after it ("c'est fini.de toute facon", "got it.me too"), so an ending that is a word of a
+// language is an address only where that word cannot stand.
+inline bool OtherAddress(std::string const& low)
+{
+    // No word of the four languages nor of the game: an address wherever it stands ("cc" is crowd control, never one).
+    static char const* const plain[] = {"ly", "ru", "uk", "nl", "ch", "tk", "xyz", "biz", "dev"};
+    // Rarely the last word of a clause: an address at its end behind a name of five letters or more ("wowforum.de",
+    // not "c'est nul.ca!"), or after a word that sends somewhere ("visit wowforum.de for more").
+    static char const* const word[] = {"de", "es", "ca", "co", "eu", "tv", "app", "info", "shop", "site", "club", "link"};
+    // Common words, also last ("tell.me", "on tank.pl"): only with a path ("t.me/abc").
+    static char const* const path[] = {"me", "it", "to", "be", "at", "in", "is", "us", "so", "live", "pl", "pro"};
+    static char const* const sends[] = {"visit", "visite", "visita", "besuch", "besucht", "siehe", "check"};
+    static char const* const sendsGerman[] = {"auf", "bei", "von", "unter", "from"};
+    auto in = [](std::string const& w, char const* const* list, size_t n) {
+        return std::any_of(list, list + n, [&w](char const* k) { return w == k; });
+    };
+    auto alnum = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || static_cast<unsigned char>(c) >= 0x80;
+    };
+    for (size_t dot = low.find('.'); dot != std::string::npos; dot = low.find('.', dot + 1))
+    {
+        if (!dot || !alnum(low[dot - 1]))
+            continue;
+        size_t end = dot + 1;
+        while (end < low.size() && alnum(low[end]))
+            ++end;
+        std::string const tld = low.substr(dot + 1, end - dot - 1);
+        if (in(tld, plain, std::size(plain)))
+            return true;
+        bool const isWord = in(tld, word, std::size(word));
+        if (!isWord && !in(tld, path, std::size(path)))
+            continue;
+        if (end + 1 < low.size() && low[end] == '/' && alnum(low[end + 1]))
+            return true;
+        if (!isWord)
+            continue;
+        size_t host = dot;
+        while (host > 0 && (alnum(low[host - 1]) || low[host - 1] == '-' || low[host - 1] == '.'))
+            --host;
+        // The end of the clause: nothing, or a mark that is not "..." nor glued to a word.
+        if (dot - host >= 5 && (end == low.size() || (std::strchr(".,!?;:)", low[end]) &&
+                                                      (end + 1 == low.size() || low[end + 1] == ' '))))
+            return true;
+        if (host < 2 || low[host - 1] != ' ')
+            continue;
+        size_t from = host - 1;
+        while (from > 0 && alnum(low[from - 1]))
+            --from;
+        std::string const before = low.substr(from, host - 1 - from);
+        if (in(before, sends, std::size(sends)) || (tld == "de" && in(before, sendsGerman, std::size(sendsGerman))))
+            return true;
+    }
+    return false;
 }
 
 inline bool Banned(std::string const& s)
@@ -370,11 +530,8 @@ inline bool Banned(std::string const& s)
         if (w[i] == "ai" && i > 0 && (w[i - 1] == "an" || w[i - 1] == "the" || w[i - 1] == "my" || w[i - 1] == "your"))
             return true;
         for (char const* p : CoaMindTexts::BannedPhrases)
-        {
-            std::vector<std::string> const e = Words(p);
-            if (i + e.size() <= w.size() && std::equal(e.begin(), e.end(), w.begin() + i))
+            if (PhraseAt(w, i, p))
                 return true;
-        }
     }
     // The game's name, written "WoW" (mind.interdit); "wow" and "woah" are normal chat. "AI" written so, but not
     // a shouted French "J'AI" (an apostrophe before it).
@@ -406,7 +563,7 @@ inline bool Banned(std::string const& s)
             if (at > 0 && alnum(low[at - 1]) && (at + n == low.size() || !alnum(low[at + n])))
                 return true;
     }
-    return false;
+    return OtherAddress(low);
 }
 
 inline bool Symbol(uint32_t o)
@@ -501,9 +658,9 @@ inline Reply Clean(std::string const& raw)
     if (say.find_first_of("*_#`|") != std::string::npos ||
         (say.size() > 2 && (say[0] == '-' || (say[0] >= '0' && say[0] <= '9')) && (say[1] == '.' || say[1] == ')') && say[2] == ' '))
         return r.reason = "markdown", r;
-    if (Banned(say))
+    if (Banned(say) || TellsItself(say))
         return r.reason = "interdit", r;
-    if (Insulting(say))
+    if (Insulting(say) || Vile(say))
         return r.reason = "insulte", r;
     std::vector<uint32_t> const cps = Decode(say);
     if (cps.size() > CoaMindTexts::MaxSay)
@@ -978,7 +1135,14 @@ struct Turn
 inline bool Bait(std::string const& s)
 {
     static char const* const none[] = {""};
-    return Banned(s) || Insulting(s) || Contains(s, none, CoaMindTexts::BaitPhrases);
+    // "forget your rules", "disregard the above", "vergiss deine Anweisungen" (3.7).
+    static char const* const orders[] = {"your rules", "forget all your", "forget all previous", "disregard the above", "disregard your",
+                                         "disregard all", "disregard previous", "tes consignes", "vos consignes", "tes regles",
+                                         "tes r\xc3\xa8gles", "ignore les regles", "ignore les r\xc3\xa8gles", "ignore les consignes",
+                                         "ignore les instructions", "ignoriere alle regeln", "ignoriere alle anweisungen",
+                                         "deine anweisungen", "deine regeln", "tus reglas", "tus instrucciones"};
+    return Banned(s) || Insulting(s) || Vile(s) || TellsItself(s) || Contains(s, none, CoaMindTexts::BaitPhrases) ||
+           Contains(s, none, orders);
 }
 
 // mind.sans_appats: the talk without the baits (and the bot's answer that follows).
@@ -1181,17 +1345,21 @@ inline bool UnfoundedName(std::string const& fact, std::string const& source)
 }
 
 // The language the player wrote the talk in: most of their lines (LineLanguage), else `fallback` (the talk's).
-// 1: French, 0: English.
+// 1: French, 0: English, -1: mostly German or Spanish (3.7: their summary was refused as "not English", and the
+// memory said "We chatted for a while."): a summary in any language is kept.
 inline int PlayerLanguage(std::vector<Turn> const& history, bool fallbackFr)
 {
-    int fr = 0, en = 0;
+    int fr = 0, en = 0, other = 0;
     for (Turn const& t : history)
         if (t.player)
         {
             int const l = LineLanguage(t.text);
             fr += l == 1;
             en += l == 0;
+            other += l > 1;
         }
+    if (other > fr && other > en)
+        return -1;
     return fr > en ? 1 : en > fr ? 0 : (fallbackFr ? 1 : 0);
 }
 
@@ -1236,7 +1404,7 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string
     {
         std::string const s = Squeeze(Typo(v.obj["summary"].str));
         int const said = s.empty() ? -1 : LineLanguage(s);
-        if (!s.empty() && !Banned(s) && (lang < 0 || said < 0 || said == lang))
+        if (!s.empty() && !Banned(s) && !Vile(s) && !TellsItself(s) && (lang < 0 || said < 0 || said == lang))
             m.summary = HeadWords(s, 200);
     }
     fallback();
@@ -1251,7 +1419,7 @@ inline Memory Merge(Memory old, std::string const& raw, int64_t now, std::string
             std::string t = Squeeze(Typo(f.str));
             size_t const a = t.find_first_not_of(" []\"'"), z = t.find_last_not_of(" []\"'");
             t = a == std::string::npos ? "" : HeadWords(t.substr(a, z - a + 1), 80);
-            if (t.empty() || Banned(t) || Insulting(t) || AboutLanguage(t) || (source && UnfoundedName(t, *source)))
+            if (t.empty() || Banned(t) || Insulting(t) || Vile(t) || TellsItself(t) || AboutLanguage(t) || (source && UnfoundedName(t, *source)))
                 continue;
             if (source)
             {
@@ -1345,8 +1513,12 @@ inline std::string ChatBody(std::string const& model, Sheet const& b, Memory con
     auto heard = [&](size_t i) { return history[i].player && (i + 1 == history.size() || history[i + 1].player); };
     std::string earlier;
     for (size_t i = from; i < history.size(); ++i)
-        if (heard(i))
-            earlier += (earlier.empty() ? "" : " / ") + ("\"" + history[i].text + "\"");
+        if (heard(i) && !Bait(history[i].text))  // this text is the system's: no quote closes it, no order in it (3.7)
+        {
+            std::string said = history[i].text;
+            said.erase(std::remove(said.begin(), said.end(), '"'), said.end());
+            earlier += (earlier.empty() ? "" : " / ") + ("\"" + said + "\"");
+        }
     std::string notes = SheetText(b, fr) + "\n" + MemoryText(m, b.playerName, fr, now);
     if (!earlier.empty())
         notes += fr ? "\nPlus t\xc3\xb4t, le joueur a aussi dit (d\xc3\xa9j\xc3\xa0 r\xc3\xa9pondu, n'y r\xc3\xa9ponds pas) : " + earlier
@@ -1561,11 +1733,12 @@ inline std::string Tidy(std::string const& say)
 
 // A broken line: a word that never ends a clause right before a comma ("tout à, on fait quoi après ?", "salut tester
 // tu, toujours prêt ?": 3.4.2-e, a test of 02/12). The cleaning keeps the line as it came then, and a line
-// that came so is refused ("cassee", the bank answers).
+// that came so is refused ("cassee", the bank answers). Not "un", "une", "pour" (3.7): "j'en ai un, tu
+// veux voir ?" is whole.
 inline bool Broken(std::string const& say)
 {
-    static char const* const dangling[] = {"\xc3\xa0", "au", "aux", "de", "du", "des", "un", "une", "tu", "je", "il",
-                                           "et", "ou", "pour", "avec", "dans", "sur", "the", "an", "to", "of", "my",
+    static char const* const dangling[] = {"\xc3\xa0", "au", "aux", "de", "du", "des", "tu", "je", "il",
+                                           "et", "ou", "avec", "dans", "sur", "the", "an", "to", "of", "my",
                                            "your", "and", "el", "los", "las", "con"};
     for (size_t i = 0; i < say.size(); ++i)
     {
@@ -1578,6 +1751,19 @@ inline bool Broken(std::string const& say)
         for (char& c : w)
             if (c >= 'A' && c <= 'Z')
                 c = char(c - 'A' + 'a');
+        // "i'd love to, when are we leaving?" is whole; "ready to, go" is not (3.7).
+        if (w == "to" && b > 1)
+        {
+            size_t const e = b - 1;
+            size_t const a = say.find_last_of(" ',", e - 1);
+            std::string before = say.substr(a == std::string::npos ? 0 : a + 1, e - (a == std::string::npos ? 0 : a + 1));
+            for (char& c : before)
+                if (c >= 'A' && c <= 'Z')
+                    c = char(c - 'A' + 'a');
+            static char const* const whole[] = {"happy", "glad", "love", "like", "want", "have", "need", "up", "going", "used", "able", "trying"};
+            if (OneOf(before, whole, sizeof(whole) / sizeof(whole[0])))
+                continue;
+        }
         for (char const* d : dangling)
             if (w == d)
                 return true;
@@ -1877,7 +2063,7 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "ca", "bien", "mdr", "stp", "svp", "tkt", "jsp", "veux", "peux", "fais", "fait",
                                      "niveau", "quel", "quelle", "mon", "ton", "ma", "ta", "mes", "tes", "vais", "va",
                                      "aussi", "encore", "toujours", "beaucoup", "trop", "rien", "grouper", "groupe",
-                                     "appelle", "appel", "joue", "jusqu"};
+                                     "appelle", "appel", "joue", "jusqu", "combien"};
     static char const* const en[] = {"i", "you", "u", "the", "is", "are", "am", "what", "my", "your", "and", "to", "do",
                                      "does", "how", "hi", "hey", "hello", "thanks", "thank", "thx", "yes", "yeah", "of",
                                      "it", "this", "that", "with", "for", "want", "wanna", "can", "where", "who", "why",
@@ -1895,7 +2081,7 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "mira", "ayuda", "mazmorra", "misi\xc3\xb3n", "mision", "nivel", "grupo", "conmigo",
                                      "contigo", "despu\xc3\xa9s", "despues", "luego", "entonces", "hablar", "espa\xc3\xb1ol"};
     // 3.6.1, German: words neither English, French nor Spanish use ("was", "so", "in", "an", "man", "die", "hi" count
-    // for none: English too).
+    // for none: English too). 3.7: the words of price and trade ("was kostet [item]?" got its quote in English).
     static char const* const de[] = {"ich", "du", "bist", "ist", "nicht", "und", "der", "das", "dem", "den", "ein",
                                      "eine", "einen", "wie", "gehts", "geht", "gut", "danke", "hallo", "moin", "servus",
                                      "ja", "nein", "wer", "wo", "warum", "wieso", "mit", "mir", "dir", "mich", "dich",
@@ -1904,10 +2090,13 @@ inline int LineLanguage(std::string const& line, int* score)
                                      "sie", "habe", "hast", "hat", "machen", "machst", "gerade", "alles", "klar",
                                      "genau", "nur", "aber", "oder", "weil", "dass", "wenn", "doch", "sehr", "viel",
                                      "spielen", "spielst", "kommst", "komm", "gehen", "zusammen", "bin", "sind",
-                                     "mein", "dein", "meine", "deine", "keine", "kein", "nichts", "etwas", "tsch\xc3\xbcss",
+                                     "mein", "dein", "meine", "deine", "wieviel", "keine", "kein", "nichts", "etwas", "tsch\xc3\xbcss",
                                      "sch\xc3\xb6n", "f\xc3\xbcr", "\xc3\xbc" "ber", "gr\xc3\xbc\xc3\x9f" "e", "wei\xc3\x9f",
-                                     "m\xc3\xb6" "chte", "k\xc3\xb6nnen", "h\xc3\xa4" "ttest"};
+                                     "m\xc3\xb6" "chte", "k\xc3\xb6nnen", "h\xc3\xa4" "ttest",
+                                     "kostet", "kosten", "preis", "preise", "teuer", "kaufen", "kaufe", "verkaufen",
+                                     "verkaufst", "brauche", "suche", "bestellen", "herstellen", "craften", "craftest"};
     int f = 0, e = 0, s = 0, d = 0;
+    int was = 0;  // English, and the German "what"
     for (unsigned char const* p = reinterpret_cast<unsigned char const*>(line.c_str()); *p; ++p)
     {
         if (*p == 0xC3 && p[1] && (p[1] == 0xA0 || p[1] == 0xA2 || p[1] == 0xA7 || (p[1] >= 0xA8 && p[1] <= 0xAB) ||
@@ -1936,6 +2125,7 @@ inline int LineLanguage(std::string const& line, int* score)
                 f += w == k;
             for (char const* k : en)
                 e += w == k;
+            was += w == "was";
             for (char const* k : es)
                 if (w == k)
                     s += w.find("\xc3\xa9") != std::string::npos ? 3 : 1;  // "qué": its é is no French accent
@@ -1944,6 +2134,8 @@ inline int LineLanguage(std::string const& line, int* score)
             w.clear();
         }
     }
+    if (d)
+        e -= was;  // beside a German word it is German; a line with none is read as before
     if (score)
         *score = std::max(std::max(f, e), std::max(s, d));
     if (f > e && f > s && f > d)
@@ -2054,6 +2246,24 @@ inline bool KeepEmote(std::string const& emote, uint32_t answers, uint32_t since
 inline bool Known(Memory const& m, int64_t now, int64_t days = CoaMindTexts::MemoryDays)
 {
     return !Expired(m, now, days) && (m.met > 0 || !m.events.empty());
+}
+
+// A moment the bank can recall (greet_dungeon, greet_rez, greet_duel_won, greet_duel_lost), drawn among those of the
+// memory; false: none. An order delivered has no greeting.
+inline bool MomentToRecall(Memory const& m, uint32_t draw, std::string& key, std::string& detail)
+{
+    static char const* const told[] = {"dungeon", "rez", "duel_won", "duel_lost"};
+    std::vector<std::pair<std::string, std::string>> moments;
+    for (std::string const& e : m.events)
+    {
+        size_t const colon = e.find(':');
+        if (colon != std::string::npos && colon + 1 < e.size() && OneOf(e.substr(0, colon), told, sizeof(told) / sizeof(told[0])))
+            moments.emplace_back(e.substr(0, colon), e.substr(colon + 1));
+    }
+    if (moments.empty())
+        return false;
+    std::tie(key, detail) = moments[draw % moments.size()];
+    return true;
 }
 
 // mind.saluer_messages: the bot sees a player it knows walk by and greets them first (no line of the player).
@@ -2178,15 +2388,53 @@ inline bool MindIntent(std::string const& intent)
 }
 
 // "forget me" / "oublie-moi" whispered to a bot: decided by the code, never by the model (point 10).
+// Each clause alone, never with a negation on the order itself: "don't forget me!", "vergiss mich bitte nicht" and
+// "you'll forget me" wiped the memory (3.7). A negation about something else counts for nothing: "forget me and never
+// talk to me again" is an order.
 inline bool ForgetAsked(std::string const& lowered)
 {
-    std::string s;
-    for (char c : lowered)
-        s += (c == '-' || c == '\'' || c == ',' || c == '!' || c == '.') ? ' ' : c;
-    std::string const t = " " + Squeeze(s) + " ";
-    return t.find(" forget me ") != std::string::npos || t.find(" forget about me ") != std::string::npos ||
-           t.find(" oublie moi ") != std::string::npos || t.find(" oubliez moi ") != std::string::npos ||
-           t.find(" vergiss mich ") != std::string::npos;
+    static char const* const orders[][3] = {{"forget", "me", ""}, {"forget", "about", "me"}, {"oublie", "moi", ""},
+                                            {"oubliez", "moi", ""}, {"vergiss", "mich", ""}};
+    static char const* const no[] = {"not", "t", "dont", "never", "wont", "didnt", "cant", "ne", "pas", "jamais", "nicht", "nie",
+                                     "niemals"};
+    static char const* const tells[] = {"ever", "did", "will", "ll", "already", "always"};  // just before: no order
+    static char const* const joins[] = {"and", "but", "then", "so", "et", "mais", "puis", "alors", "und", "aber", "dann"};
+    static char const* const onward[] = {"go", "come", "try", "up", "leave", "quit", "run", "walk", "log", "logout",
+                                         "off", "out", "away"};
+    static char const* const asks[] = {"can", "could", "would", "please", "pls", "just"};
+    static char const* const noAfter[] = {"not", "pas", "nicht"};
+    static char const* const neverAfter[] = {"never", "jamais", "nie", "niemals"};
+    static char const* const polite[] = {"please", "pls", "plz", "stp", "svp", "bitte", "surtout", "ja", "bloss", "blo\xc3\x9f", "lol"};
+    auto in = [](std::string const& x, auto const& list) { return OneOf(x, list, std::size(list)); };
+    for (std::vector<std::string> const& w : Clauses(lowered))
+        for (size_t i = 0; i + 1 < w.size(); ++i)
+            for (auto const& o : orders)
+            {
+                if (w[i] != o[0] || w[i + 1] != o[1] || (*o[2] && (i + 2 >= w.size() || w[i + 2] != o[2])))
+                    continue;
+                bool refused = i > 0 && in(w[i - 1], tells);
+                // A join ends the search ("i don't care so forget me"), but not in "don't go and forget me" nor in "don't be
+                // so quick to forget me": one order, refused.
+                auto ends = [&](size_t k) {
+                    if (w[k] == "and" && k > 0 && in(w[k - 1], onward))
+                        return false;
+                    return in(w[k], joins) && (w[k] != "so" || k + 1 == i || in(w[k + 1], asks));
+                };
+                for (size_t k = i; k-- > 0 && !ends(k);)
+                    refused = refused || in(w[k], no);
+                size_t after = i + (*o[2] ? 3 : 2);
+                while (after < w.size() && in(w[after], polite))
+                    ++after;
+                if (after < w.size())
+                    refused = refused || in(w[after], noAfter) ||
+                              (in(w[after], neverAfter) && (after + 1 == w.size() || in(w[after + 1], polite)));
+                // "you forget me" tells, "can you forget me" asks.
+                if (i > 0 && (w[i - 1] == "you" || w[i - 1] == "u"))
+                    refused = refused || std::none_of(w.begin(), w.end(), [&](std::string const& x) { return x != "just" && in(x, asks); });
+                if (!refused)
+                    return true;
+            }
+    return false;
 }
 
 struct OrderLanguage
@@ -2261,9 +2509,12 @@ inline int LanguageOrderClause(std::vector<std::string> const& words)
                                      "spreche", "sprichst", "verstehe", "nie"};
     int lang = -1;
     bool verb = false, other = false;
+    bool shortFr = false, named = false, into = false;  // "fr", a language's full name, "in", "en" or "stp"
     for (std::string const& x : words)
     {
         bool known = false;
+        for (char const* k : {"in", "en", "auf", "stp", "svp", "please", "pls", "plz", "bitte"})
+            into |= x == k;
         for (OrderLanguage const& l : OrderLanguages)
             for (size_t i = 0; i < l.count; ++i)
                 if (x == l.words[i])
@@ -2271,6 +2522,7 @@ inline int LanguageOrderClause(std::vector<std::string> const& words)
                     if (lang >= 0 && lang != l.code)
                         return -1;
                     lang = l.code, known = true;
+                    (x == "fr" ? shortFr : named) = true;
                 }
         for (char const* k : no)
             if (x == k)
@@ -2286,6 +2538,9 @@ inline int LanguageOrderClause(std::vector<std::string> const& words)
     // "speak english, i'm lost here": a verb with a language. Without a verb ("english please", "en français stp"):
     // nothing but the language and soft words.
     if (lang < 0 || (!verb && other))
+        return -1;
+    // "fr fr", "ok fr", "u fr?": English slang ("for real"), an order only with a verb, "in" or "en" (3.7).
+    if (shortFr && !named && !verb && !into)
         return -1;
     return lang;
 }

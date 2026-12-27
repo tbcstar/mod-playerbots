@@ -196,7 +196,8 @@ static bool IsBotSafeForLevelReset(Player* bot)
             return false;
     }
 
-    if (bot->IsInFlight())
+    // Nor on a mount in the air: the change dismounts it, and the fall can kill it.
+    if (bot->IsInFlight() || (bot->IsMounted() && bot->IsFlying()))
         return false;
 
     if (Group* group = bot->GetGroup())
@@ -398,6 +399,9 @@ int RandomBotLevelMgr::GetLevelRangeIndex(uint8 level, TeamId team)
 // be resized on a config reload.
 void RandomBotLevelMgr::AdjustBotToRange(Player* bot, int targetRangeIndex, TeamId team)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level.
+    if (PlayerbotFactory::IsGuildKeptBot(bot))
+        return;
     // A bot on a gathering mission keeps its level and its place until the mission ends.
     if (sCoaMissionMgr.IsOnMission(bot))
         return;
@@ -523,6 +527,9 @@ int RandomBotLevelMgr::GetOrFlagPlayerBracket(Player* player)
 
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
     if (isRandomBot && sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
+        return -1;
+    // KeepRealGuildBots: AdjustBotToRange leaves it alone, so it must not take one of the places of the pass.
+    if (isRandomBot && PlayerbotFactory::IsGuildKeptBot(player))
         return -1;
 
     if (isRandomBot && sPlayerbotAIConfig.levelBracketsIgnoreArenaTeamBots && BotInArenaTeam(player))
@@ -814,6 +821,8 @@ void RandomBotLevelMgr::RunLevelBracketsDistribution()
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
         if (sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
             continue;
+        if (PlayerbotFactory::IsGuildKeptBot(player))
+            continue;
         if (sPlayerbotAIConfig.levelBracketsIgnoreFriendListed && BotInFriendList(player, _socialFriendsList))
             continue;
         if (sPlayerbotAIConfig.levelBracketsIgnoreArenaTeamBots && BotInArenaTeam(player))
@@ -895,7 +904,8 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         int targetRange = it->targetRange;
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-        if (sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
+        if (PlayerbotFactory::IsGuildKeptBot(bot) ||
+            (sPlayerbotAIConfig.levelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild()))
         {
             it = _pendingLevelResets.erase(it);
             continue;
@@ -973,6 +983,9 @@ uint8 RandomBotLevelMgr::ComputeResetChance(uint8 level) const
 // whichever is higher) via a full PlayerbotFactory randomize.
 void RandomBotLevelMgr::ResetBot(Player* player, uint8 currentLevel)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level.
+    if (PlayerbotFactory::IsGuildKeptBot(player))
+        return;
     if (sCoaMissionMgr.IsOnMission(player))
         return;
     uint8 levelToResetTo = sPlayerbotAIConfig.resetBotLevelResetTo;
@@ -998,6 +1011,9 @@ void RandomBotLevelMgr::ResetBot(Player* player, uint8 currentLevel)
 // level, whichever is higher) via a full PlayerbotFactory randomize.
 void RandomBotLevelMgr::SkipBotLevel(Player* player, uint8 currentLevel)
 {
+    // KeepRealGuildBots: a bot of a player's guild keeps its level.
+    if (PlayerbotFactory::IsGuildKeptBot(player))
+        return;
     if (sCoaMissionMgr.IsOnMission(player))
         return;
     uint8 levelToSkipTo = sPlayerbotAIConfig.resetBotLevelSkipTo;

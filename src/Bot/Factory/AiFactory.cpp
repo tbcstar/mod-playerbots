@@ -316,8 +316,14 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
         engine->addStrategiesNoInit("coa gardes combat", "coa ground hazards", "coa target exclusion", nullptr);
         // CoA Combat guards (src/Ai/Coa/Combat).
         engine->addStrategy("coa combat escape leap", false);
-        engine->addStrategy("coa combat stuck combat", false);
+        // "coa combat stuck combat" stays off, as in 3.6.1: freeing from the combat engine too took bots out of fights
+        // whose enemy was still alive (Scholomance). Its non-combat half runs (AddDefaultNonCombatStrategies).
         engine->addStrategy("coa combat telegraph", false);
+        // Only with their option on (restart): with it off, nothing of them runs.
+        if (sPlayerbotAIConfig.coaCombatFightCuesEnable)
+            engine->addStrategy("coa combat fight cues", false);
+        if (sPlayerbotAIConfig.coaCombatGreenchEnable)
+            engine->addStrategy("coa combat greench", false);
         engine->addStrategy("coa combat pursuit stop", false);
         // Only with its option on (restart): with it off, no bot evaluates its triggers.
         if (sPlayerbotAIConfig.coaCombatCallOfTheGraveEnable)
@@ -617,7 +623,7 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
     uint8 tab = GetPlayerSpecTab(player);
 
     // CoA: out of a fight too: two bots died eating and resurrecting in Nightbane's Charred Earth after the kill
-    // (ladiabale, Karazhan 20/10), others ate in lava (Yeh, 21/10).
+    // (player report, Karazhan 20/10), others ate in lava (player report, 21/10).
     if (sPlayerbotAIConfig.autoAvoidAoe && (facade->HasGameClientMaster() || player->GetGroup()))
         nonCombatEngine->addStrategy("avoid aoe", false);
 
@@ -714,6 +720,10 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
         // CoA Combat guards (src/Ai/Coa/Combat).
         nonCombatEngine->addStrategy("coa combat escape leap nc", false);
         nonCombatEngine->addStrategy("coa combat stuck combat nc", false);
+        if (sPlayerbotAIConfig.coaCombatGreenchEnable)
+            nonCombatEngine->addStrategy("coa combat greench", false);
+        if (sPlayerbotAIConfig.coaCombatWorldBossShrinesEnable)
+            nonCombatEngine->addStrategy("coa combat shrines", false);
     }
 
     if (sPlayerbotAIConfig.autoSaveMana && PlayerbotAI::IsHeal(player, true))

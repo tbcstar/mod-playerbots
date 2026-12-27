@@ -186,11 +186,8 @@ std::vector<GuidPosition> ActiveQuestGiversValue::Calculate()
 
             if (creatureTemplate)
             {
-                FactionTemplateEntry const* factionEntry =
-                    sFactionTemplateStore.LookupEntry(creatureTemplate->faction);
-
-                if (factionEntry &&
-                    bot->GetFactionReactionTo(bot->GetFactionTemplateEntry(), factionEntry) < REP_FRIENDLY)
+                FactionTemplateEntry const* faction = sFactionTemplateStore.LookupEntry(creatureTemplate->faction);
+                if (!faction || Unit::GetFactionReactionTo(bot->GetFactionTemplateEntry(), faction) < REP_FRIENDLY)
                     continue;
             }
 
@@ -244,10 +241,8 @@ std::vector<GuidPosition> ActiveQuestTakersValue::Calculate()
             {
                 if (CreatureTemplate const* info = sObjectMgr->GetCreatureTemplate(entry.first))
                 {
-                    FactionTemplateEntry const* factionEntry = sFactionTemplateStore.LookupEntry(info->faction);
-
-                    if (factionEntry &&
-                        bot->GetFactionReactionTo(bot->GetFactionTemplateEntry(), factionEntry) < REP_FRIENDLY)
+                    FactionTemplateEntry const* faction = sFactionTemplateStore.LookupEntry(info->faction);
+                    if (!faction || Unit::GetFactionReactionTo(bot->GetFactionTemplateEntry(), faction) < REP_FRIENDLY)
                         continue;
                 }
             }

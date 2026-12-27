@@ -4,18 +4,23 @@
  * or (at your option) any later version.
  */
 
+#include "CoaArenaPairing.h"
 #include "CoaBotMute.h"
 #include "CoaBotAccountGuard.h"
+#include "CoaStatWeights.h"
+#include "CoaKeptGear.h"
 #include "CoaFormulas.h"
 #include "CoaStarterWeapon.h"
 #include "CoaMoveAudit.h"
 #include "CoaTrust.h"
 #include "CoaQuestTriggers.h"
 #include "CoaSeasonalBg.h"
+#include "CoaWorldBots.h"
 #include "CoaWorldGuilds.h"
 #include "CoaWorldAiBudget.h"
 #include <chrono>
 #include "CoaWorldBgPace.h"
+#include "RandomPlayerbotFactory.h"
 #include "Playerbots.h"
 #include "Group.h"
 #include "LootMgr.h"
@@ -50,7 +55,7 @@
 #include <algorithm>
 
 // Shown to players at login: bump it with every CoA Bots release.
-static constexpr char const* COA_BOTS_VERSION = "3.6.1";
+static constexpr char const* COA_BOTS_VERSION = "3.7.0";
 
 // For ".playerbots version", which still answers when a host removed the login message.
 char const* CoaBotsVersion() { return COA_BOTS_VERSION; }
@@ -118,8 +123,18 @@ public:
         PLAYERHOOK_ON_LOOT_ITEM,
         PLAYERHOOK_ON_GROUP_ROLL_REWARD_ITEM,
         PLAYERHOOK_ON_BEFORE_TELEPORT,
-        PLAYERHOOK_ON_PLAYER_JUST_DIED
+        PLAYERHOOK_ON_PLAYER_JUST_DIED,
+        PLAYERHOOK_ON_DELETE_FROM_DB
     }) {}
+
+    // A later character may get this guid again: it must not start with the weights of the deleted one.
+    // Every real deletion passes here (a console or old-character one too); a character only unlinked can come back.
+    void OnPlayerDeleteFromDB(CharacterDatabaseTransaction /*trans*/, uint32 guid) override
+    {
+        RandomPlayerbotFactory::PassArenaTeams(ObjectGuid::Create<HighGuid::Player>(guid));
+        CoaStatWeights::Forget(ObjectGuid::Create<HighGuid::Player>(guid));
+        CoaKeptGear::Forget(ObjectGuid::Create<HighGuid::Player>(guid));
+    }
 
     // An alt on a gathering mission counts its deaths: it gives up at AiPlayerbot.Missions.MaxDeaths.
     void OnPlayerJustDied(Player* player) override
@@ -529,12 +544,16 @@ public:
 
     void OnPlayerGiveXP(Player* player, uint32& amount, Unit* /*victim*/, uint8 /*xpSource*/) override
     {
-        // early return
-        if (sPlayerbotAIConfig.randomBotXPRate == 1.0 || !player)
+        if (!player)
             return;
 
         // no XP multiplier, when player is no bot.
         if (!player->GetSession()->IsBot() || !sRandomPlayerbotMgr.IsRandomBot(player))
+            return;
+
+        // CoA World: the rerolls under level 20 have a rate of their own (Population.RerollXpRateBelow20).
+        float const rate = CoaWorldPopulationXpRate(player, sPlayerbotAIConfig.randomBotXPRate);
+        if (rate == 1.0f)
             return;
 
         // no XP multiplier, when bot is in a group with a real player.
@@ -552,7 +571,7 @@ public:
         }
 
         // otherwise apply bot XP multiplier.
-        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * sPlayerbotAIConfig.randomBotXPRate));
+        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * rate));
     }
 };
 
@@ -640,6 +659,8 @@ public:
         CoaTrust::Load();
         CoaQuestTriggers::Load();  // AiPlayerbot.CoaLive.QuestAreaTriggers: the quest -> area trigger table
         CoaBotMute::Load();
+        CoaStatWeights::Load();
+        CoaKeptGear::Load();
         CoaStarterWeapon::Load();
         CoaMoveAudit::Load();  // the night bench of the odd moves (off by default)  // the self-found bots that got their starting weapon once  // the players who muted their bots (AiPlayerbot.CoaMute.Enable), table playerbots_coa_mute  // the trust of the players in their bots (AiPlayerbot.CoaTrust.Enable), table playerbots_coa_trust
 
@@ -656,6 +677,9 @@ public:
 
         PlayerbotWorldThreadProcessor::instance().Update(diff);
         sRandomPlayerbotMgr.UpdateAI(diff);  // World thread only
+        // Its own five seconds: the manager's update runs every ten or twenty.
+        if (sPlayerbotAIConfig.enabled && sPlayerbotAIConfig.randomBotAutologin && sPlayerbotAIConfig.randomBotJoinBG)
+            CoaArenaPairing::Update();
         sRandomPlayerbotMgr.CoaReleaseOrphanGroups();
         CoaRegroupUpdate();  // raid check after ".playerbots coa raid" (RC11c), world thread
         CityDuels::Update(diff);
@@ -722,7 +746,7 @@ public:
 
     void OnPlayerbotPacketSent(Player* player, WorldPacket const* packet) override
     {
-        if (player == nullptr)
+        if (player == nullptr || !PlayerbotAI::ReadsOutgoingOpcode(packet->GetOpcode()))
             return;
 
         PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);

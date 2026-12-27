@@ -31,7 +31,8 @@ struct BattlegroundInfo
     uint32 skirmishArenaInstanceCount = 0;
     uint32 minLevel = 0;
     uint32 maxLevel = 0;
-    uint32 activeRatedArenaQueue = 0;     // 0 = Inactive, 1 = Active
+    uint32 activeRatedArenaQueue = 0;     // matches worth of teams that may wait (AiPlayerbot.RandomBotArenaPairing = 0)
+    bool ratedArenaPlayerWaits = false;   // in the queue, not in a match nor invited to one
     uint32 activeSkirmishArenaQueue = 0;  // 0 = Inactive, 1 = Active
     uint32 activeBgQueue = 0;             // 0 = Inactive, 1 = Active
 
@@ -59,12 +60,6 @@ struct BattlegroundInfo
     // battleground can start (its minimum per team), taken down as bots join.
     uint32 bgAllianceMissing = 0;
     uint32 bgHordeMissing = 0;
-
-    // "Play with your guild" (AiPlayerbot.CoaBgGuildFirstSeconds), per side (TeamId): the guild of a waiting real player
-    // whose bots queue first, and when the queue passes first saw that player (game time, ms). 0: no guild goes first
-    // on that side.
-    uint32 coaGuildFirst[2] = {0, 0};
-    uint32 coaGuildFirstJoinMs[2] = {0, 0};
 
     // Rated solo queues (AiPlayerbot.CoaRatedSoloQueue), kept out of the rated team counts above: real players
     // and bots waiting there uninvited, by role, and how many more bots of each role complete their matches.
@@ -174,6 +169,10 @@ public:
     bool CoaSwapBot(uint32 in, uint32 out);
     // CoA World, population: the accounts AddRandomBots logs in (RNDbot type, not AddClass).
     std::vector<uint32> const& CoaLoginAccounts() const { return rndBotTypeAccounts; }
+    // CoA World, population: this bot is, or is about to be, in the world.
+    bool CoaIsBotActive(uint32 bot);
+    // CoA World, population: this character is deleted; its events (playerbots_random_bots, cache) go.
+    void CoaForgetBot(uint32 bot);
     bool IsRandomBot(ObjectGuid::LowType bot);
     bool IsAddclassBot(Player* bot);
     bool IsAddclassBot(ObjectGuid::LowType bot);
@@ -236,6 +235,7 @@ public:
     bool IsSpecPvp(uint32 bot, uint8 cls);
     // AiPlayerbot.CoaGearByContent: PvP or PvE gear for what the random bot does, at its grouping player's item level.
     void CoaUpdateGear(Player* bot);
+    void CoaReportWeightRegear();
     void Remove(Player* bot);
     ObjectGuid GetBattleMasterGUID(Player* bot, BattlegroundTypeId bgTypeId);
     CreatureData const* GetCreatureDataByEntry(uint32 entry);
@@ -272,7 +272,7 @@ public:
     std::unordered_map<ObjectGuid, std::pair<uint32, bool>> ratedSoloFallbacks;
     // Last needs line of each rated solo queue and bracket: when, and what it said.
     std::unordered_map<uint32, std::pair<time_t, std::string>> ratedSoloNeedsLogged;
-    void KeepArenaCaptainsOnline();
+    void KeepArenaTeamsOnline();
     void CheckLfgQueue();
     void CheckPlayers();
     // AiPlayerbot.CoaStandbyPool: parks online random bots and wakes only those needed by real players.
@@ -366,16 +366,13 @@ private:
     void GetBots();
     std::vector<uint32> GetBgBots(uint32 bracket);
     time_t BgCheckTimer;
-    // "Play with your guild" (CoaBgGuildFirstSeconds): (player guid << 8 | queue type) -> game time (ms) the queue
-    // passes first saw that guilded player waiting or in the battle. World thread (CheckBgQueue) only.
-    std::unordered_map<uint64, uint32> coaGuildFirstSeenMs;
 
 public:
     // CoA World (BgSim): a real player queued for a battleground or arena; the queues are looked at on the next update.
     void RequestBgCheck() { BgCheckTimer = time(nullptr) - 36; }
 
 private:
-    time_t ArenaCaptainCheckTimer = 0;
+    time_t ArenaTeamCheckTimer = 0;
     time_t LfgCheckTimer;
     time_t PlayersCheckTimer;
     time_t RealPlayerLastTimeSeen = 0;
