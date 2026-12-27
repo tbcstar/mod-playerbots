@@ -1264,7 +1264,10 @@ bool OnMindLine(Player* from, Player* to, std::string const& msg, std::string co
             Forget(from->GetGUID().GetCounter(), to->GetGUID().GetCounter());
             int const said = SureLanguage(msg, sPlayerbotAIConfig.botTextLocale);
             LanguageInfo const* const li = LanguageOf(said >= 0 ? said : DefaultLang(from));
-            CoaLive::MindSay(to, from, li ? li->forgetAck : "ok, forgotten", TEXT_EMOTE_NOD, ch);
+            CoaLive::MindSay(to, from,
+                             li && said != LANG_EN ? li->forgetAck
+                                 : CoaLive::LocaleFor(from) == LOCALE_zhCN ? "好，忘了" : "ok, forgotten",
+                             TEXT_EMOTE_NOD, ch);
             LOG_INFO("playerbots.coa", "CoaMind: {} forgets {} (asked by whisper, model off)", to->GetName(), from->GetName());
             return true;
         }

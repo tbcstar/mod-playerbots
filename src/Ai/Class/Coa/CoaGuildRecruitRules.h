@@ -19,9 +19,10 @@ namespace CoaGuildRecruitRules
 {
 constexpr uint32_t LEVEL_RANGE = 2;
 
-// LocaleConstant values (fr, de); any other is English.
+// LocaleConstant values (fr, de, zhCN); any other is English.
 constexpr uint8_t FRENCH = 2;
 constexpr uint8_t GERMAN = 3;
+constexpr uint8_t CHINESE = 4;
 
 // Whether a bot keeps its level, its gear, its enchantments and its bags. keyOn: KeepRealGuildBots; botAccount: of a
 // random bot account (never a player's own character); playerGuild: its guild has a player's character; ordered: a
@@ -56,6 +57,9 @@ inline std::string Refusal(std::string const& bot, uint32_t botLevel, bool atCap
     if (locale == GERMAN)
         return bot + " ist Stufe " + level + ", und Bots einer Spielergilde behalten ihre Stufe: Einladung " +
                "abgelehnt, denn der Dungeonbrowser nimmt niemanden unter " + (atCap ? "deiner Stufe." : "Stufe 15.");
+    if (locale == CHINESE)
+        return bot + " 是 " + level + " 级的，而玩家公会的机器人会保持自己的等级：它谢绝了，因为地下城查找器不收" +
+               (atCap ? "低于你等级的人。" : "低于 15 级的人。");
     return bot + " is level " + level + " and the bots of a player's guild keep their level: it declines, as the " +
            "Dungeon Finder takes no one " + (atCap ? "below your level." : "under level 15.");
 }

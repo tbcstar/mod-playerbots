@@ -71,7 +71,7 @@ void CoaStatWeightsAction::Show(bool chat)
     for (auto const& [stat, weight] : shown)
         list += (list.empty() ? "" : ", ") + std::string(Rules::WordOf(stat)) + " " + Rules::Number(weight) +
                 (isOwn(stat) ? "*" : "");
-    botAI->TellMaster(Text("coa_weights_show", "My stat weights: %list (* set by you).", {{"%list", list}}));
+    botAI->TellMaster(Text("coa_weights_show", "我的属性权重：%list（标 * 的是你设置的）。", {{"%list", list}}));
 }
 
 // Whether this character is the player's own: on its account, or on one linked to it. Being its master is not enough,
@@ -103,9 +103,9 @@ bool CoaStatWeightsAction::Execute(Event event)
     };
 
     if (!sPlayerbotAIConfig.coaStatWeights)
-        return refuse("off", Text("coa_weights_off", "Setting stat weights is turned off on this server."));
+        return refuse("off", Text("coa_weights_off", "本服务器已关闭属性权重设置。"));
     if (sRandomPlayerbotMgr.IsAddclassBot(bot) || !IsOwnCharacter(player))
-        return refuse("notyours", Text("coa_weights_notyours", "Only my own player can set my stat weights."));
+        return refuse("notyours", Text("coa_weights_notyours", "只有我的玩家本人可以设置我的属性权重。"));
 
     Rules::Request const request = Rules::Parse(param);
     switch (request.kind)
@@ -114,19 +114,19 @@ bool CoaStatWeightsAction::Execute(Event event)
             Show(chat);
             return true;
         case Rules::Kind::UnknownStat:
-            return refuse("stat", Text("coa_weights_unknown", "I do not know the stat \"%stat\". I know: %list.",
+            return refuse("stat", Text("coa_weights_unknown", "我不认识属性 “%stat”。我知道的有：%list。",
                                        {{"%stat", request.word.substr(0, 20)}, {"%list", Rules::AllWords()}}));
         case Rules::Kind::BadValue:
             return refuse("value",
                           Text("coa_weights_value",
-                               "Give %stat a number from %min to %max, or \"reset\". Example: weights int 1.4 hit 0.9",
+                               "请给 %stat 一个 %min 到 %max 之间的数字，或者 “reset”。示例：weights int 1.4 hit 0.9",
                                {{"%stat", request.word}, {"%min", Rules::Number(Rules::MIN_WEIGHT)},
                                 {"%max", Rules::Number(Rules::MAX_WEIGHT)}}));
         case Rules::Kind::ResetAll:
             CoaStatWeights::ResetAll(bot);
             Show(false);
             if (chat)
-                botAI->TellMaster(Text("coa_weights_reset", "Back to the usual weights of my specialization."));
+                botAI->TellMaster(Text("coa_weights_reset", "恢复为我这个专精的默认权重。"));
             return true;
         case Rules::Kind::Change:
             break;
@@ -139,6 +139,6 @@ bool CoaStatWeightsAction::Execute(Event event)
             CoaStatWeights::Set(bot, change.stat, change.weight);
     Show(chat);
     if (chat)
-        botAI->TellMaster(Text("coa_weights_set", "I will judge gear with these from now on, for this specialization."));
+        botAI->TellMaster(Text("coa_weights_set", "以后在这个专精下，我就按这些权重挑装备。"));
     return true;
 }

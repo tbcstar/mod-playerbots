@@ -1727,10 +1727,10 @@ namespace
             Player* bot = callers[urand(0, callers.size() - 1)];
             Guild* guild = sGuildMgr->GetGuildById(bot->GetGuildId());
             static char const* const calls[] = {
-                "<{}> is recruiting, all levels and classes welcome. /w me",
-                "<{}> looking for more people to level and run dungeons with, whisper me",
-                "friendly guild <{}> recruiting, we help with quests and crafting",
-                "<{}> recruiting! raids later, dungeons now. /w for invite",
+                "<{}> 正在招人，任何等级和职业都欢迎，密我",
+                "<{}> 想找更多人一起练级、打副本，密我",
+                "友善公会 <{}> 招人，任务和制造我们都帮忙",
+                "<{}> 招人！以后打团本，现在先打副本。密我要邀请",
             };
             static char const* const callsFr[] = {
                 "<{}> recrute, tous niveaux et toutes classes bienvenus, /w moi",

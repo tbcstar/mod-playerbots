@@ -38,6 +38,9 @@ int main()
            "takes no one below your level.");
     assert(Refusal("Roleon", 58, true, FRENCH).find("en dessous de ton niveau.") != std::string::npos);
     assert(Refusal("Roleon", 12, false, GERMAN).find("unter Stufe 15.") != std::string::npos);
+    assert(Refusal("Roleon", 12, false, CHINESE).find("Roleon 是 12 级") != std::string::npos);
+    assert(Refusal("Roleon", 12, false, CHINESE).find("低于 15 级的人。") != std::string::npos);
+    assert(Refusal("Roleon", 58, true, CHINESE).find("低于你等级的人。") != std::string::npos);
     assert(Refusal("Roleon", 12, false, 6) == Refusal("Roleon", 12, false, 0));
     return 0;
 }
