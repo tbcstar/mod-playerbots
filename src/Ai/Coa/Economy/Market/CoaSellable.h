@@ -31,6 +31,8 @@ std::unordered_set<uint32> LaterCraftedItems(std::function<bool(uint32)> const& 
 bool HasLaterReagent(SpellInfo const* spell);
 // What a bot may list at the auction house (crafted: made by its artisan during this visit).
 bool BotMayList(ItemTemplate const* proto, bool crafted);
+// What a bot may list at the auction house: BotMayList, and never equipment or transmog appearances.
+bool BotMayListAuction(ItemTemplate const* proto, bool crafted);
 
 } // namespace CoaEconomy::Sellable
 

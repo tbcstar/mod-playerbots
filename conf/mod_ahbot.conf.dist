@@ -391,6 +391,9 @@ AuctionHouseBot.Buyer.InstantBids = true
 #         a proportion of 1 with all others being zero, then when an auction is listed
 #         by a seller bot then 80% will be uncommon consumables and 20% will be normal
 #         containers.  This won't increase the total number of auctions.
+#        CoA: the bots never list equipment or transmog appearances. The Armor
+#        and Weapon proportions are 0, and even if raised the house and the
+#        random bots skip worn or wielded items and artifact-quality appearances.
 #
 #    AuctionHouseBot.ListProportion.ListMultipliedItemIDs
 #        Comma separated list of items in the format of "itemID:ListMultplier"
@@ -431,10 +434,10 @@ AuctionHouseBot.ListProportion.CategoryContainer.QualityArtifact = 0
 AuctionHouseBot.ListProportion.CategoryContainer.QualityHeirloom = 0
 
 AuctionHouseBot.ListProportion.CategoryWeapon.QualityPoor = 0
-AuctionHouseBot.ListProportion.CategoryWeapon.QualityNormal = 10
-AuctionHouseBot.ListProportion.CategoryWeapon.QualityUncommon = 40
-AuctionHouseBot.ListProportion.CategoryWeapon.QualityRare = 15
-AuctionHouseBot.ListProportion.CategoryWeapon.QualityEpic = 2
+AuctionHouseBot.ListProportion.CategoryWeapon.QualityNormal = 0
+AuctionHouseBot.ListProportion.CategoryWeapon.QualityUncommon = 0
+AuctionHouseBot.ListProportion.CategoryWeapon.QualityRare = 0
+AuctionHouseBot.ListProportion.CategoryWeapon.QualityEpic = 0
 AuctionHouseBot.ListProportion.CategoryWeapon.QualityLegendary = 0
 AuctionHouseBot.ListProportion.CategoryWeapon.QualityArtifact = 0
 AuctionHouseBot.ListProportion.CategoryWeapon.QualityHeirloom = 0
@@ -449,10 +452,10 @@ AuctionHouseBot.ListProportion.CategoryGem.QualityArtifact = 0
 AuctionHouseBot.ListProportion.CategoryGem.QualityHeirloom = 0
 
 AuctionHouseBot.ListProportion.CategoryArmor.QualityPoor = 0
-AuctionHouseBot.ListProportion.CategoryArmor.QualityNormal = 20
-AuctionHouseBot.ListProportion.CategoryArmor.QualityUncommon = 50
-AuctionHouseBot.ListProportion.CategoryArmor.QualityRare = 25
-AuctionHouseBot.ListProportion.CategoryArmor.QualityEpic = 2
+AuctionHouseBot.ListProportion.CategoryArmor.QualityNormal = 0
+AuctionHouseBot.ListProportion.CategoryArmor.QualityUncommon = 0
+AuctionHouseBot.ListProportion.CategoryArmor.QualityRare = 0
+AuctionHouseBot.ListProportion.CategoryArmor.QualityEpic = 0
 AuctionHouseBot.ListProportion.CategoryArmor.QualityLegendary = 0
 AuctionHouseBot.ListProportion.CategoryArmor.QualityArtifact = 0
 AuctionHouseBot.ListProportion.CategoryArmor.QualityHeirloom = 0

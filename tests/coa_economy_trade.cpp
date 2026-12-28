@@ -158,6 +158,24 @@ int main()
     assert(BotMayList(4, false, false, false));    // looted armor
     assert(BotMayList(7, false, false, false));    // looted cloth
 
+    // CoA auction house: bots never list equipment or transmog appearances, while crafts and the Trade channel keep
+    // BotMayList as it was.
+    assert(IsGearOrTransmog(2, 2, 13) && IsGearOrTransmog(4, 4, 5));       // a plain green sword, a blue chest
+    assert(IsGearOrTransmog(15, 6, 0) && IsGearOrTransmog(4, 7, 0));      // artifact appearance, heirloom
+    assert(IsGearOrTransmog(15, 1, 1));                                    // a worn item of another class
+    assert(!IsGearOrTransmog(7, 1, 0) && !IsGearOrTransmog(0, 0, 0));     // cloth, a looted potion
+    assert(!IsGearOrTransmog(1, 1, 18) && !IsGearOrTransmog(6, 1, 24));   // a bag, ammunition
+    assert(BotMayList(4, false, false, false));                            // the Trade channel still allows armour
+    assert(!BotMayListAtAuction(4, 2, 5, false, false, false));            // looted armour
+    assert(!BotMayListAtAuction(2, 4, 13, true, false, false));            // even crafted equipment
+    assert(!BotMayListAtAuction(15, 6, 0, true, false, false));            // artifact-quality transmog
+    assert(!BotMayListAtAuction(4, 7, 0, false, false, false));            // heirloom
+    assert(!BotMayListAtAuction(0, 0, 0, false, false, false));            // a looted potion
+    assert(!BotMayListAtAuction(7, 1, 0, false, true, false));             // a vendor good stays banned
+    assert(BotMayListAtAuction(0, 0, 0, true, false, false));              // a crafted potion
+    assert(BotMayListAtAuction(7, 1, 0, false, false, false));             // looted cloth
+    assert(BotMayListAtAuction(1, 2, 18, true, false, false));             // a crafted bag
+
     // A vendor with a few Silk Cloth does not make it a vendor good; one that sells a reagent at will does.
     assert(!VendorGood(7, false, true, false) && VendorGood(7, false, true, true) && !VendorGood(7, false, false, false));
     assert(VendorGood(4, false, true, false));     // looted armor some vendor sells: as before

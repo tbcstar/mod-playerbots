@@ -154,6 +154,15 @@ bool BotMayList(ItemTemplate const* proto, bool crafted)
            CoaEconomyRules::BotMayList(proto->Class, crafted, vendorGood, IsLaterExpansion(proto));
 }
 
+bool BotMayListAuction(ItemTemplate const* proto, bool crafted)
+{
+    bool const vendorGood = proto && CoaEconomyRules::VendorGood(proto->Class, crafted, IsVendorItem(proto->ItemId),
+                                                                 IsFreeVendorItem(proto->ItemId));
+    return proto && !Professions::IsRetiredItem(proto) &&
+           CoaEconomyRules::BotMayListAtAuction(proto->Class, proto->Quality, proto->InventoryType, crafted, vendorGood,
+                                               IsLaterExpansion(proto));
+}
+
 } // namespace CoaEconomy::Sellable
 
 void AddSC_coa_economy_sellable()

@@ -1095,6 +1095,9 @@ void AuctionHouseBot::PopulateItemCandidatesAndProportions()
         if (CoaEconomyRules::IsAmmo(itr->second.Class))
             continue;
 
+        // Equipment and transmog appearances are the players' market: the house bot never lists them.
+        if (CoaEconomyRules::IsGearOrTransmog(itr->second.Class, itr->second.Quality, itr->second.InventoryType))
+            continue;
 
         if (coaFilter.enabled && !coaFilter.Keeps(itr->second))
             continue;
@@ -1380,6 +1383,9 @@ uint32 AuctionHouseBot::GetRandomItemIDForListing()
 
 bool AuctionHouseBot::IsItemListableBySeller(ItemTemplate const* itemProto)
 {
+    if (!itemProto || CoaEconomyRules::IsGearOrTransmog(itemProto->Class, itemProto->Quality, itemProto->InventoryType))
+        return false;
+
     bool hasListProportion = false;
     for (ListProportionNode const& node : ItemListProportionNodesSeed)
         if (node.ItemClassID == itemProto->Class && node.ItemQualityID == itemProto->Quality && node.Proportion > 0)
@@ -1558,6 +1564,14 @@ void AuctionHouseBot::AddNewAuctions(std::vector<Player*> AHBPlayers, FactionSpe
                     if (debug_Out)
                         LOG_INFO("module", "AHSeller: Is listing item ID {} which is configured for {} multiples from ListMultipliedItemIDs", itemID, ItemListProportionMultipliedItemIDs[itemID]);
                 }
+            }
+
+            // Whatever chose this item (a pool built before a reload, a multiplied list), the house never lists
+            // equipment or transmog appearances.
+            if (CoaEconomyRules::IsGearOrTransmog(prototype->Class, prototype->Quality, prototype->InventoryType))
+            {
+                batchCount++;
+                continue;
             }
 
             Player* AHBplayer = AHBPlayers[urand(0, AHBPlayers.size() - 1)];

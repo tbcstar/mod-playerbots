@@ -600,8 +600,9 @@ namespace
             if (!CoaEconomyRules::TakesListingPlace(isProtected, protectedTaken, othersTaken, maxItems) ||
                 item->IsSoulBound() || item->IsInTrade())
                 return;
-            // Never its ammunition, the consumables it uses, a vendor good or an item CoA does not have.
-            if (!Sellable::BotMayList(item->GetTemplate(), false))
+            // Never its ammunition, the consumables it uses, a vendor good, an item CoA does not have, equipment or
+            // a transmog appearance.
+            if (!Sellable::BotMayListAuction(item->GetTemplate(), false))
                 return;
             // An artisan keeps the reagents of its recipes (Artisans.Stock), and the guild stock its kinds.
             if (Materials::KeepsInStock(bot, item, stock))
@@ -646,7 +647,7 @@ namespace
         };
         for (uint32 pass = 0; pass < CoaEconomyRules::ListingPasses; ++pass)
             ForEachBagItem(bot, [&](Item* item) { consider(item, pass); });
-        if (crafted && !loot.empty() && loot.front() == crafted && !Sellable::BotMayList(crafted->GetTemplate(), true))
+        if (crafted && !loot.empty() && loot.front() == crafted && !Sellable::BotMayListAuction(crafted->GetTemplate(), true))
             loot.erase(loot.begin());
 
         // An impatient bot undercuts more: 85 % to 105 % of the reference price.
@@ -1080,8 +1081,9 @@ namespace
     }
 
     // Start-up: a random bot's auction of what a bot may not list (ammunition, an item CoA does not have, a vendor
-    // good) goes back to it by mail, as when it ends unsold; a bidder gets its money back. Listings made before the
-    // rules (the auction clock keeps them alive across restarts) are cleaned this way; nothing is destroyed.
+    // good, equipment or a transmog appearance) goes back to it by mail, as when it ends unsold; a bidder gets its
+    // money back. The house bot's equipment and transmog auctions are withdrawn the same way. Listings made before
+    // the rules (the auction clock keeps them alive across restarts) are cleaned this way; nothing is destroyed.
     void TakeBackForbiddenListings()
     {
         uint32 taken = 0;
@@ -1089,7 +1091,7 @@ namespace
         // A bot's auction under half the real house's price goes back too, to be listed again at the right price:
         // random bots with BotAuctions.RealHousePrices, the house bot with its own key.
         bool const houseBotReal = CoaEconomy::Conf::Get<bool>("AuctionHouseBot.CoA.RealHousePrices", false);
-        uint32 const houseBotAccount = houseBotReal ? AccountMgr::GetId("AHBOT") : 0;
+        uint32 const houseBotAccount = AccountMgr::GetId("AHBOT");
         RealPrices::Multipliers const houseBotMultipliers =
             RealPrices::LoadMultipliers("AuctionHouseBot.CoA.RealPriceMultiplier");
         CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
@@ -1111,12 +1113,14 @@ namespace
                 bool const houseBot = houseBotAccount && account == houseBotAccount;
                 if (!randomBot && !houseBot)
                     continue;
-                if (randomBot && !Sellable::BotMayList(proto, true))
+                bool const gearOrTransmog =
+                    CoaEconomyRules::IsGearOrTransmog(proto->Class, proto->Quality, proto->InventoryType);
+                if ((randomBot && (!Sellable::BotMayList(proto, true) || gearOrTransmog)) || (houseBot && gearOrTransmog))
                 {
                     forbidden.push_back(auction);
                     continue;
                 }
-                if ((randomBot && settings.realHousePrices) || houseBot)
+                if ((randomBot && settings.realHousePrices) || (houseBot && houseBotReal))
                 {
                     uint64 const real = Artisans::FairPrice(proto, houseBot ? houseBotMultipliers : settings.multipliers);
                     if (real && auction->buyout && auction->itemCount &&

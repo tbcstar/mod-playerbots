@@ -419,6 +419,29 @@ inline bool BotMayList(std::uint32_t itemClass, bool crafted, bool soldByVendor,
     return itemClass != 0 || crafted;
 }
 
+// Equipment and transmog appearances are never listed by the bots, whatever their quality or source: weapons, armour,
+// every other worn or wielded item (bags and ammunition aside) and every artifact-quality appearance or heirloom
+// (quality 6 and above), including the cosmetic items whose class is not weapon or armour.
+inline bool IsGearOrTransmog(std::uint32_t itemClass, std::uint32_t quality, std::uint32_t inventoryType)
+{
+    constexpr std::uint32_t InventoryTypeNonEquip = 0, InventoryTypeBag = 18, InventoryTypeAmmo = 24;
+    constexpr std::uint32_t ItemClassWeapon = 2, ItemClassArmor = 4;
+    if (quality >= 6)
+        return true;
+    if (itemClass == ItemClassWeapon || itemClass == ItemClassArmor)
+        return true;
+    return inventoryType != InventoryTypeNonEquip && inventoryType != InventoryTypeBag && inventoryType != InventoryTypeAmmo;
+}
+
+// What a bot may put at the auction house: the trade rule above, and never equipment or transmog appearances.
+// BotMayList itself stays open to those items for the bots' crafts and Trade channel.
+inline bool BotMayListAtAuction(std::uint32_t itemClass, std::uint32_t quality, std::uint32_t inventoryType,
+                                bool crafted, bool soldByVendor, bool laterExpansion)
+{
+    return !IsGearOrTransmog(itemClass, quality, inventoryType) &&
+           BotMayList(itemClass, crafted, soldByVendor, laterExpansion);
+}
+
 // Which vendors make an item a vendor good. Anything loot brings: any vendor at all. A crafted item or a trade good:
 // only one that sells it at will (unlimited stock, standing in the world). One vendor with three Silk Cloth kept every
 // bot from listing its own: linen, wool, silk, mageweave, leathers and herbs piled up in the bags by the 100,000.
