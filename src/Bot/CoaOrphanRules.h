@@ -12,8 +12,8 @@
 // AiPlayerbot.CoaOrphanGroupReleaseDelay: a group of random bots whose player is gone (RandomPlayerbotMgr).
 namespace CoaOrphanRules
 {
-// Default of AiPlayerbot.CoaOrphanGroupReleaseDelay: one hour offline before the bots leave the group.
-inline constexpr std::uint32_t DefaultReleaseSeconds = 3600;
+// Default of AiPlayerbot.CoaOrphanGroupReleaseDelay: five minutes offline before the bots leave the group.
+inline constexpr std::uint32_t DefaultReleaseSeconds = 300;
 
 // otherHolder: a connected member that is no random bot (a player, a selfbot, an alt or addclass bot): never orphan.
 // characterOffline: a member that is a player's character, offline (the core keeps him in his raid).

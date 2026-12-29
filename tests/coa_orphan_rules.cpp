@@ -15,7 +15,7 @@ int main()
     assert(Orphan(false, false, true, true) && Left(false, false, true, true));
     // The report: /leave, then a logout (the bots' master cleared): orphan by the mark alone, 30 seconds.
     assert(Orphan(false, false, false, true) && Left(false, false, false, true));
-    // An offline player's group waits one hour by default before its random bots are released.
-    assert(DefaultReleaseSeconds == 3600);
+    // An offline player's group waits five minutes by default before its random bots are released.
+    assert(DefaultReleaseSeconds == 300);
     return 0;
 }

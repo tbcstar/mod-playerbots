@@ -1853,8 +1853,8 @@ AiPlayerbot.CoaRaidPlayerCooldown = 30
 # seconds, one group released at a time. Read again by ".reload config".
 # A group whose player left it (/leave) while its random bots stay together, still following him, is
 # released the same way after this delay or 30 seconds, whichever is shorter.
-# Default: 3600 (1 hour; 0 = the bots stay until their player comes back, as before)
-AiPlayerbot.CoaOrphanGroupReleaseDelay = 3600
+# Default: 300 (5 minutes; 0 = the bots stay until their player comes back, as before)
+AiPlayerbot.CoaOrphanGroupReleaseDelay = 300
 
 # Bots whisper their master each item they put on by themselves (loot, trade, regear: "Equipping [item]").
 # In a raid of 25 bots that is a lot of whispers. An item you ask for (e <item>) is always answered, and so is a trade from you.

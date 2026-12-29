@@ -149,9 +149,9 @@ void CoaStranded::Tick(PlayerbotAI* botAI)
     if (group && (group->isBGGroup() || group->isBFGroup() ||
                   (group->isLFGGroup() && sLFGMgr->GetState(group->GetGUID()) != lfg::LFG_STATE_NONE)))
         return;
-    // A player's group is released by RandomPlayerbotMgr after CoaOrphanGroupReleaseDelay (one hour by
-    // default), not by the shorter stranded fallback: otherwise an active bot in an instance would leave
-    // its offline player's group after StrandedMinutes.
+    // A player's group is released by RandomPlayerbotMgr after CoaOrphanGroupReleaseDelay (five minutes
+    // by default), not by the shorter stranded fallback: otherwise an active bot in an instance could
+    // leave its offline player's group after StrandedMinutes before that delay.
     if (sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && sRandomPlayerbotMgr.CoaIsOrphanGroup(group))
         return;
     NewRpgStatus const status = botAI->rpgInfo.GetStatus();
