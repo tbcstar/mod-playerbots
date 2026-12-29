@@ -1538,7 +1538,8 @@ std::unordered_set<std::string> GoneNames()
 }  // namespace CoaWorld
 
 std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const& levels,
-                                                      std::vector<uint32> const& guids)
+                                                      std::vector<uint32> const& guids,
+                                                      std::vector<bool> const& inWorld)
 {
     if (!settings.on || (!settings.floorPct && !settings.rerolls) || levels.empty())
         return {};
@@ -1547,12 +1548,19 @@ std::vector<std::size_t> CoaWorldPopulationLoginOrder(std::vector<uint32> const&
         if (bot && bot->IsInWorld())
             ++online[BandOf(bot->GetLevel())];
     time_t const now = time(nullptr);
+    static std::unordered_map<uint32, time_t> loadingSince;  // world thread only
+    for (std::size_t i = 0; i < guids.size() && i < inWorld.size(); ++i)
+        if (!Rules::LoggingIn(inWorld[i], sRandomPlayerbotMgr.GetPlayerBot(guids[i]) != nullptr,
+                              CoaWorldIsBotHeld(guids[i])))
+            loadingSince.erase(guids[i]);
+        else if (Rules::LoggingInCounts(now - loadingSince.try_emplace(guids[i], now).first->second))
+            ++online[BandOf(levels[i])];
     std::vector<bool> recent(guids.size(), false), back(guids.size(), false);
     {
         std::lock_guard<std::mutex> guard(timesLock);
         for (std::size_t i = 0; i < guids.size(); ++i)
         {
-            recent[i] = RecentlySent(guids[i], now);
+            recent[i] = Rules::LoginLast(RecentlySent(guids[i], now), i < inWorld.size() && inWorld[i]);
             back[i] = returning.contains(guids[i]);
         }
     }

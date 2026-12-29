@@ -160,6 +160,79 @@ int main()
         assert((LoginOrder(levels, none, apart, Floors(1000, 7)) == std::vector<std::size_t>{ 2, 0, 1, 3, 4, 5 }));
     }
 
+    // 1-19 has 147 bots online for a floor of 150, and four new characters wait offline. The list holds the characters
+    // already in the world too, ahead of them here: the next login is a waiting one, and a place freed three times
+    // takes three. The others keep their order.
+    {
+        Counts const online{ 147, 0, 105, 105, 377, 437, 329 };
+        std::vector<std::uint32_t> levels{ 60, 45 };
+        std::vector<bool> inWorld{ false, false };
+        for (int i = 0; i < 147; ++i)
+        {
+            levels.push_back(10);
+            inWorld.push_back(true);
+        }
+        for (int i = 0; i < 4; ++i)
+        {
+            levels.push_back(1);
+            inWorld.push_back(false);
+        }
+        std::vector<bool> last(levels.size());
+        for (std::size_t i = 0; i < levels.size(); ++i)
+            last[i] = LoginLast(false, inWorld[i]);
+        std::vector<std::size_t> logins;  // as AddRandomBots takes them: those in the world are refused
+        for (std::size_t i : LoginOrder(levels, last, online, Floors(1500, 7, true, 10), {}, true))
+            if (!inWorld[i])
+                logins.push_back(i);
+        assert((logins == std::vector<std::size_t>{ 149, 150, 151, 0, 1, 152 }));
+        assert(LoginLast(true, false) && !LoginLast(false, false));
+    }
+
+    // A server start: 60 characters drawn at a time, none in the world before the tenth draw. The band of 40-49 takes
+    // its floor first, not every place of each draw; the level 60 bots, with no floor, have theirs.
+    {
+        std::vector<std::uint32_t> levels;
+        for (int i = 0; i < 600; ++i)
+            levels.push_back(45);
+        for (int i = 0; i < 1800; ++i)
+            levels.insert(levels.begin() + (i * 4) % levels.size(), 60);
+        std::vector<bool> chosen(levels.size(), false);
+        std::uint32_t taken = 0;
+        for (int draw = 0; draw < 10; ++draw)
+        {
+            Counts online{};
+            for (std::size_t i = 0; i < levels.size(); ++i)
+                if (LoggingIn(chosen[i], false, false))
+                    ++online[BandOf(levels[i], true)];
+            int places = 60;
+            for (std::size_t i : LoginOrder(levels, chosen, online, Floors(1500, 7, true, 10), {}, true))
+                if (places && !chosen[i])
+                {
+                    chosen[i] = true;
+                    taken += levels[i] == 45;
+                    --places;
+                }
+        }
+        assert(taken >= 105 && taken < 300);  // 600 without LoggingIn
+        assert(!LoggingIn(true, true, false) && !LoggingIn(true, false, true) && !LoggingIn(false, false, false));
+    }
+
+    // A login that failed: the bot stays chosen and never loads. It holds its band's place for a while only, then the
+    // character that waits is first again.
+    {
+        std::vector<std::uint32_t> const levels{ 60, 5, 1 };  // offline, the one that failed, a new character
+        std::vector<bool> const last{ false, true, false };
+        auto first = [&](std::int64_t seconds)
+        {
+            Counts online{ 149, 0, 105, 105, 105, 105, 931 };
+            if (LoggingIn(true, false, false) && LoggingInCounts(seconds))
+                ++online[BandOf(5, true)];
+            return LoginOrder(levels, last, online, Floors(1500, 7, true, 10), {}, true).front();
+        };
+        assert(first(0) == 0 && first(LoggingInSeconds - 1) == 0);
+        assert(first(LoggingInSeconds) == 2 && first(86400) == 2);
+    }
+
     // The pace follows the number of bots.
     assert(RerollSeconds(1000, 10) == 864 && RerollSeconds(3000, 10) == 288 && RerollSeconds(0, 10) == 86400);
     assert(WantsReroll(3, 3, 100, 864, 864) && !WantsReroll(3, 3, 100, 863, 864));
