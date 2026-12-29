@@ -383,7 +383,6 @@ public:
             if (!CoaBotAccountGuard::PlayerControlAllowed() && !CoaBotAccountGuard::PlayerAddonControlAllowed() &&
                 !GET_PLAYERBOT_AI(player))
                 return true;
-                return true;
 
             CoaAltAddon::OnAddonWhisper(player, receiver, msg);
             return true;
