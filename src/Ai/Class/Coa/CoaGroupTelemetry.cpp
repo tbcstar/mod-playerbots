@@ -16,6 +16,7 @@
 
 #include "CoaSpecLookup.h"
 
+#include "CoaOrphanRules.h"
 #include "CoaSpecialization.h"
 #include "Config.h"
 #include "Group.h"
@@ -655,7 +656,7 @@ public:
         sPlayerbotAIConfig.coaThreatHold = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaThreatHold", 90);
         sPlayerbotAIConfig.coaTankThreatBonus = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaTankThreatBonus", 0);
         sPlayerbotAIConfig.coaTankOpenerSeconds = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaTankOpenerSeconds", 2);
-        sPlayerbotAIConfig.coaOrphanGroupReleaseDelay = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaOrphanGroupReleaseDelay", 300);
+        sPlayerbotAIConfig.coaOrphanGroupReleaseDelay = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaOrphanGroupReleaseDelay", CoaOrphanRules::DefaultReleaseSeconds);
         sPlayerbotAIConfig.coaTellEquipUpgrades = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaTellEquipUpgrades", false);
         sPlayerbotAIConfig.coaRulesetForBots = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaRulesetForBots", false);
         sPlayerbotAIConfig.coaRulesetHighRiskPct = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaRulesetHighRiskPct", 30);

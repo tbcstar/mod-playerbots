@@ -149,6 +149,11 @@ void CoaStranded::Tick(PlayerbotAI* botAI)
     if (group && (group->isBGGroup() || group->isBFGroup() ||
                   (group->isLFGGroup() && sLFGMgr->GetState(group->GetGUID()) != lfg::LFG_STATE_NONE)))
         return;
+    // A player's group is released by RandomPlayerbotMgr after CoaOrphanGroupReleaseDelay (one hour by
+    // default), not by the shorter stranded fallback: otherwise an active bot in an instance would leave
+    // its offline player's group after StrandedMinutes.
+    if (sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && sRandomPlayerbotMgr.CoaIsOrphanGroup(group))
+        return;
     NewRpgStatus const status = botAI->rpgInfo.GetStatus();
     bool const idleRpg = status == RPG_IDLE || status == RPG_REST;
     // A stillness the bot means (the city life of 3.3, fishing, a craft, an inn): never broken. A capital is

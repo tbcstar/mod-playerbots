@@ -4962,6 +4962,14 @@ void RandomPlayerbotMgr::OnPlayerLogout(Player* player)
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
         if (botAI && player == botAI->GetMaster())
         {
+            // Mark the group before the logout may remove the player from a party: the bots must still be
+            // recognized as a player's group and released after CoaOrphanGroupReleaseDelay.
+            if (Group* group = bot->GetGroup())
+                if (!group->isBGGroup() && !group->isBFGroup() && !group->isLFGGroup())
+                {
+                    std::lock_guard<std::mutex> guard(coaPlayerGroupsLock);
+                    coaPlayerGroups.insert(group->GetGUID().GetCounter());
+                }
             botAI->SetMaster(nullptr);
             if (!bot->InBattleground())
             {
