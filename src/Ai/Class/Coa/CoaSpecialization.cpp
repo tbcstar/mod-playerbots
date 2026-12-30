@@ -18,6 +18,7 @@
 #include "CoaRaidRoles.h"
 #include "CoaReborn.h"
 #include "CoaTankDifficultyRules.h"
+#include "CityDuels.h"
 #include "Channel.h"
 #include "Chat.h"
 #include "Config.h"
@@ -983,6 +984,33 @@ static bool CoaRecruitNeedsRebuild(Player* master, Player* bot, uint32 levelTole
     return blocksFinder || std::abs(int32(bot->GetLevel()) - int32(master->GetLevel())) > int32(levelTolerance);
 }
 
+// Player recruitment comes before the city duels: CityDuels holds its duellists out of FindCoaRecruit's reach
+// (RandomBotLevelMgr::IsHeld), so a player could be told there is no free bot while the bots of the level duel at the
+// gate. When a search finds nobody, the duellists it could have taken are handed back and the search runs again.
+// Mirrors the filters of FindCoaRecruit that concern a duellist: class, guild, level scope and kept level.
+static uint32 CoaYieldCityDuels(Player* master, CoaRole role, uint8 classId, uint32 levelTolerance, uint32 onlyGuildId,
+                                CoaRecruitScope scope)
+{
+    bool const hard = role == CoaRole::Tank && CoaHardContent(master);
+    return CityDuels::ReleaseForRecruit(master, [&](Player* bot)
+    {
+        if (!bot || !(IsCoaBot(bot) || IsStockClass(bot->getClass())))
+            return false;
+        if (classId && bot->getClass() != classId)
+            return false;
+        if (onlyGuildId && bot->GetGuildId() != onlyGuildId)
+            return false;
+        if (scope == CoaRecruitScope::SameBand && !CoaFinderLevelRules::SameBand(master->GetLevel(), bot->GetLevel()))
+            return false;
+        if (scope == CoaRecruitScope::AdjacentBorrow &&
+            (!CoaFinderLevelRules::CanBorrowAdjacent(master->GetLevel(), bot->GetLevel()) || !FitsRole(bot, role, hard)))
+            return false;
+        if (CoaRecruitKeepsLevel(master, bot) && CoaRecruitNeedsRebuild(master, bot, levelTolerance, scope))
+            return false;
+        return true;
+    });
+}
+
 Player* FindCoaRecruit(Player* master, CoaRole role, uint8 classId, std::set<ObjectGuid> const& skip, bool& chosenFits,
                        uint32 levelTolerance, uint32 onlyGuildId, bool noInstance, CoaRecruitScope scope)
 {
@@ -1371,10 +1399,14 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
     bool chosenFits = false;
     CoaRecruitScope chosenScope = CoaRecruitScope::SameBand;
     Player* chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance, chosenScope);
+    if (!chosen && CoaYieldCityDuels(master, role, classId, 0, onlyGuildId, chosenScope))
+        chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance, chosenScope);
     if (!chosen && CoaBorrowAllowed(master))
     {
         chosenScope = CoaRecruitScope::AdjacentBorrow;
         chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance, chosenScope);
+        if (!chosen && CoaYieldCityDuels(master, role, classId, 0, onlyGuildId, chosenScope))
+            chosen = FindCoaRecruit(master, role, classId, {}, chosenFits, 0, onlyGuildId, noInstance, chosenScope);
     }
     if (!chosen)
     {
@@ -2249,10 +2281,20 @@ void CoaLfgHeard(Player* player, std::string const& message, Channel* channel)
             // left. Elsewhere, and for a player without a guild, the search is the one of 3.6.0: a guild bot far
             // from the player's level would be rebuilt at it.
             Player* bot = nullptr;
+            auto findOffered = [&](uint32 onlyGuildId) -> Player*
+            {
+                bool foundFits = false;
+                Player* found = FindCoaRecruit(player, role, classId, skip, foundFits, settings.levelRange, onlyGuildId);
+                if (!found &&
+                    CoaYieldCityDuels(player, role, classId, settings.levelRange, onlyGuildId, CoaRecruitScope::Any))
+                    found = FindCoaRecruit(player, role, classId, skip, foundFits, settings.levelRange, onlyGuildId);
+                fits = foundFits;
+                return found;
+            };
             if (uint32 const guildId = CoaRecruitKeepsLevels(player) ? player->GetGuildId() : 0)
-                bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange, guildId);
+                bot = findOffered(guildId);
             if (!bot)
-                bot = FindCoaRecruit(player, role, classId, skip, fits, settings.levelRange);
+                bot = findOffered(0);
             if (!bot)
                 break;
             skip.insert(bot->GetGUID());

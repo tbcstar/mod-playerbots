@@ -111,6 +111,9 @@ bool Running = false;  // pairs exist: Enable = 0 releases them once
 // as soon as they can, for PendingBackSeconds. Before, they stayed at the spot and wandered off in Elwynn or Durotar
 // at level 60.
 constexpr time_t PendingBackSeconds = 15 * MINUTE;
+// After a real player recruited: how long the city takes no new pair, so the released bots stay free for the next
+// recruit call (the addon asks once per slot of a party or raid).
+constexpr time_t RecruitPauseSeconds = 60;
 struct PendingBack
 {
     ObjectGuid guid;
@@ -562,6 +565,43 @@ bool IsDuellist(ObjectGuid guid)
 {
     std::lock_guard<std::mutex> guard(DuellistsLock);
     return Duellists.count(guid) != 0;
+}
+
+uint32 ReleaseForRecruit(Player* master, std::function<bool(Player*)> const& wanted)
+{
+    if (!master)
+        return 0;
+    uint32 released = 0;
+    time_t const now = time(nullptr);
+    for (City& city : Cities)
+    {
+        if (city.team != master->GetTeamId())
+            continue;
+        bool yielded = false;
+        for (size_t i = 0; i < city.pairs.size();)
+        {
+            Pair const& pair = city.pairs[i];
+            Player* const a = Find(pair.a);
+            Player* const b = Find(pair.b);
+            if (!(a && (!wanted || wanted(a))) && !(b && (!wanted || wanted(b))))
+            {
+                ++i;
+                continue;
+            }
+            ObjectGuid const first = pair.a, second = pair.b;
+            // Not sent home: a teleport would hide them from the recruit search right after this call.
+            ReleasePair(city, pair, false, "a real player recruits");
+            for (ObjectGuid const guid : { first, second })
+                if (Player* bot = Find(guid); bot && bot->getAttackers().empty())
+                    bot->CombatStop(true);
+            ++released;
+            yielded = true;
+            city.pairs.erase(city.pairs.begin() + i);
+        }
+        if (yielded)
+            city.nextFill = now + RecruitPauseSeconds;
+    }
+    return released;
 }
 
 void ReleaseAll(bool sendBack)

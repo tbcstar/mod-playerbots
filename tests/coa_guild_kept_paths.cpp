@@ -235,6 +235,19 @@ int main()
         std::puts("city duels: take the bots of a player online");
         ++errors;
     }
+    // Player recruitment comes before the duels: a failed search hands back the duellists it could take, the city
+    // pauses, and the search runs again.
+    std::string const yieldDuels = Body("Bot/CityDuels.cpp", "uint32 ReleaseForRecruit(");
+    std::string const recruitBot = Body("Ai/Class/Coa/CoaSpecialization.cpp", "bool RecruitCoaBot(");
+    std::string const lfgHeard = Body("Ai/Class/Coa/CoaSpecialization.cpp", "void CoaLfgHeard(");
+    if (yieldDuels.empty() || yieldDuels.find("ReleasePair(city, pair, false, \"a real player recruits\")") == std::string::npos ||
+        yieldDuels.find("city.nextFill = now + RecruitPauseSeconds") == std::string::npos ||
+        recruitBot.find("CoaYieldCityDuels(") == std::string::npos ||
+        lfgHeard.find("CoaYieldCityDuels(") == std::string::npos)
+    {
+        std::puts("city duels: a real player recruiting takes the duellists first");
+        ++errors;
+    }
     std::string const doing = indented("        CoaWorldFreeRules::Doing DoingOf(", "\n        }\n");
     std::string const leaves = indented("    bool MayLeaveWorld(", "\n    }\n");
     if (doing.empty() || leaves.empty() || recovery.empty() || has(doing, "LeftToItsPlayers(") ||
