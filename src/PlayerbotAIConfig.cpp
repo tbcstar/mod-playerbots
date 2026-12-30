@@ -14,6 +14,7 @@
 #include "CoaLive.h"
 #include "CoaOrphanRules.h"
 #include "CoaSpecialization.h"
+#include "CoaStandbyIdleRules.h"
 #include "Config.h"
 #include "ItemTemplate.h"
 #include "NewRpgInfo.h"
@@ -881,6 +882,8 @@ bool PlayerbotAIConfig::Initialize()
     CoaBotRaces::Load();
     coaSpecRotations = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaSpecRotations", true);
     coaStandbyPool = sConfigMgr->GetOption<bool>("AiPlayerbot.CoaStandbyPool", true, false);
+    coaStandbyIdleReturnMinutes =
+        sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaStandbyIdleReturnMinutes", CoaStandbyIdleRules::DefaultReturnMinutes);
     coaHealerManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHealerManaReserve", 35);
     coaCasterManaReserve = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaCasterManaReserve", 15);
     coaHealerHeavyAttackPct = sConfigMgr->GetOption<uint32>("AiPlayerbot.CoaHealerHeavyAttackPct", 15);

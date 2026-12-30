@@ -432,6 +432,9 @@ public:
     // AiPlayerbot.CoaStandbyPool: online random bots stay parked in the world until a real player recruits them,
     // queues for a battleground/arena, or queues for a dungeon finder. No open-world AI activity.
     bool coaStandbyPool = true;
+    // AiPlayerbot.CoaStandbyIdleReturnMinutes: a pool bot left idle after being used goes back to its parking spot
+    // after this many minutes. 0 turns the return off.
+    uint32 coaStandbyIdleReturnMinutes = 5;
     uint32 coaHealerManaReserve;
     uint32 coaCasterManaReserve;
     uint32 coaHealerHeavyAttackPct;

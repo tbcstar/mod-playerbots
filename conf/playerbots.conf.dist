@@ -3488,6 +3488,16 @@ AiPlayerbot.CoaWorld.Density.Enable = 1
 
 AiPlayerbot.CoaStandbyPool = 1
 
+#    AiPlayerbot.CoaStandbyIdleReturnMinutes
+#        Description: After a real player is done with a standby pool bot and it is left idle again (kicked from the
+#                     party, or its group released), the bot walks no AI, so it stays where it was left (usually the
+#                     capital). After this many minutes idle it is put back at the parking spot it had before, still
+#                     in the standby pool and ready to be recruited. 0 turns the return off.
+#        Default:     5 - minutes
+#                     0 - off
+
+AiPlayerbot.CoaStandbyIdleReturnMinutes = 5
+
 #    AiPlayerbot.CoaWorld.Density.FarSharePct
 #    AiPlayerbot.CoaWorld.Density.RetirePerMinute
 #    AiPlayerbot.CoaWorld.Density.NearRange

@@ -619,6 +619,10 @@ public:
     bool HasPlayerNearby(WorldPosition* pos, float range = sPlayerbotAIConfig.reactDistance);
     bool HasPlayerNearby(float range = sPlayerbotAIConfig.reactDistance);
     bool AllowActive(ActivityType activityType);
+    // Standby pool (AiPlayerbot.CoaStandbyPool): runs no open-world AI and is not held by a queue, a group or a wake.
+    bool CoaStandbyEngaged();
+    // Puts a pool bot used by a player back at its parking spot after AiPlayerbot.CoaStandbyIdleReturnMinutes idle.
+    void CoaStandbyIdleTick();
     bool AllowActivity(ActivityType activityType = ALL_ACTIVITY, bool checkNow = false);
     bool IsActivityAllowedCached() const { return allowActive[ALL_ACTIVITY]; }
     uint32 AutoScaleActivity(uint32 mod);
@@ -771,6 +775,17 @@ public:
     // CoA World (AiBudgetMs, CoaWorldAiBudget): skipped its AI last tick, and the time it has waited.
     bool coaBudgetSkipped = false;
     uint32 coaBudgetWaitMs = 0;
+    // CoA World (CoaStandbyIdleReturn): the parking spot where the bot waited before a player took it, when it last
+    // became idle in the pool, whether it was already put back there, and the last look (getMSTime).
+    bool coaStandbyHomeSet = false;
+    uint32 coaStandbyHomeMap = 0;
+    float coaStandbyHomeX = 0.0f;
+    float coaStandbyHomeY = 0.0f;
+    float coaStandbyHomeZ = 0.0f;
+    float coaStandbyHomeO = 0.0f;
+    uint32 coaStandbyIdleSince = 0;
+    bool coaStandbyReturnedHome = false;
+    uint32 coaStandbyIdleCheckAt = 0;
 };
 
 #endif

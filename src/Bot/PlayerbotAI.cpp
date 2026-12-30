@@ -36,6 +36,7 @@
 #include "CoaFishingGear.h"
 #include "CoaKnockbackCeilingRules.h"
 #include "CoaSafeMoveRules.h"
+#include "CoaStandbyIdleRules.h"
 #include "CoaBotWhy.h"
 #include "CoaStranded.h"
 #include "CoaMoveAudit.h"
@@ -784,6 +785,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 
     // Update the bot's group status (moved to helper function)
     UpdateAIGroupMaster();
+    // A pool bot left idle after a player used it goes back to its parking spot after a while (CoaStandbyIdleReturn).
+    CoaStandbyIdleTick();
     // The end of a Main Tank bar order and a stale main tank flag, before the engine runs (RC11).
     CoaTankOrderTick(this);
     // The loot pet of an alt (AiPlayerbot.AltLootCompanion).
@@ -6060,6 +6063,94 @@ bool PlayerbotAI::HasPlayerNearby(float range)
     return HasPlayerNearby(&botPos, range);
 };
 
+bool PlayerbotAI::CoaStandbyEngaged()
+{
+    // Standby pool (AiPlayerbot.CoaStandbyPool): the bot is needed when its real player master is with it, when its
+    // group holds a real player or that player's bot on the same map, or when it is in a battleground or dungeon (also
+    // a queue or dungeon finder state). CoaStandbyUpdateDemand wakes the bots a real player queue still needs.
+    if (Player* master = GetMaster())
+    {
+        PlayerbotAI* masterAI = GET_PLAYERBOT_AI(master);
+        if (!masterAI || IsSelfBot(master))
+            return true;
+    }
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
+        {
+            Player* member = gref->GetSource();
+            if (!member || !member->IsInWorld() || member->GetMapId() != bot->GetMapId() || member == bot)
+                continue;
+            PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+            if (!memberAI || memberAI->HasGameClientMaster())
+                return true;
+        }
+    if (!WorldPosition(bot).isOverworld())
+        return true;
+    if (bot->InBattlegroundQueue())
+        return true;
+    Group* group = bot->GetGroup();
+    if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE ||
+        (group && sLFGMgr->GetState(group->GetGUID()) != lfg::LFG_STATE_NONE))
+        return true;
+    if (sRandomPlayerbotMgr.CoaStandbyIsAwake(bot))
+        return true;
+    return false;
+}
+
+void PlayerbotAI::CoaStandbyIdleTick()
+{
+    uint32 const minutes = sPlayerbotAIConfig.coaStandbyIdleReturnMinutes;
+    if (!bot || !sPlayerbotAIConfig.coaStandbyPool || !minutes || !sRandomPlayerbotMgr.IsRandomBot(bot))
+        return;
+    uint32 const now = getMSTime();
+    if (coaStandbyIdleCheckAt && getMSTimeDiff(coaStandbyIdleCheckAt, now) < CoaStandbyIdleRules::CheckIntervalMs)
+        return;
+    coaStandbyIdleCheckAt = now;
+
+    // A held bot (city duels, an event, a bench), a grouped bot (its group is released by CoaReleaseOrphanGroups) and
+    // an engaged bot are not idle in the pool: any of those starts the idle time over.
+    if (CoaStandbyEngaged() || bot->GetGroup() || RandomBotLevelMgr::IsHeld(bot->GetGUID()))
+    {
+        coaStandbyIdleSince = 0;
+        coaStandbyReturnedHome = false;
+        return;
+    }
+
+    // The first place a bot is seen parked is where it waits for a player; that is its parking spot for this session.
+    if (!coaStandbyHomeSet)
+    {
+        coaStandbyHomeSet = true;
+        coaStandbyHomeMap = bot->GetMapId();
+        coaStandbyHomeX = bot->GetPositionX();
+        coaStandbyHomeY = bot->GetPositionY();
+        coaStandbyHomeZ = bot->GetPositionZ();
+        coaStandbyHomeO = bot->GetOrientation();
+    }
+    if (!coaStandbyIdleSince)
+        coaStandbyIdleSince = now;
+    if (!CoaStandbyIdleRules::ReturnDue(coaStandbyHomeSet, coaStandbyReturnedHome, coaStandbyIdleSince, now,
+                                        minutes * 60000u))
+        return;
+
+    // Wait until the bot can be moved without breaking a fight, a flight, a transport or a teleport in progress.
+    if (!bot->IsInWorld() || !bot->IsAlive() || bot->IsBeingTeleported() || bot->IsDuringRemoveFromWorld() ||
+        bot->IsInFlight() || bot->GetTransport() || bot->IsInCombat() || bot->InBattleground() ||
+        !bot->getAttackers().empty())
+        return;
+    if (CoaStandbyIdleRules::AtHome(bot->GetMapId(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
+                                    coaStandbyHomeMap, coaStandbyHomeX, coaStandbyHomeY, coaStandbyHomeZ))
+    {
+        coaStandbyReturnedHome = true;
+        return;
+    }
+    if (bot->TeleportTo(coaStandbyHomeMap, coaStandbyHomeX, coaStandbyHomeY, coaStandbyHomeZ, coaStandbyHomeO))
+    {
+        coaStandbyReturnedHome = true;
+        LOG_INFO("playerbots", "Standby pool: returned idle bot {} to its parking spot on map {} after {} min idle",
+                 bot->GetName(), coaStandbyHomeMap, minutes);
+    }
+}
+
 bool PlayerbotAI::AllowActive(ActivityType activityType)
 {
     // bot is in an invalid state, not safe to process
@@ -6081,40 +6172,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
     // or LFG group a real player waits in). Everything else returns to the pool.
     if (sPlayerbotAIConfig.coaStandbyPool)
     {
-        bool engaged = false;
-        if (Player* master = GetMaster())
-        {
-            PlayerbotAI* masterAI = GET_PLAYERBOT_AI(master);
-            if (!masterAI || IsSelfBot(master))
-                engaged = true;
-        }
-        if (!engaged)
-        {
-            if (Group* group = bot->GetGroup())
-                for (GroupReference* gref = group->GetFirstMember(); gref && !engaged; gref = gref->next())
-                {
-                    Player* member = gref->GetSource();
-                    if (!member || !member->IsInWorld() || member->GetMapId() != bot->GetMapId() || member == bot)
-                        continue;
-                    PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
-                    if (!memberAI || memberAI->HasGameClientMaster())
-                        engaged = true;
-                }
-        }
-        if (!engaged && !WorldPosition(bot).isOverworld())
-            engaged = true;
-        if (!engaged && bot->InBattlegroundQueue())
-            engaged = true;
-        if (!engaged)
-        {
-            Group* group = bot->GetGroup();
-            if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE ||
-                (group && sLFGMgr->GetState(group->GetGUID()) != lfg::LFG_STATE_NONE))
-                engaged = true;
-        }
-        if (!engaged && sRandomPlayerbotMgr.CoaStandbyIsAwake(bot))
-            engaged = true;
-        if (!engaged)
+        if (!CoaStandbyEngaged())
         {
             if (activityType == ALL_ACTIVITY)
                 coaForcedActive = false;
