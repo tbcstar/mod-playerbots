@@ -1033,7 +1033,8 @@ AiPlayerbot.EndFishingWithMaster = 30.0
 AiPlayerbot.RandomBotRandomPassword = 0
 
 # randombots 的最低和最高等级
-AiPlayerbot.RandomBotMinLevel = 1
+# 2026-12-31：下限由 1 提到 10，不再生成 1-9 级机器人，原低等级档份额并入 60 级档。
+AiPlayerbot.RandomBotMinLevel = 10
 AiPlayerbot.RandomBotMaxLevel = 60
 
 # 将 randombot 最高等级与在线玩家的最高等级同步
@@ -1284,29 +1285,36 @@ AiPlayerbot.LevelBrackets.Dynamic.SyncFactions = 0
 #        Description: The desired percentage of Alliance bots that should fall into bracket X.
 #
 # EXAMPLE:
-#   The default configuration below defines 9 brackets: Range1 covers levels 1-9, Range2 covers
-#   levels 10-19, Range3 covers levels 20-29, and so on.
+#   The default configuration below defines 8 brackets: Range1 (levels 1-9) is disabled with
+#   Pct = 0, Range2 covers levels 10-19, Range3 covers levels 20-29, and so on, and Range8
+#   covers level 60.
 #
 #   To customize or add a new bracket (for example, to isolate level 60 in its own bracket):
 #       - Set Range7.Lower = 60 and Range7.Upper = 60, then adjust the Pct values for Range6 and
 #         Range8 accordingly.
 #
-#   To add an extra bracket beyond the default 9:
+#   To add an extra bracket beyond the default 8:
 #       1. Increase AiPlayerbot.LevelBrackets.NumRanges to the desired number.
 #       2. Add configuration lines for the new RangeX.Lower, RangeX.Upper, and RangeX.Pct.
 #
 # NOTE: The sum of all Pct values for the Alliance brackets must equal 100.
 #
-# CoA 新服（2026-11-21）：练级档机器人加倍，用来陪玩家打副本、战场和副本查找器。
-#   Range1(1-9) 2%、Range2(10-19) 12%、Range3(20-29) 15%、Range4(30-39) 16%、
-#   Range5(40-49) 16%、Range6(50-54) 15%、Range7(55-59) 14%、Range8(60) 10%。
-#   机器人总数 320（MinRandomBots 210），10-59 级占 88% 约 282 只，原来 200 只里的 152 只，
-#   即练级档人口 1.85 倍；60 级留 10% 约 32 只给满级内容。要严格 2 倍把 MaxRandomBots 设 350。
-#   要改比例，8 个 Pct 之和必须正好 100（ClampAndBalanceBrackets 只补不削）。
+# CoA 现行分布（2026-12-31）：取消 1-9 级档，该档 7% 并入 60 级档。
+#   Range1(1-9) 0%（已停用）、Range2(10-19) 10%、Range3(20-29) 10%、Range4(30-39) 11%、
+#   Range5(40-49) 11%、Range6(50-54) 9%、Range7(55-59) 10%、Range8(60) 39%。
+#   Range1 的 Pct 必须留 0：RandomBotMinLevel=10 之后它的下限被抬到 10、上限仍是 9，
+#   ClampAndBalanceBrackets 会把越界档的 Pct 清零，而且该档不参与「补到 100」的循环
+#   （只补不削），所以关档只能靠显式的 0，多出来的份额要自己加到 Range8。
+#   库里已经存在的 1-9 级机器人，会在下一轮等级档巡检时被就近搬进 10-19 档；
+#   它们的等级由 AdjustBotToRange 重新随机（FreshStart 打开时低档 bots 会被送到起始区）。
+#   8 个 Pct 之和必须正好 100（ClampAndBalanceBrackets 只补不削）。
+#   历史备注（2026-11-21）：曾把练级档加倍（1-9 2%、10-19 12%、20-29 15%、30-39 16%、
+#   40-49 16%、50-54 15%、55-59 14%、60 10%，机器人总数 320）用于陪伴副本/战场/随机本。
 #
+# 已停用：不再部署 1-9 级机器人，份额已并入下面的 Range8（39%）。
 AiPlayerbot.LevelBrackets.Alliance.Range1.Lower = 1
 AiPlayerbot.LevelBrackets.Alliance.Range1.Upper = 9
-AiPlayerbot.LevelBrackets.Alliance.Range1.Pct   = 7
+AiPlayerbot.LevelBrackets.Alliance.Range1.Pct   = 0
 AiPlayerbot.LevelBrackets.Alliance.Range2.Lower = 10
 AiPlayerbot.LevelBrackets.Alliance.Range2.Upper = 19
 AiPlayerbot.LevelBrackets.Alliance.Range2.Pct   = 10
@@ -1327,7 +1335,7 @@ AiPlayerbot.LevelBrackets.Alliance.Range7.Upper = 59
 AiPlayerbot.LevelBrackets.Alliance.Range7.Pct   = 10
 AiPlayerbot.LevelBrackets.Alliance.Range8.Lower = 60
 AiPlayerbot.LevelBrackets.Alliance.Range8.Upper = 60
-AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 32
+AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 39
 ##############################################
 # Horde Level Brackets Configuration
 ##############################################
@@ -1343,8 +1351,9 @@ AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 32
 #        Description: The desired percentage of Horde bots that should fall into bracket X.
 #
 # EXAMPLE:
-#   The default configuration below defines 9 brackets: Range1 covers levels 1-9, Range2 covers
-#   levels 10-19, Range3 covers levels 20-29, and so on.
+#   The default configuration below defines 8 brackets: Range1 (levels 1-9) is disabled with
+#   Pct = 0, Range2 covers levels 10-19, Range3 covers levels 20-29, and so on, and Range8
+#   covers level 60.
 #
 #   To customize or add a new bracket (for example, to isolate level 70 in its own bracket):
 #       - Set Range8.Lower = 70 and Range8.Upper = 70, then adjust the Pct values for the adjacent
@@ -1352,9 +1361,10 @@ AiPlayerbot.LevelBrackets.Alliance.Range8.Pct   = 32
 #
 # NOTE: The sum of all Pct values for the Horde brackets must equal 100.
 #
+# 已停用：同 Alliance，不再部署 1-9 级机器人，份额已并入 Range8（39%）。
 AiPlayerbot.LevelBrackets.Horde.Range1.Lower = 1
 AiPlayerbot.LevelBrackets.Horde.Range1.Upper = 9
-AiPlayerbot.LevelBrackets.Horde.Range1.Pct   = 7
+AiPlayerbot.LevelBrackets.Horde.Range1.Pct   = 0
 AiPlayerbot.LevelBrackets.Horde.Range2.Lower = 10
 AiPlayerbot.LevelBrackets.Horde.Range2.Upper = 19
 AiPlayerbot.LevelBrackets.Horde.Range2.Pct   = 10
@@ -1375,7 +1385,7 @@ AiPlayerbot.LevelBrackets.Horde.Range7.Upper = 59
 AiPlayerbot.LevelBrackets.Horde.Range7.Pct   = 10
 AiPlayerbot.LevelBrackets.Horde.Range8.Lower = 60
 AiPlayerbot.LevelBrackets.Horde.Range8.Upper = 60
-AiPlayerbot.LevelBrackets.Horde.Range8.Pct   = 32
+AiPlayerbot.LevelBrackets.Horde.Range8.Pct   = 39
 ##############################################
 # Level Reset
 ##############################################
