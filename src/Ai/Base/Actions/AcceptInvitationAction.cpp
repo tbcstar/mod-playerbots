@@ -89,15 +89,17 @@ bool AcceptInvitationAction::AcceptNow()
         return false;
     }
 
-    // CoaBotGroupRules: four bots at most beside a player, in a party or in a raid. The invitation of one more is
-    // declined, whatever the path (a hand invitation, an alt bot, a bot inviting into the player's raid). An offered
-    // bot (dungeon finder) fills a party of five at most and is not counted against it.
-    if (!offered && !CoaGroupAllowsAnotherBot(grp))
+    // CoaBotGroupRules: four bots at most beside a player, in a party or in a raid, the other real players of the raid
+    // bringing their own four. The invitation of one more is declined, whatever the path (a hand invitation, an alt bot,
+    // a bot inviting into the player's group). An offered bot (dungeon finder) fills a party of five at most and is not
+    // counted against it.
+    if (!offered && !CoaAllowsAnotherBot(inviter))
     {
         if (inviter->GetSession())
             ChatHandler(inviter->GetSession()).SendSysMessage("|cffff8000[SquidBots]|r 一个玩家最多只能带 " +
                                                              std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
-                                                             " 个机器人（队伍或团队里都算），你的队伍已经带满了。");
+                                                             " 个机器人（队伍或团队里都算），你已经带满了。" +
+                                                             "团队里其他真人玩家可以各自带 4 个。");
         WorldPacket data(SMSG_GROUP_DECLINE, 10);
         data << bot->GetName();
         inviter->SendDirectMessage(&data);

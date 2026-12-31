@@ -105,18 +105,19 @@ public:
         }
 
         // CoaBotGroupRules: four bots at most beside a player, whatever the path (".playerbots bot add", "bot login",
-        // a mission's alt coming back): the group holds that player, so the fifth bot is refused here.
-        if (!CoaGroupAllowsAnotherBot(group))
+        // a mission's alt coming back), the other real players of the raid bringing their own four.
+        if (!CoaAllowsAnotherBot(bot))
         {
-            LOG_INFO("playerbots", "GroupInviteOperation: {} holds {} bots already, {} not added", bot->GetName(),
-                     CoaBotMembersInGroup(group), target->GetName());
+            LOG_INFO("playerbots", "GroupInviteOperation: {} brings {} bots already, {} not added", bot->GetName(),
+                     CoaBotMembersOfPlayer(group, bot), target->GetName());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
                 if (Player* member = ref->GetSource())
                     if (IsRealPlayer(member) && member->GetSession())
                         ChatHandler(member->GetSession())
                             .SendSysMessage("|cffff8000[SquidBots]|r 一个玩家最多只能带 " +
                                             std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
-                                            " 个机器人（队伍或团队里都算），" + target->GetName() + " 没能加入队伍。");
+                                            " 个机器人（队伍或团队里都算），" + target->GetName() + " 没能加入队伍。" +
+                                            "团队里其他真人玩家可以各自带 4 个。");
             return false;
         }
 

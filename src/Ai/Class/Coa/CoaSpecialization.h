@@ -197,13 +197,14 @@ enum class CoaRecruitScope
 
 // Recruits a free random bot for the role, of that class when classId is not 0.
 // onlyGuildId: only a bot of that guild (0: any); noInstance: never a bot standing in a dungeon, raid or battleground.
-// CoaBotGroupRules (CoaBotGroupRules.h): the bots of a group (in the world: a random, alt or addclass bot) and whether
-// it holds a real player. A player keeps CoaBotGroupRules::MaxBotsPerPlayer bots at most beside him.
-uint32 CoaBotMembersInGroup(Group* group);
+// CoaBotGroupRules (CoaBotGroupRules.h): the bots of the group that follow master (a random, alt or addclass bot of his),
+// so that each real player of a party or a raid keeps his own CoaBotGroupRules::MaxBotsPerPlayer bots, the other real
+// players of the raid bringing their own. A group of bots only keeps filling up as before.
+uint32 CoaBotMembersOfPlayer(Group* group, Player* master);
 bool CoaGroupHoldsRealPlayer(Group* group);
-// The two together, for the group a bot is about to join: the one call the recruit, the invitation and the direct
-// AddMember paths make (CoaBotGroupRules::AllowsAnotherBot).
-bool CoaGroupAllowsAnotherBot(Group* group);
+// Whether the actor (a real player, or a bot bringing the bots of his master) may bring one more bot into his group: the
+// one call the recruit, the invitation and every direct AddMember path make (CoaBotGroupRules::AllowsAnotherBot).
+bool CoaAllowsAnotherBot(Player* actor);
 bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 classId = 0, uint32 onlyGuildId = 0,
                    bool noInstance = false);
 // A CoA bot that joined the player's group by an invitation tells the player its role, as a recruit does

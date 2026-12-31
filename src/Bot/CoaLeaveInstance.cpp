@@ -109,15 +109,16 @@ namespace
                     }
                     sGroupMgr->AddGroup(own);
                 }
-                // CoaBotGroupRules: four bots at most beside a player, whatever brought them back into his group.
-                if (!CoaGroupAllowsAnotherBot(own))
+                // CoaBotGroupRules: four bots at most beside this player, whatever brought them back into his group.
+                if (!CoaAllowsAnotherBot(player))
                 {
                     if (!toldLimit && player->GetSession())
                     {
                         ChatHandler(player->GetSession())
                             .SendSysMessage("|cffff8000[SquidBots]|r 一个玩家最多只能带 " +
                                             std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
-                                            " 个机器人（队伍或团队里都算），其余的没能回到你的队伍。");
+                                            " 个机器人（队伍或团队里都算），其余的没能回到你的队伍。" +
+                                            "团队里其他真人玩家可以各自带 4 个。");
                         toldLimit = true;
                     }
                     continue;

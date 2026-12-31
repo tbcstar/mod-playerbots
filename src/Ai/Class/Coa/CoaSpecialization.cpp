@@ -1377,18 +1377,27 @@ bool CoaInOtherInstance(Player* bot, Player* master)
     return bot && master && bot->GetMapId() == master->GetMapId() && bot->GetInstanceId() != master->GetInstanceId();
 }
 
-uint32 CoaBotMembersInGroup(Group* group)
+uint32 CoaBotMembersOfPlayer(Group* group, Player* master)
 {
-    if (!group)
+    if (!group || !master)
         return 0;
 
-    // The members in the world only: an offline member is a player's own character the core keeps in his raid, never a
-    // bot that just joined.
+    // The bots that follow master. A bot of the group whose master is gone (the core cleared it when the player left)
+    // counts too: beside a real player it can only be his, and it must not open a fifth slot.
+    ObjectGuid const masterGuid = master->GetGUID();
     uint32 bots = 0;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        if (Player* member = ref->GetSource())
-            if (GET_PLAYERBOT_AI(member))
-                ++bots;
+    {
+        Player* member = ref->GetSource();
+        if (!member)
+            continue;
+        PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+        if (!memberAI)
+            continue;
+        Player* memberMaster = memberAI->GetMaster();
+        if (!memberMaster || memberMaster->GetGUID() == masterGuid)
+            ++bots;
+    }
     return bots;
 }
 
@@ -1403,9 +1412,31 @@ bool CoaGroupHoldsRealPlayer(Group* group)
     return false;
 }
 
-bool CoaGroupAllowsAnotherBot(Group* group)
+namespace
 {
-    return CoaBotGroupRules::AllowsAnotherBot(CoaGroupHoldsRealPlayer(group), CoaBotMembersInGroup(group));
+// The real player whose bots an actor brings: the actor himself, or the master of a bot that invites.
+Player* CoaBotOwner(Player* actor)
+{
+    if (!actor)
+        return nullptr;
+    if (IsRealPlayer(actor))
+        return actor;
+    PlayerbotAI* actorAI = GET_PLAYERBOT_AI(actor);
+    if (actorAI && actorAI->GetMaster() && IsRealPlayer(actorAI->GetMaster()))
+        return actorAI->GetMaster();
+    return nullptr;
+}
+}  // namespace
+
+bool CoaAllowsAnotherBot(Player* actor)
+{
+    Player* owner = CoaBotOwner(actor);
+    if (!owner)
+        return true;
+    Group* group = owner->GetGroup();
+    if (!group)
+        return true;
+    return CoaBotGroupRules::AllowsAnotherBot(true, CoaBotMembersOfPlayer(group, owner));
 }
 
 bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 classId, uint32 onlyGuildId, bool noInstance)
@@ -1416,11 +1447,11 @@ bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 cla
         message = "你的队伍已满。";
         return false;
     }
-    // CoaBotGroupRules: four bots at most beside a player, in a party or in a raid.
-    if (!CoaGroupAllowsAnotherBot(group))
+    // CoaBotGroupRules: four bots at most beside this player, the other real players of the raid bringing their own.
+    if (!CoaAllowsAnotherBot(master))
     {
         message = "一个玩家最多只能带 " + std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
-                  " 个机器人（队伍或团队里都算），你已经带满了。";
+                  " 个机器人（队伍或团队里都算）。团队里其他真人玩家可以各自招募自己的 4 个。";
         return false;
     }
 
@@ -1912,12 +1943,13 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
         message = "只有队长才能组建团队。";
         return false;
     }
-    // CoaBotGroupRules: four bots at most beside a player, so a raid of bots is out of reach. Refused here, before a
-    // group is built, rather than half filled (RecruitCoaBot would stop at the fourth with "没有空闲机器人").
-    if (IsRealPlayer(master) && size > CoaBotGroupRules::MaxBotsPerPlayer + 1)
+    // CoaBotGroupRules: the raid is built around this player, who brings his own four bots at most, so a raid of bots is
+    // out of reach. Refused here, before a group is built, rather than half filled (RecruitCoaBot would stop at the
+    // fourth with "没有空闲机器人"). The other real players of the raid bring their own four.
+    if (IsRealPlayer(master) && size > CoaBotGroupRules::MaxMembersOfARaidBuiltForPlayer)
     {
         message = "一个玩家最多只能带 " + std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
-                  " 个机器人（团队里也算），没法为你组建 " + std::to_string(size) + " 人的团队。";
+                  " 个机器人（团队里也算），没法为你组建 " + std::to_string(size) + " 人的团队。别的真人玩家可以各自带 4 个。";
         return false;
     }
     if (!group)

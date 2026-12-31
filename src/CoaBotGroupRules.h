@@ -9,18 +9,22 @@
 
 #include <cstdint>
 
-// A player keeps this many bots at most in his party or raid: the recruit of one more (".playerbots coa tank|heal|dps",
-// the SquidBots bar) and the invitation of one more (a hand invitation, an alt bot, or a bot inviting into the player's
-// raid) are refused, and ".playerbots coa raid" is out of reach, a raid built of bots taking at least five of them.
+// Each real player of a group brings his own bots: this many at most, whether the group is a party of five or a raid.
+// The recruit of one more (".playerbots coa tank|heal|dps", the SquidBots bar), the invitation of one more (a hand
+// invitation, an alt bot, or a bot inviting into the player's group) and every direct AddMember path are refused. A
+// raid grows past four bots only through the other real players who join it and bring their own four.
 namespace CoaBotGroupRules
 {
 inline constexpr std::uint32_t MaxBotsPerPlayer = 4;
 
-// groupHoldsRealPlayer: the group already holds a real player, or the invitation would put the bot beside one. A group
-// of bots only (their own leveling parties, the Party5 and guild activities of CoA World) keeps filling up as before.
-inline bool AllowsAnotherBot(bool groupHoldsRealPlayer, std::uint32_t botsInGroup)
+// The bots a raid built for one player holds: his own four and himself.
+inline constexpr std::uint32_t MaxMembersOfARaidBuiltForPlayer = MaxBotsPerPlayer + 1;
+
+// ownerIsRealPlayer: the bots would follow a real player. A group of bots only (their own leveling parties, the Party5
+// and guild activities of CoA World) keeps filling up as before.
+inline bool AllowsAnotherBot(bool ownerIsRealPlayer, std::uint32_t botsOfPlayer)
 {
-    return !groupHoldsRealPlayer || botsInGroup < MaxBotsPerPlayer;
+    return !ownerIsRealPlayer || botsOfPlayer < MaxBotsPerPlayer;
 }
 }  // namespace CoaBotGroupRules
 
