@@ -9,6 +9,7 @@
 
 #include "CoaArenaPairing.h"
 #include "CoaArenaRules.h"
+#include "CoaBotGroupRules.h"
 #include "CoaBotLoan.h"
 #include "CoaSpecialization.h"
 #include "CoaWorldBots.h"
