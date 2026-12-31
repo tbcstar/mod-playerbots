@@ -6,6 +6,7 @@
 
 #include "AcceptInvitationAction.h"
 #include "Chat.h"
+#include "CoaBotGroupRules.h"
 #include "CoaSpecialization.h"
 #include "Event.h"
 #include "ObjectAccessor.h"
@@ -81,6 +82,22 @@ bool AcceptInvitationAction::AcceptNow()
     if (!offered && (CoaLfgOfferedToOther(bot, inviter) ||
                      !botAI->GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, false, inviter)))
     {
+        WorldPacket data(SMSG_GROUP_DECLINE, 10);
+        data << bot->GetName();
+        inviter->SendDirectMessage(&data);
+        bot->UninviteFromGroup();
+        return false;
+    }
+
+    // CoaBotGroupRules: four bots at most beside a player, in a party or in a raid. The invitation of one more is
+    // declined, whatever the path (a hand invitation, an alt bot, a bot inviting into the player's raid). An offered
+    // bot (dungeon finder) fills a party of five at most and is not counted against it.
+    if (!offered && !CoaGroupAllowsAnotherBot(grp))
+    {
+        if (inviter->GetSession())
+            ChatHandler(inviter->GetSession()).SendSysMessage("|cffff8000[SquidBots]|r 一个玩家最多只能带 " +
+                                                             std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
+                                                             " 个机器人（队伍或团队里都算），你的队伍已经带满了。");
         WorldPacket data(SMSG_GROUP_DECLINE, 10);
         data << bot->GetName();
         inviter->SendDirectMessage(&data);

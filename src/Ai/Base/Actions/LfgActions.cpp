@@ -25,23 +25,6 @@
 
 using namespace lfg;
 
-namespace
-{
-    // The party holds a real player, who drives the dungeon finder for all of it from the client.
-    bool CoaLfgGroupHoldsRealPlayer(Player* bot)
-    {
-        Group* group = bot->GetGroup();
-        if (!group)
-            return false;
-
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-            if (IsRealPlayer(ref->GetSource()))
-                return true;
-
-        return false;
-    }
-}
-
 bool LfgJoinAction::Execute(Event /*event*/) { return JoinLFG(); }
 
 uint32 LfgJoinAction::CoaWornPieces(Player* bot)
@@ -144,7 +127,7 @@ uint32 LfgJoinAction::GetRoles()
 bool LfgJoinAction::JoinLFG()
 {
     // A party holding a real player queues from that player's dungeon selection, never from a bot of it.
-    if (!CoaLfgBotMayQueueParty(CoaLfgGroupHoldsRealPlayer(bot)))
+    if (!CoaLfgBotMayQueueParty(CoaGroupHoldsRealPlayer(bot->GetGroup())))
         return false;
 
     // check if already in lfg
@@ -416,7 +399,7 @@ bool LfgLeaveAction::Execute(Event /*event*/)
 {
     // The party of a real player abandons the finder from that player's client: a bot member leaving here would
     // drop the whole party from the queue or abort its role check.
-    if (!CoaLfgBotMayLeave(CoaLfgGroupHoldsRealPlayer(bot),
+    if (!CoaLfgBotMayLeave(CoaGroupHoldsRealPlayer(bot->GetGroup()),
                            sLFGMgr->GetState(bot->GetGUID()) == LFG_STATE_ROLECHECK))
         return false;
 
@@ -453,7 +436,7 @@ bool LfgLeaveAction::Execute(Event /*event*/)
 bool LfgLeaveAction::isUseful()
 {
     // Never queue a leave for a party of a real player, nor during a role check, which only a party has.
-    return CoaLfgBotMayLeave(CoaLfgGroupHoldsRealPlayer(bot),
+    return CoaLfgBotMayLeave(CoaGroupHoldsRealPlayer(bot->GetGroup()),
                              sLFGMgr->GetState(bot->GetGUID()) == LFG_STATE_ROLECHECK);
 }
 
@@ -495,7 +478,7 @@ bool LfgJoinAction::isUseful()
 
     // A party holding a real player queues from that player's dungeon selection: a bot leader would pick its own
     // dungeons and open a role check the player never asked for.
-    if (!CoaLfgBotMayQueueParty(CoaLfgGroupHoldsRealPlayer(bot)))
+    if (!CoaLfgBotMayQueueParty(CoaGroupHoldsRealPlayer(bot->GetGroup())))
         return false;
 
     if (bot->GetGroup() && bot->GetGroup()->GetLeaderGUID() != bot->GetGUID())

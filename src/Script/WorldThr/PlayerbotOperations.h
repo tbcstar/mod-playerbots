@@ -10,7 +10,9 @@
 #include "CoaArenaPairing.h"
 #include "CoaArenaRules.h"
 #include "CoaBotLoan.h"
+#include "CoaSpecialization.h"
 #include "CoaWorldBots.h"
+#include "Chat.h"
 #include "Group.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
@@ -99,6 +101,22 @@ public:
             }
             sGroupMgr->AddGroup(group);
             LOG_DEBUG("playerbots", "GroupInviteOperation: Created new group for bot {}", bot->GetName());
+        }
+
+        // CoaBotGroupRules: four bots at most beside a player, whatever the path (".playerbots bot add", "bot login",
+        // a mission's alt coming back): the group holds that player, so the fifth bot is refused here.
+        if (!CoaGroupAllowsAnotherBot(group))
+        {
+            LOG_INFO("playerbots", "GroupInviteOperation: {} holds {} bots already, {} not added", bot->GetName(),
+                     CoaBotMembersInGroup(group), target->GetName());
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* member = ref->GetSource())
+                    if (IsRealPlayer(member) && member->GetSession())
+                        ChatHandler(member->GetSession())
+                            .SendSysMessage("|cffff8000[SquidBots]|r 一个玩家最多只能带 " +
+                                            std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
+                                            " 个机器人（队伍或团队里都算），" + target->GetName() + " 没能加入队伍。");
+            return false;
         }
 
         // Convert to raid if needed (more than 5 members)

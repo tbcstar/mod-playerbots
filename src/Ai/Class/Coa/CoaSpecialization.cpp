@@ -5,6 +5,7 @@
  */
 
 #include "CoaSpecialization.h"
+#include "CoaBotGroupRules.h"
 #include "CoaFinderLevelRules.h"
 #include "CoaGuildRecruitRules.h"
 #include "CoaMainTankRules.h"
@@ -1376,12 +1377,50 @@ bool CoaInOtherInstance(Player* bot, Player* master)
     return bot && master && bot->GetMapId() == master->GetMapId() && bot->GetInstanceId() != master->GetInstanceId();
 }
 
+uint32 CoaBotMembersInGroup(Group* group)
+{
+    if (!group)
+        return 0;
+
+    // The members in the world only: an offline member is a player's own character the core keeps in his raid, never a
+    // bot that just joined.
+    uint32 bots = 0;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (Player* member = ref->GetSource())
+            if (GET_PLAYERBOT_AI(member))
+                ++bots;
+    return bots;
+}
+
+bool CoaGroupHoldsRealPlayer(Group* group)
+{
+    if (!group)
+        return false;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        if (IsRealPlayer(ref->GetSource()))
+            return true;
+    return false;
+}
+
+bool CoaGroupAllowsAnotherBot(Group* group)
+{
+    return CoaBotGroupRules::AllowsAnotherBot(CoaGroupHoldsRealPlayer(group), CoaBotMembersInGroup(group));
+}
+
 bool RecruitCoaBot(Player* master, CoaRole role, std::string& message, uint8 classId, uint32 onlyGuildId, bool noInstance)
 {
     Group* group = master->GetGroup();
     if (group && group->IsFull())
     {
         message = "你的队伍已满。";
+        return false;
+    }
+    // CoaBotGroupRules: four bots at most beside a player, in a party or in a raid.
+    if (!CoaGroupAllowsAnotherBot(group))
+    {
+        message = "一个玩家最多只能带 " + std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
+                  " 个机器人（队伍或团队里都算），你已经带满了。";
         return false;
     }
 
@@ -1871,6 +1910,14 @@ bool RecruitCoaRaid(Player* master, uint32 size, uint32 tanks, uint32 heals, std
     if (group && !group->IsLeader(master->GetGUID()))
     {
         message = "只有队长才能组建团队。";
+        return false;
+    }
+    // CoaBotGroupRules: four bots at most beside a player, so a raid of bots is out of reach. Refused here, before a
+    // group is built, rather than half filled (RecruitCoaBot would stop at the fourth with "没有空闲机器人").
+    if (IsRealPlayer(master) && size > CoaBotGroupRules::MaxBotsPerPlayer + 1)
+    {
+        message = "一个玩家最多只能带 " + std::to_string(CoaBotGroupRules::MaxBotsPerPlayer) +
+                  " 个机器人（团队里也算），没法为你组建 " + std::to_string(size) + " 人的团队。";
         return false;
     }
     if (!group)
