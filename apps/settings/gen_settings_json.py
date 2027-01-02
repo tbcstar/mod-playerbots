@@ -228,6 +228,14 @@ SETTINGS = [
      'A bot sent to a place of its level goes to a zone its side levels in at that level.'),
     ('CoaWorld.Density.Enable', 'world', 'Bots where the players are',
      'For large bot counts with the bot rotation on: the bots online are drawn near the real players.'),
+    ('CoaStandbyPool', 'population', 'Online standby pool',
+     'Random bots stay online as a standby pool: no open-world AI until a real player recruits them, groups with '
+     'them or needs them for a battleground or the Dungeon Finder.'),
+    ('CoaStandbyIdleReturnMinutes', 'population', 'Minutes before an idle bot goes back to its parking spot',
+     'An idle standby bot is put back at the parking spot it had before it was used. 0 turns the return off.'),
+    ('CoaOrphanGroupReleaseDelay', 'party', 'Seconds before an offline player\'s bots leave the group',
+     'After its real player left or went offline, a group of random bots is released after this many seconds. '
+     '0 turns the release off.'),
     ('CoaWorld.Events.Enable', 'world', 'Event log for the dashboard',
      'events.jsonl for the SquidBots dashboard: invasions, gold rushes, server firsts, guild news.'),
     ('CoaEconomy.AHBot.Enable', 'economy', 'Auction house bot',
@@ -358,8 +366,10 @@ def main():
             item['min'] = lo
         if hi is not None:
             item['max'] = hi
-        if kind != 'string' and code_default is not None and value(code_default, kind) != item['default']:
-            item['default_if_missing'] = value(code_default, kind)
+        if kind != 'string' and code_default is not None:
+            code_value = value(code_default, kind)
+            if isinstance(code_value, (bool, int, float)) and code_value != item['default']:
+                item['default_if_missing'] = code_value
         if short in CHOICES:
             item['choices'] = [{'value': v, 'label': label} for v, label in CHOICES[short]]
         item['coa'] = short.startswith('Coa') or short in COA_ALSO

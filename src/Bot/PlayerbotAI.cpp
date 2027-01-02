@@ -6084,7 +6084,7 @@ bool PlayerbotAI::CoaStandbyEngaged()
             if (!memberAI || memberAI->HasGameClientMaster())
                 return true;
         }
-    if (!WorldPosition(bot).isOverworld())
+    if (bot->InBattleground())
         return true;
     if (bot->InBattlegroundQueue())
         return true;

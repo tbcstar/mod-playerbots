@@ -1058,7 +1058,7 @@ AiPlayerbot.RandomBotJoinLfg = 1
 # 启用/禁用 randombots 的周期性上下线，以模拟真实世界中并非所有玩家同时在线的情况
 # 启用后，会从更大的集合中周期性随机选择 randombots 上线或下线
 # 默认值：0（禁用，在线机器人集合保持固定）
-AiPlayerbot.EnablePeriodicOnlineOffline = 1
+AiPlayerbot.EnablePeriodicOnlineOffline = 0
 
 # 定义 randombots 总数（包括离线）与当前在线 randombots 数量（MaxRandomBots）之间的比例
 # 此设置必须大于 1.0，且仅在 EnablePeriodicOnlineOffline 启用时生效
@@ -2841,7 +2841,7 @@ AiPlayerbot.CoaLfgAnnounceText =
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.Invasions.Enable = 1
+AiPlayerbot.CoaWorld.Invasions.Enable = 0
 
 #    AiPlayerbot.CoaWorld.Invasions.Auto
 #        Description: Invasions come by themselves (at the kinds' IntervalMin/IntervalMax, or one at a time with
@@ -2974,7 +2974,7 @@ AiPlayerbot.CoaWorld.Invasions.AhnQiraj.MinLevel = 55
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.ResourceRush.Enable = 1
+AiPlayerbot.CoaWorld.ResourceRush.Enable = 0
 
 #    AiPlayerbot.CoaWorld.ResourceRush.Auto
 #        Description: Gold rushes come by themselves (at IntervalMin/IntervalMax). Off: none comes by itself; a GM
@@ -3064,7 +3064,7 @@ AiPlayerbot.CoaWorld.ResourceRush.BotsReturnHome = 1
 #        攒经验与掉落；一旦有真人排进副本查找器，它们改为按真人选中的副本填队
 #        （AiPlayerbot.RandomBotJoinLfg = 1）。
 
-AiPlayerbot.CoaWorld.DungeonSim.Enable = 1
+AiPlayerbot.CoaWorld.DungeonSim.Enable = 0
 
 #    AiPlayerbot.CoaWorld.DungeonSim.GroupsPerFaction
 #        Description: Simulated runs going on at once for each side (at most 40, 200 bots). 0 = proportional: one run a side
@@ -3205,7 +3205,7 @@ AiPlayerbot.CoaWorld.ItemOrigin.PurgeDays = 90
 #        Default:     1 - on (3.3.1)
 #                     0 - off: nothing is written
 
-AiPlayerbot.CoaWorld.ItemEvent.Enable = 1
+AiPlayerbot.CoaWorld.ItemEvent.Enable = 0
 
 #    AiPlayerbot.CoaWorld.ItemEvent.Keep
 #        Description: Events kept per character (the dashboard shows the last 10); older ones go once an hour, and
@@ -3227,7 +3227,7 @@ AiPlayerbot.CoaWorld.ItemEvent.Keep = 20
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.WorldPvp.Enable = 1
+AiPlayerbot.CoaWorld.WorldPvp.Enable = 0
 
 #    AiPlayerbot.CoaWorld.WorldPvp.Skirmish.Enable
 #    AiPlayerbot.CoaWorld.WorldPvp.Skirmish.IntervalMin
@@ -3277,7 +3277,7 @@ AiPlayerbot.CoaWorld.WorldPvp.BotsLevelRange = 5
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.Recovery.Enable = 1
+AiPlayerbot.CoaWorld.Recovery.Enable = 0
 
 #    AiPlayerbot.CoaWorld.Recovery.StuckSeconds
 #    AiPlayerbot.CoaWorld.Recovery.LoopSeconds
@@ -3348,7 +3348,7 @@ AiPlayerbot.CoaWorld.Recovery.OutOfRangeLevels = 8
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.Travel.Enable = 1
+AiPlayerbot.CoaWorld.Travel.Enable = 0
 
 #    AiPlayerbot.CoaWorld.Travel.BotsPct
 #    AiPlayerbot.CoaWorld.Travel.BotsMax
@@ -3378,7 +3378,7 @@ AiPlayerbot.CoaWorld.Travel.Hearthstone = 1
 #        默认值：     0 - 关闭
 #                     1 - 开启
 
-AiPlayerbot.CoaWorld.ServerFirst.Enable = 1
+AiPlayerbot.CoaWorld.ServerFirst.Enable = 0
 
 #    AiPlayerbot.CoaWorld.Guilds.Enable
 #        Description: Guilds of bots that live: balanced between the sides (Balance), a new message of
@@ -3390,7 +3390,7 @@ AiPlayerbot.CoaWorld.ServerFirst.Enable = 1
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.Guilds.Enable = 1
+AiPlayerbot.CoaWorld.Guilds.Enable = 0
 AiPlayerbot.CoaWorld.Guilds.Balance = 1
 AiPlayerbot.CoaWorld.Guilds.Motd = 1
 AiPlayerbot.CoaWorld.Guilds.Chat = 1
@@ -3480,7 +3480,7 @@ AiPlayerbot.CoaWorld.Guilds.GearQuality = 2
 #        Default:     1 - on (3.0: the living world is the base)
 #                     0 - off
 
-AiPlayerbot.CoaWorld.Density.Enable = 1
+AiPlayerbot.CoaWorld.Density.Enable = 0
 
 #    AiPlayerbot.CoaStandbyPool
 #        Description: Online random bots form a standby pool instead of living in the open world. A bot in the
@@ -3704,7 +3704,7 @@ AiPlayerbot.CoaWorld.Events.Enable = 1
 #                     both at 30-45...), most of the time on the continent it is on. No spot on the route: as before.
 #        Default:     1 - on (3.0: the living world is the base)
 
-AiPlayerbot.CoaWorld.Leveling.Enable = 1
+AiPlayerbot.CoaWorld.Leveling.Enable = 0
 
 #    AiPlayerbot.CoaWorld.Leveling.SameContinentPct
 
@@ -3734,7 +3734,7 @@ AiPlayerbot.CoaWorld.Leveling.SameContinentPct = 70
 #                     player's own) are left alone; so are event bots and duelists.
 #        Default:     1 - on
 
-AiPlayerbot.CoaWorld.StartingArea.Enable = 1
+AiPlayerbot.CoaWorld.StartingArea.Enable = 0
 
 #    AiPlayerbot.CoaWorld.StartingArea.VillageMaxLevel
 #        Description: The highest level a bot may have in a newbie village (1-60): the level band of a starting zone.
@@ -3853,7 +3853,7 @@ AiPlayerbot.CoaWorld.AiBudgetMs = 40
 #                     a second when a real player enters or queues. Dungeons are not touched.
 #        Default:     1 - on (3.0: the living world is the base); IntervalMs 500 (100 to 5000)
 
-AiPlayerbot.CoaWorld.BotOnlyBgPace.Enable = 1
+AiPlayerbot.CoaWorld.BotOnlyBgPace.Enable = 0
 AiPlayerbot.CoaWorld.BotOnlyBgPace.IntervalMs = 500
 
 #    AiPlayerbot.CoaWorld.BgSim.Enable
@@ -4100,7 +4100,7 @@ AiPlayerbot.CoaWorld.Guilds.GatherBringSeconds = 30
 #                     every AutoHours while a real player is online. Never while an invasion holds the city.
 #        Default:     1 - on (3.0: the living world is the base); Auto 0, AutoHours 24
 
-AiPlayerbot.CoaWorld.CapitalRaid.Enable = 1
+AiPlayerbot.CoaWorld.CapitalRaid.Enable = 0
 AiPlayerbot.CoaWorld.CapitalRaid.Auto = 0
 AiPlayerbot.CoaWorld.CapitalRaid.AutoHours = 24
 
@@ -4166,7 +4166,7 @@ AiPlayerbot.CoaWorld.Events.Addon = 1
 #        Default:     1 - on
 #                     0 - off
 
-AiPlayerbot.CoaWorld.RaidSim.Enable = 1
+AiPlayerbot.CoaWorld.RaidSim.Enable = 0
 
 #    AiPlayerbot.CoaWorld.RaidSim.Hour
 #    AiPlayerbot.CoaWorld.RaidSim.MinItemLevel

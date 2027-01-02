@@ -33,7 +33,7 @@
    "title": "Minimum online bots",
    "description": "Lower bound of the random bot population. 500 is what 16 GB of memory holds comfortably; 5,000 bots use about 9 GB of server memory.",
    "type": "int",
-   "default": 500,
+   "default": 400,
    "coa": false
   },
   {
@@ -42,7 +42,7 @@
    "title": "Maximum online bots",
    "description": "Upper bound of the random bot population; more bots use more CPU and memory. Keep it at or above the minimum.",
    "type": "int",
-   "default": 500,
+   "default": 400,
    "coa": false
   },
   {
@@ -69,7 +69,7 @@
    "title": "Lowest bot level",
    "description": "Lowest level of the random bots.",
    "type": "int",
-   "default": 1,
+   "default": 10,
    "min": 1,
    "max": 80,
    "coa": false
@@ -1134,7 +1134,7 @@
    "title": "Living bot guilds",
    "description": "Bot guilds balanced between the sides, with a message of the day, guild chat and calls for members.",
    "type": "bool",
-   "default": true,
+   "default": false,
    "coa": true
   },
   {
@@ -1143,7 +1143,7 @@
    "title": "Invasions",
    "description": "Live invasions announced to the players of their level band, in waves, with a boss and a reward.",
    "type": "int",
-   "default": 1,
+   "default": 0,
    "coa": true
   },
   {
@@ -1152,7 +1152,7 @@
    "title": "World PvP of the bots",
    "description": "The posts of contested zones send their fighters at each other now and then, and bots defend their capital.",
    "type": "int",
-   "default": 1,
+   "default": 0,
    "coa": true
   },
   {
@@ -1161,7 +1161,7 @@
    "title": "Capital raids",
    "description": "A faction raid of bots marches on the other side's capital to kill its leader.",
    "type": "int",
-   "default": 1,
+   "default": 0,
    "coa": true
   },
   {
@@ -1170,7 +1170,7 @@
    "title": "Bots run dungeons on their own",
    "description": "When no real player waits in the Dungeon Finder, five free bots gather and run a classic dungeon of their level.",
    "type": "int",
-   "default": 1,
+   "default": 0,
    "coa": true
   },
   {
@@ -1179,7 +1179,7 @@
    "title": "Credible levelling routes",
    "description": "A bot sent to a place of its level goes to a zone its side levels in at that level.",
    "type": "int",
-   "default": 1,
+   "default": 0,
    "coa": true
   },
   {
@@ -1197,7 +1197,36 @@
    "title": "Bots where the players are",
    "description": "For large bot counts with the bot rotation on: the bots online are drawn near the real players.",
    "type": "int",
-   "default": 1,
+   "default": 0,
+   "coa": true
+  },
+  {
+   "key": "AiPlayerbot.CoaStandbyPool",
+   "group": "population",
+   "title": "Online standby pool",
+   "description": "Random bots stay online as a standby pool: no open-world AI until a real player recruits them, groups with them or needs them for a battleground or the Dungeon Finder.",
+   "type": "bool",
+   "default": true,
+   "coa": true
+  },
+  {
+   "key": "AiPlayerbot.CoaStandbyIdleReturnMinutes",
+   "group": "population",
+   "title": "Minutes before an idle bot goes back to its parking spot",
+   "description": "An idle standby bot is put back at the parking spot it had before it was used. 0 turns the return off.",
+   "type": "int",
+   "default": 5,
+   "min": 0,
+   "coa": true
+  },
+  {
+   "key": "AiPlayerbot.CoaOrphanGroupReleaseDelay",
+   "group": "party",
+   "title": "Seconds before an offline player's bots leave the group",
+   "description": "After its real player left or went offline, a group of random bots is released after this many seconds. 0 turns the release off.",
+   "type": "int",
+   "default": 300,
+   "min": 0,
    "coa": true
   },
   {

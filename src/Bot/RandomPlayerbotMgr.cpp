@@ -2932,7 +2932,7 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
     if (sPlayerbotAIConfig.coaStandbyPool)
     {
         bool engaged = botAI->GetMaster() != nullptr || InPlayersGroup(bot) || bot->InBattlegroundQueue() ||
-                       !WorldPosition(bot).isOverworld() || sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE;
+                       bot->InBattleground() || botAI->CoaStandbyEngaged();
         if (!engaged)
             return false;
     }
@@ -2943,7 +2943,10 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
 
     // leave group if leader is rndbot
     Group* group = bot->GetGroup();
-    if (group && !group->isLFGGroup() && IsRandomBot(group->GetLeader()))
+    if (group && !group->isLFGGroup() && IsRandomBot(group->GetLeader()) &&
+        CoaOrphanRules::RandomLeaderMayLeave(
+            CoaGroupHasRealPlayer(group),
+            sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && CoaIsOrphanGroup(group)))
     {
         botAI->LeaveOrDisbandGroup();
         LOG_INFO("playerbots", "Bot {} remove from group since leader is random bot.", bot->GetName().c_str());
@@ -4967,7 +4970,7 @@ void RandomPlayerbotMgr::OnPlayerLogout(Player* player)
             // Mark the group before the logout may remove the player from a party: the bots must still be
             // recognized as a player's group and released after CoaOrphanGroupReleaseDelay.
             if (Group* group = bot->GetGroup())
-                if (!group->isBGGroup() && !group->isBFGroup() && !group->isLFGGroup())
+                if (!group->isBGGroup() && !group->isBFGroup())
                 {
                     std::lock_guard<std::mutex> guard(coaPlayerGroupsLock);
                     coaPlayerGroups.insert(group->GetGUID().GetCounter());
@@ -4989,7 +4992,7 @@ bool RandomPlayerbotMgr::CoaIsOrphanGroup(Group const* group, bool* left)
 {
     if (left)
         *left = false;
-    if (!group || group->isBGGroup() || group->isBFGroup() || group->isLFGGroup())
+    if (!group || group->isBGGroup() || group->isBFGroup())
         return false;
 
     bool character = false, masterGone = false;
@@ -5067,7 +5070,7 @@ void RandomPlayerbotMgr::CoaReleaseOrphanGroups()
             playerGroups.insert(group->GetGUID().GetCounter());
 
         bool left = false;
-        if (!CoaIsOrphanGroup(group, &left) || sLFGMgr->GetState(group->GetGUID()) != lfg::LFG_STATE_NONE)
+        if (!CoaIsOrphanGroup(group, &left))
             continue;
 
         auto const known = coaOrphanGroups.find(group->GetGUID().GetCounter());
@@ -5086,26 +5089,31 @@ void RandomPlayerbotMgr::CoaReleaseOrphanGroups()
         coaPlayerGroups.swap(playerGroups);
     }
 
-    uint32 released = 0;
+    uint32 releasedGroups = 0;
+    uint32 releasedBots = 0;
     for (auto const& [group, since] : due)
     {
-        if (released >= 1)  // one group per pass: each removal costs database queries of mod-coa-challenges
-            break;
-
         // A member in a battleground is linked here through its original group only; a bot on its way
-        // somewhere or held by a test bench goes on a later pass.
+        // somewhere or held by a test bench defers the whole group to a later pass.
         ObjectGuid const groupGuid = group->GetGUID();
         std::vector<Player*> leaving;
+        bool blocked = false;
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
-            if (member && member->GetGroup() == group && IsRandomBot(member) && GetPlayerBot(member->GetGUID()) &&
-                member->IsInWorld() && !member->IsBeingTeleported() && !RandomBotLevelMgr::IsHeld(member->GetGUID()))
+            if (!member || member->GetGroup() != group || !IsRandomBot(member))
+                continue;
+            if (GetPlayerBot(member->GetGUID()) && member->IsInWorld() && !member->IsBeingTeleported() &&
+                !RandomBotLevelMgr::IsHeld(member->GetGUID()))
                 leaving.push_back(member);
+            else
+            {
+                blocked = true;
+                break;
+            }
         }
-        if (leaving.empty())
+        if (blocked || leaving.empty())
             continue;
-        ++released;
 
         // A leave as on /leave; the last ones disband the group, so it is never touched after the first one.
         for (Player* member : leaving)
@@ -5127,9 +5135,13 @@ void RandomPlayerbotMgr::CoaReleaseOrphanGroups()
                 botAI->ResetStrategies();
             }
         }
+        ++releasedGroups;
+        releasedBots += left;
         LOG_INFO("playerbots.coa", "coa: released {} bots of a group whose players are offline or gone for {}s", left,
                  uint32(now - since));
     }
+    if (releasedGroups > 1)
+        LOG_INFO("playerbots.coa", "coa: released {} orphan groups ({} bots) in one pass", releasedGroups, releasedBots);
 }
 
 // Spells and auras of the CoA rulesets (core: src/server/coa/AscensionRulesets.cpp, ApplyRuleset).
@@ -5670,6 +5682,11 @@ void RandomPlayerbotMgr::OnPlayerLogin(Player* player)
         Group* group = bot->GetGroup();
         if (!group)
             continue;
+
+        if (IsRealPlayer(player) && !group->isBGGroup() && !group->isBFGroup() &&
+            !group->IsLeader(player->GetGUID()) &&
+            IsRandomBot(group->GetLeader()))
+            group->ChangeLeader(player->GetGUID());
 
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {

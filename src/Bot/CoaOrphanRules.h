@@ -31,6 +31,13 @@ inline bool Left(bool otherHolder, bool characterOffline, bool masterGone, bool 
 {
     return Orphan(otherHolder, characterOffline, masterGone, bornAroundPlayer) && !characterOffline;
 }
+
+// ProcessBot may leave a group whose leader is a random bot only when no real player is in it and the group is not
+// waiting for the orphan release (the core hands the lead to a random bot after two minutes offline).
+inline bool RandomLeaderMayLeave(bool groupHasRealPlayer, bool orphanReleasePending)
+{
+    return !groupHasRealPlayer && !orphanReleasePending;
+}
 }  // namespace CoaOrphanRules
 
 #endif
