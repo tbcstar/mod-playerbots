@@ -42,6 +42,13 @@ namespace CoaRollRule
         return wanted == Vote::Need && needRollLevel == 2 && realPlayerStillToVote && waitedMs < WaitCapMs(waitMs);
     }
 
+    // Only weapons and armor are rolled on by bots. Materials, recipes, tokens, containers, quest items and
+    // everything else are passed.
+    inline bool IsEquipment(unsigned itemClass)
+    {
+        return itemClass == 2 || itemClass == 4;
+    }
+
     // Whether a weapon or a piece of armor is a Need. upgrade: its item usage says equip or replace; that usage goes by
     // the score alone where the slot is taken. badEquip: the usage of an item refused on its kind, for an empty slot:
     // so are rings, necks, trinkets and relics, whose subclass is no armor type. fits: of a kind the bot's class wears

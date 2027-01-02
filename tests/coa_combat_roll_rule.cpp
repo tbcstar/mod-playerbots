@@ -10,6 +10,13 @@ using CoaRollRule::Vote;
 
 int main()
 {
+    // Only weapons and armor are rolled on; materials, recipes, tokens and everything else pass.
+    using CoaRollRule::IsEquipment;
+    assert(IsEquipment(2) && IsEquipment(4));
+    assert(!IsEquipment(0) && !IsEquipment(1) && !IsEquipment(3) && !IsEquipment(5) && !IsEquipment(6) && !IsEquipment(7));
+    assert(!IsEquipment(8) && !IsEquipment(9) && !IsEquipment(10) && !IsEquipment(11) && !IsEquipment(12) && !IsEquipment(13));
+    assert(!IsEquipment(15) && !IsEquipment(16));
+
     // Gear: mail for a plate wearer is no Need however it scores, on a taken slot or an empty one; a ring is one on an
     // empty finger when it scores.
     using CoaRollRule::GearNeed;

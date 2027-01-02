@@ -30,7 +30,6 @@
 #include <map>
 #include <mutex>
 
-
 // CMSG_LOOT_ROLL is a world thread opcode (PROCESS_THREADUNSAFE): Group::CountRollVote, run from the bot's map thread,
 // changed the group and gave the item to a winner who may be on another map (Map::SendObjectUpdates crash, 06/11). The
 // vote goes through the bot's session, handled in the world thread like a player's. The roll shows no vote until then,
@@ -145,6 +144,12 @@ bool LootRollAction::Execute(Event /*event*/)
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
         if (!proto)
             continue;
+        if (!CoaRollRule::IsEquipment(proto->Class))
+        {
+            QueueLootRoll(bot, guid, PASS);
+            voted = true;
+            continue;
+        }
 
         std::string itemUsageParam;
         if (randomProperty != 0)
@@ -311,6 +316,9 @@ bool LootRollAction::Execute(Event /*event*/)
 
 RollVote LootRollAction::CalculateRollVote(ItemTemplate const* proto, ItemUsage usage)
 {
+    if (!CoaRollRule::IsEquipment(proto->Class))
+        return PASS;
+
     if (usage == ITEM_USAGE_NONE)
     {
         std::ostringstream out;
