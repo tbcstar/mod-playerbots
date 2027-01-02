@@ -862,8 +862,10 @@ void PlayerbotAI::UpdateAIGroupMaster()
 
     // 3.3.1: a random bot of a group its player left gets no bot for master (it followed it and never left the
     // group); the group goes at the orphan release (AiPlayerbot.CoaOrphanGroupReleaseDelay).
-    bool const orphanKept = !master && sRandomPlayerbotMgr.IsRandomBot(bot) &&
-                            sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && sRandomPlayerbotMgr.CoaIsOrphanGroup(group);
+    bool const raidOwnerKept = !master && sRandomPlayerbotMgr.IsRandomBot(bot) &&
+                               sRandomPlayerbotMgr.CoaIsWaitingForOwner(bot);
+    bool const orphanKept = raidOwnerKept || (!master && sRandomPlayerbotMgr.IsRandomBot(bot) &&
+                            sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && sRandomPlayerbotMgr.CoaIsOrphanGroup(group));
     if (!orphanKept && (!master || (masterBotAI && !IsSelfBot(master))))
     {
         Player* newMaster = FindNewMaster();
@@ -5873,6 +5875,9 @@ Player* PlayerbotAI::FindNewMaster()
     Group* group = bot->GetGroup();
     // Only allow real players as masters unless in battleground.
     if (!group)
+        return nullptr;
+    // A raid bot whose real owner logged out waits for him until the two-minute raid owner release.
+    if (sRandomPlayerbotMgr.CoaIsWaitingForOwner(bot))
         return nullptr;
 
     Player* groupLeader = GetGroupLeader();

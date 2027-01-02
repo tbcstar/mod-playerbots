@@ -1857,10 +1857,12 @@ AiPlayerbot.CoaRaidPlayerCooldown = 30
 # (their own leveling parties) is never touched. A
 # player who comes back in time keeps his bots, and one in a battleground, an arena or on a loading
 # screen still counts as connected. While they wait, the bots are neither moved to another level
-# bracket nor randomized or teleported, and a second player still in the group becomes their master.
+# bracket nor randomized or teleported, and in a party a second player still in the group becomes
+# their master. In a raid, each real player's own random bots stay his: they are not handed to another
+# player when he logs out, and leave the raid after two minutes offline (independently of this delay).
 # Groups of bots only (test benches, random parties), battleground, arena and dungeon finder groups,
 # and the players' own bots (alts, addclass bots, selfbots) are never touched. Checked every 10
-# seconds, one group released at a time. Read again by ".reload config".
+# seconds; all due groups are released in one pass. Read again by ".reload config".
 # A group whose player left it (/leave) while its random bots stay together, still following him, is
 # released the same way after this delay or 30 seconds, whichever is shorter.
 # Default: 300 (5 minutes; 0 = the bots stay until their player comes back, as before)
@@ -5208,7 +5210,6 @@ AiPlayerbot.CoaLfgRolePriority = 1
 #        默认值：     3
 AiPlayerbot.CoaLfgRoleMinGear = 3
 
-
 #    AiPlayerbot.CoaLive.StrandedMinutes
 #        Description: The last resort, after AiPlayerbot.CoaOrphanGroupReleaseDelay. A random bot that has not moved
 #                     for this many minutes, alive and out of combat, with nothing to wait for: in a group with no
@@ -5991,7 +5992,6 @@ AiPlayerbot.PremadeSpecName.3.5 = surv pvp
 AiPlayerbot.PremadeSpecGlyph.3.5 = 42912,43350,42904,43356,43338,45731
 AiPlayerbot.PremadeSpecLink.3.5.60 = --2300302410233030533135001031
 AiPlayerbot.PremadeSpecLink.3.5.80 = -005305201-2300302510233330533135001031
-
 
 # HUNTER PET
 #

@@ -193,6 +193,9 @@ public:
     // screen. Never a battleground or dungeon finder group. Only reads, so map threads may ask too.
     // left (3.3.1): set when the group is orphan because its player left it (/leave), not because he is offline.
     bool CoaIsOrphanGroup(Group const* group, bool* left = nullptr);
+    // A raid random bot whose real owner logged out: it waits for him without being handed to another player,
+    // and is released after CoaOrphanRules::DefaultRaidOwnerReleaseSeconds. World thread writes, map threads read.
+    bool CoaIsWaitingForOwner(Player const* bot);
     // A real player (not a bot, or a selfbot) connected among its members.
     static bool CoaGroupHasRealPlayer(Group const* group);
     // World thread, every tick: every 10 s, the random bots of the groups orphaned for that delay leave them.
@@ -379,6 +382,15 @@ private:
     time_t DelayLoginBotsTimer;
     time_t printStatsTimer;
     std::unordered_map<ObjectGuid::LowType, time_t> coaOrphanGroups;  // group -> since when it has been orphaned
+    struct CoaWaitingOwnerBot
+    {
+        ObjectGuid::LowType ownerGuid = 0;
+        ObjectGuid::LowType groupGuid = 0;
+        time_t since = 0;
+    };
+    std::unordered_map<ObjectGuid::LowType, CoaWaitingOwnerBot> coaWaitingOwnerBots;  // bot -> offline raid owner
+    std::mutex coaWaitingOwnerBotsLock;
+    void CoaReleaseWaitingOwnerBots(time_t now);
     // 3.3.1: the groups of random bots a real player was seen in (CoaReleaseOrphanGroups, world thread); read by
     // CoaIsOrphanGroup from the map threads too, hence the lock.
     std::unordered_set<ObjectGuid::LowType> coaPlayerGroups;

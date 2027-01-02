@@ -22,5 +22,12 @@ int main()
     assert(!RandomLeaderMayLeave(false, true));
     // With no player and no orphan release pending, the old cleanup of a bot-led leveling party still runs.
     assert(RandomLeaderMayLeave(false, false));
+    // A raid owner's bots leave his raid after two minutes offline, and only in a raid with him still gone.
+    assert(DefaultRaidOwnerReleaseSeconds == 120);
+    assert(!RaidOwnerBotDueForRelease(true, true, true, 119));
+    assert(RaidOwnerBotDueForRelease(true, true, true, 120));
+    assert(!RaidOwnerBotDueForRelease(false, true, true, 120));
+    assert(!RaidOwnerBotDueForRelease(true, false, true, 120));
+    assert(!RaidOwnerBotDueForRelease(true, true, false, 120));
     return 0;
 }

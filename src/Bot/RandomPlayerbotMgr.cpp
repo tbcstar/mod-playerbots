@@ -4974,6 +4974,13 @@ void RandomPlayerbotMgr::OnPlayerLogout(Player* player)
                 {
                     std::lock_guard<std::mutex> guard(coaPlayerGroupsLock);
                     coaPlayerGroups.insert(group->GetGUID().GetCounter());
+                    if (sPlayerbotAIConfig.coaOrphanGroupReleaseDelay && IsRealPlayer(player) &&
+                        group->isRaidGroup() && IsRandomBot(bot))
+                    {
+                        std::lock_guard<std::mutex> waitingGuard(coaWaitingOwnerBotsLock);
+                        coaWaitingOwnerBots[bot->GetGUID().GetCounter()] = {
+                            player->GetGUID().GetCounter(), group->GetGUID().GetCounter(), time(nullptr)};
+                    }
                 }
             botAI->SetMaster(nullptr);
             if (!bot->InBattleground())
@@ -5026,6 +5033,18 @@ bool RandomPlayerbotMgr::CoaIsOrphanGroup(Group const* group, bool* left)
     return CoaOrphanRules::Orphan(false, character, masterGone, born);
 }
 
+bool RandomPlayerbotMgr::CoaIsWaitingForOwner(Player const* bot)
+{
+    if (!bot)
+        return false;
+    Group const* group = bot->GetGroup();
+    if (!group)
+        return false;
+    std::lock_guard<std::mutex> guard(coaWaitingOwnerBotsLock);
+    auto const itr = coaWaitingOwnerBots.find(bot->GetGUID().GetCounter());
+    return itr != coaWaitingOwnerBots.end() && itr->second.groupGuid == group->GetGUID().GetCounter();
+}
+
 bool RandomPlayerbotMgr::CoaGroupHasRealPlayer(Group const* group)
 {
     for (Group::MemberSlot const& slot : group->GetMemberSlots())
@@ -5033,6 +5052,75 @@ bool RandomPlayerbotMgr::CoaGroupHasRealPlayer(Group const* group)
             if (IsRealPlayer(member))
                 return true;
     return false;
+}
+
+void RandomPlayerbotMgr::CoaReleaseWaitingOwnerBots(time_t now)
+{
+    struct DueBot
+    {
+        ObjectGuid::LowType botGuid;
+        ObjectGuid::LowType ownerGuid;
+        ObjectGuid::LowType groupGuid;
+        time_t since;
+    };
+    std::vector<DueBot> due;
+    {
+        std::lock_guard<std::mutex> guard(coaWaitingOwnerBotsLock);
+        for (auto itr = coaWaitingOwnerBots.begin(); itr != coaWaitingOwnerBots.end();)
+        {
+            Player* bot = GetPlayerBot(ObjectGuid::Create<HighGuid::Player>(itr->first));
+            Group* group = bot ? bot->GetGroup() : nullptr;
+            bool const stillInGroup = group && group->GetGUID().GetCounter() == itr->second.groupGuid;
+            bool const ownerOffline =
+                !ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(itr->second.ownerGuid));
+            if (!bot || !stillInGroup || !ownerOffline)
+            {
+                itr = coaWaitingOwnerBots.erase(itr);
+                continue;
+            }
+            uint32 const offlineSeconds = now > itr->second.since ? uint32(now - itr->second.since) : 0;
+            if (CoaOrphanRules::RaidOwnerBotDueForRelease(group->isRaidGroup(), ownerOffline, stillInGroup, offlineSeconds))
+                due.push_back({itr->first, itr->second.ownerGuid, itr->second.groupGuid, itr->second.since});
+            ++itr;
+        }
+    }
+
+    std::unordered_map<ObjectGuid::LowType, uint32> released;
+    std::unordered_map<ObjectGuid::LowType, time_t> releasedSince;
+    for (DueBot const& record : due)
+    {
+        ObjectGuid const botGuid = ObjectGuid::Create<HighGuid::Player>(record.botGuid);
+        Player* member = GetPlayerBot(botGuid);
+        if (!member || !member->IsInWorld() || member->IsBeingTeleported() || RandomBotLevelMgr::IsHeld(botGuid))
+            continue;
+        if (ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(record.ownerGuid)))
+            continue;
+        Group* group = member->GetGroup();
+        if (!group || group->GetGUID().GetCounter() != record.groupGuid)
+            continue;
+        member->RemoveFromGroup(GROUP_REMOVEMETHOD_LEAVE);
+        if (member->GetGroup())
+            continue;
+        if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(member))
+        {
+            botAI->SetMaster(nullptr);
+            botAI->Reset(true);
+            botAI->ResetStrategies();
+        }
+        {
+            std::lock_guard<std::mutex> guard(coaWaitingOwnerBotsLock);
+            coaWaitingOwnerBots.erase(record.botGuid);
+        }
+        ++released[record.ownerGuid];
+        releasedSince[record.ownerGuid] = record.since;
+    }
+    for (auto const& [ownerGuid, count] : released)
+    {
+        time_t const since = releasedSince[ownerGuid];
+        uint32 const offlineSeconds = now > since ? uint32(now - since) : 0;
+        LOG_INFO("playerbots.coa", "coa: released {} bots whose raid owner {} has been offline for {}s", count,
+                 ownerGuid, offlineSeconds);
+    }
 }
 
 // The core keeps a player who logs out in his raid, and the bots he left there had no master and stood still
@@ -5043,6 +5131,8 @@ void RandomPlayerbotMgr::CoaReleaseOrphanGroups()
     if (!delay)
     {
         coaOrphanGroups.clear();
+        std::lock_guard<std::mutex> guard(coaWaitingOwnerBotsLock);
+        coaWaitingOwnerBots.clear();
         return;
     }
 
@@ -5050,6 +5140,7 @@ void RandomPlayerbotMgr::CoaReleaseOrphanGroups()
     if (now < coaOrphanCheckAt)
         return;
     coaOrphanCheckAt = now + 10;
+    CoaReleaseWaitingOwnerBots(now);
 
     // Groups of bots only, groups with a player connected and groups gone since the last pass drop out of the map.
     std::unordered_set<ObjectGuid::LowType> seen;
@@ -5666,6 +5757,14 @@ void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
 void RandomPlayerbotMgr::OnPlayerLogin(Player* player)
 {
     uint32 botsNearby = 0;
+    {
+        std::lock_guard<std::mutex> guard(coaWaitingOwnerBotsLock);
+        for (auto itr = coaWaitingOwnerBots.begin(); itr != coaWaitingOwnerBots.end();)
+            if (itr->second.ownerGuid == player->GetGUID().GetCounter())
+                itr = coaWaitingOwnerBots.erase(itr);
+            else
+                ++itr;
+    }
 
     for (PlayerBotMap::const_iterator it = GetPlayerBotsBegin(); it != GetPlayerBotsEnd(); ++it)
     {
@@ -5692,7 +5791,8 @@ void RandomPlayerbotMgr::OnPlayerLogin(Player* player)
         {
             Player* member = gref->GetSource();
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-            if (botAI && member == player && (!botAI->GetMaster() || GET_PLAYERBOT_AI(botAI->GetMaster())))
+            if (botAI && member == player && !CoaIsWaitingForOwner(bot) &&
+                (!botAI->GetMaster() || GET_PLAYERBOT_AI(botAI->GetMaster())))
             {
                 if (!bot->InBattleground())
                 {

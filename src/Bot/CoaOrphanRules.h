@@ -15,6 +15,10 @@ namespace CoaOrphanRules
 // Default of AiPlayerbot.CoaOrphanGroupReleaseDelay: five minutes offline before the bots leave the group.
 inline constexpr std::uint32_t DefaultReleaseSeconds = 300;
 
+// A raid can hold several parties whose real players each invited their own four random bots. The bots of a
+// player who logs out are not handed to another player of the raid: they leave the raid after two minutes offline.
+inline constexpr std::uint32_t DefaultRaidOwnerReleaseSeconds = 120;
+
 // otherHolder: a connected member that is no random bot (a player, a selfbot, an alt or addclass bot): never orphan.
 // characterOffline: a member that is a player's character, offline (the core keeps him in his raid).
 // masterGone: a bot whose master is a real player out of the group (/leave, still connected).
@@ -37,6 +41,11 @@ inline bool Left(bool otherHolder, bool characterOffline, bool masterGone, bool 
 inline bool RandomLeaderMayLeave(bool groupHasRealPlayer, bool orphanReleasePending)
 {
     return !groupHasRealPlayer && !orphanReleasePending;
+}
+
+inline bool RaidOwnerBotDueForRelease(bool raidGroup, bool ownerOffline, bool stillInGroup, std::uint32_t offlineSeconds)
+{
+    return raidGroup && ownerOffline && stillInGroup && offlineSeconds >= DefaultRaidOwnerReleaseSeconds;
 }
 }  // namespace CoaOrphanRules
 
